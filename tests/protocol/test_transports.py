@@ -90,21 +90,35 @@ def test_stdio_stdout_carries_only_protocol_messages(forge_home: Path) -> None:
             "params": {"name": "forge_server_info", "arguments": {}},
         },
     ]
-    proc = subprocess.run(
-        serve_cmd(),
-        input="\n".join(json.dumps(m) for m in messages) + "\n",
-        capture_output=True,
-        text=True,
-        env=server_env(forge_home),
-        timeout=90,
-        check=False,
-    )
-    lines = [ln for ln in proc.stdout.splitlines() if ln.strip()]
-    decoded = [json.loads(ln) for ln in lines]  # raises on any non-JSON line
-    assert {m["id"] for m in decoded if "id" in m} == {1, 2, 3}
-    assert all(m.get("jsonrpc") == "2.0" for m in decoded)
-    assert proc.stderr.strip(), "diagnostics are written to stderr"
-    assert proc.returncode == 0
+    proc = start_stdio_server(forge_home, "auto")
+    assert proc.stdin is not None and proc.stdout is not None
+    lines: list[str] = []
+    seen: set[int] = set()
+    try:
+        proc.stdin.write(("\n".join(json.dumps(m) for m in messages) + "\n").encode())
+        proc.stdin.flush()
+        # Like a real client, keep stdin open until every reply has arrived.
+        deadline = time.monotonic() + 90
+        while seen != {1, 2, 3} and time.monotonic() < deadline:
+            raw = proc.stdout.readline()
+            if not raw:
+                break
+            line = raw.decode().strip()
+            if line:
+                lines.append(line)
+                msg = json.loads(line)  # raises on any non-JSON line
+                if "id" in msg:
+                    seen.add(msg["id"])
+    finally:
+        try:  # communicate() closes stdin itself, which ends the session
+            _, stderr = proc.communicate(timeout=20)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            _, stderr = proc.communicate()
+    assert seen == {1, 2, 3}, f"missing replies; stdout lines: {lines}"
+    assert all(json.loads(ln).get("jsonrpc") == "2.0" for ln in lines)
+    assert stderr.strip(), "diagnostics are written to stderr"
+    assert proc.returncode == 0, "closing stdin ends the session cleanly"
 
 
 async def test_stdio_server_speaks_to_the_official_sdk_client(forge_home: Path) -> None:

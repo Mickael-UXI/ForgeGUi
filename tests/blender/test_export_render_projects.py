@@ -237,16 +237,19 @@ async def test_cancelling_a_render_stops_it_and_the_server_keeps_working(app: Ap
     assert quick.ok and quick.data.image.nonblank
 
 
-async def test_render_timeout_marks_job_failed_and_recovers(app: AppContext) -> None:
+async def test_a_slow_render_hands_back_a_running_job_to_poll(app: AppContext) -> None:
+    """wait=true only waits up to timeout_s; a longer job is returned as 'running', not as an error."""
     await _two_shapes(app)
     result = await call(
-        app, "forge_render_preview", width=2048, height=2048, samples=512, timeout_s=1
+        app, "forge_render_preview", width=2048, height=2048, samples=1024, timeout_s=1
     )
-    assert result.job_id
-    # wait=true with a short timeout returns while the job is still running (not an error)
-    assert result.ok or result.error.code in {"JOB_TIMED_OUT", "WORKER_TIMEOUT"}
-    await call(app, "forge_cancel_job", job_id=result.job_id)
-    assert (await call(app, "forge_inspect_scene")).ok
+    assert result.ok and result.job_id and "running" in result.summary
+    assert result.next_steps[:2] == ["forge_get_job_status", "forge_cancel_job"]
+    status = await call(app, "forge_get_job_status", job_id=result.job_id)
+    assert status.data.job.state.value == "running"
+    cancelled = await call(app, "forge_cancel_job", job_id=result.job_id)
+    assert cancelled.data.job.state.value == "cancelled"
+    assert (await call(app, "forge_inspect_scene")).ok, "the worker is usable again after the kill"
 
 
 # ---- projects ---------------------------------------------------------------------------
@@ -258,6 +261,9 @@ async def test_project_save_and_reopen_in_a_new_process(forge_home: Path, launch
         created = await call(first, "forge_create_project", name="Sci-fi Props", description="demo")
         assert created.ok and created.data.project.slug == "sci-fi-props"
         await _two_shapes(first)
+        exported = await call(first, "forge_export_asset", format="glb", name="pair")
+        assert exported.ok
+        job_id = exported.job_id
         saved = await call(first, "forge_save_project")
         assert saved.ok and Path(saved.data.blend_file).is_file()
         assert (Path(created.data.directory) / "project.json").is_file()
@@ -273,6 +279,12 @@ async def test_project_save_and_reopen_in_a_new_process(forge_home: Path, launch
         scene = await call(second, "forge_inspect_scene")
         assert {o.name for o in scene.data.objects} == {"RedCube", "Ball"}
         assert scene.data.project == "sci-fi-props"
+        old_job = await call(second, "forge_get_job_status", job_id=job_id)
+        assert old_job.ok and old_job.data.job.state.value == "succeeded", (
+            "job history is persistent"
+        )
+        assets = await call(second, "forge_list_assets")
+        assert [a.name for a in assets.data.assets] == ["pair"]
     finally:
         await second.aclose()
 

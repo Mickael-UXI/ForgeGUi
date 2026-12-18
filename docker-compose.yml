@@ -1,0 +1,26 @@
+# HTTP mode in a container. NOT run in development (no Docker daemon); see the Dockerfile header.
+#
+#   export FORGE_HTTP_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+#   docker compose up --build
+#   -> http://127.0.0.1:8765/mcp   with   Authorization: Bearer $FORGE_HTTP_TOKEN
+#
+# Inside the container the server must listen on 0.0.0.0, which it only does with an explicit
+# opt-in and a token. The port is published on the host's loopback only.
+# (A read-only root filesystem is deliberately not set: Blender may write caches under $HOME and
+# that could not be tested here.)
+services:
+  forge-studio:
+    build: .
+    command: ["serve", "--transport", "http", "--host", "0.0.0.0", "--port", "8765"]
+    environment:
+      FORGE_HTTP_TOKEN: ${FORGE_HTTP_TOKEN:?set FORGE_HTTP_TOKEN to a long random string}
+      FORGE_HTTP__ALLOW_REMOTE: "true"
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - forge-data:/data
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  forge-data:

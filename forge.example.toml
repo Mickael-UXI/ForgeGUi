@@ -1,0 +1,64 @@
+# Forge Studio MCP configuration. Copy to forge.toml (project directory) or to the per-user config
+# file shown by `forge-studio-mcp doctor`, then edit. Every key is optional; the values below are the
+# defaults. Precedence, lowest to highest:
+#   defaults -> forge.toml in the working directory -> per-user config -> FORGE_* environment -> CLI flags
+#
+# Secrets (the HTTP token) belong in the environment (FORGE_HTTP_TOKEN), not in a file.
+
+# Root for projects, the database and logs. Default: the platform user-data directory.
+# home = "/home/me/forge-home"
+
+# Extra directories (besides FORGE_HOME) the server may read from / write to. Everything else is refused.
+import_dirs = []
+export_dirs = []
+
+[blender]
+# "auto": a Blender executable if one is found, else the bpy module.
+# "binary" / "bpy": force one launcher and never fall back (useful when both are installed).
+mode = "auto"
+# path = "/opt/blender/blender"      # or the FORGE_BLENDER_PATH variable
+# bpy_python = "/path/to/venv/bin/python"   # an interpreter that has `bpy` installed
+
+[worker]
+startup_timeout_s = 60.0
+command_timeout_s = 300.0
+shutdown_grace_s = 5.0
+cancel_grace_s = 3.0          # how long a cancelled command gets to stop before the worker is killed
+max_frame_mb = 64
+autosave = true
+autosave_min_interval_s = 2.0
+# Operator-defined argv prefix for the worker, e.g. a virtual display for OpenGL previews.
+# Never taken from a tool call. Same as FORGE_WORKER_LAUNCH_PREFIX.
+launch_prefix = []            # e.g. ["xvfb-run", "-a"]
+
+[limits]
+max_objects = 2000
+max_tris = 5000000
+max_primitive_segments = 512
+max_text_chars = 200
+max_texture_px = 8192
+max_render_px = 4096
+max_render_samples = 4096
+max_file_mb = 512
+tmp_cap_mb = 2048
+
+[jobs]
+max_concurrent = 4
+default_timeout_s = 600.0
+
+[projects]
+backup_retention = 10         # backups kept per project (oldest pruned)
+tmp_ttl_s = 86400             # temporary files older than this are removed; autosave.blend is kept
+
+[http]                        # only used with `serve --transport http`
+host = "127.0.0.1"
+port = 8765
+# token = ""                  # prefer FORGE_HTTP_TOKEN
+allow_remote = false          # non-loopback bind needs this AND a token
+
+[logging]
+level = "INFO"
+json_logs = true
+to_file = true
+file_max_bytes = 5000000
+file_backups = 3

@@ -30,7 +30,7 @@ async def inspect_scene(
     return ToolOutput(
         summary=f"Scene has {t.objects} object(s), {t.tris} triangles, {t.verts} vertices.",
         data=data,
-        warnings=["Result is paged: use offset to see the remaining objects."]
+        warnings=[f"Result is paged: call again with offset={data.next_offset} for the rest."]
         if data.truncated
         else [],
         next_steps=["forge_create_3d_object", "forge_render_preview", "forge_export_asset"],

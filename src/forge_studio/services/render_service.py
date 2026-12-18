@@ -59,6 +59,7 @@ class RenderService:
         }
 
         async def runner(handle: JobHandle) -> JobOutcome:
+            await self.projects.flush_autosave()
             result = await self.backend.execute(
                 "render.preview",
                 payload,

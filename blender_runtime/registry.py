@@ -56,6 +56,10 @@ class ForbiddenPath(CommandError):
     forge_code = "PATH_NOT_ALLOWED"
 
 
+class UnsupportedFormat(CommandError):
+    forge_code = "UNSUPPORTED_FORMAT"
+
+
 class NotFound(CommandError):
     rpc_code = ERR_NOT_FOUND
     forge_code = "OBJECT_NOT_FOUND"

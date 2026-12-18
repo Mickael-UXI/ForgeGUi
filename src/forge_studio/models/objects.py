@@ -90,8 +90,12 @@ class CreateObjectInput(ToolInput):
         None,
         description="Base colour as '#RRGGBB', '#RRGGBBAA' or a basic name (red, blue, ...). Creates a simple PBR material.",
     )
-    roughness: float = Field(0.5, ge=0.0, le=1.0)
-    metallic: float = Field(0.0, ge=0.0, le=1.0)
+    roughness: float = Field(
+        0.5, ge=0.0, le=1.0, description="Surface roughness 0 (mirror) to 1 (matte)."
+    )
+    metallic: float = Field(
+        0.0, ge=0.0, le=1.0, description="0 for plastic/paint/wood, 1 for bare metal."
+    )
 
     @model_validator(mode="after")
     def _check(self) -> CreateObjectInput:
@@ -152,7 +156,11 @@ class TransformInput(ToolInput):
         None, description="Degrees. Absolute, or added when relative."
     )
     scale: Vec3 | None = Field(None, description="Absolute scale, or multiplied when relative.")
-    mode: str = Field("absolute", pattern="^(absolute|relative)$")
+    mode: str = Field(
+        "absolute",
+        pattern="^(absolute|relative)$",
+        description="absolute: set the given values. relative: add to location/rotation, multiply scale.",
+    )
 
     @model_validator(mode="after")
     def _at_least_one(self) -> TransformInput:
@@ -220,7 +228,8 @@ class InspectData(BaseModel):
     totals: Totals
     bounds_world: dict[str, list[float]] | None = None
     scene: dict[str, Any] | None = None
-    truncated: bool = False
+    truncated: bool = Field(False, description="True when more objects exist after this page.")
+    next_offset: int | None = Field(None, description="Pass as offset to get the next page.")
     total_object_count: int | None = None
     collections: list[str] = Field(default_factory=list)
     materials: list[str] = Field(default_factory=list)

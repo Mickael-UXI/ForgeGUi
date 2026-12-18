@@ -119,6 +119,7 @@ class ExportService:
         }  # fmt: skip
 
         async def runner(handle: JobHandle) -> JobOutcome:
+            await self.projects.flush_autosave()
             result = await self.backend.execute(
                 "export.asset", payload, timeout_s=params.timeout_s * 2, on_progress=handle.progress
             )

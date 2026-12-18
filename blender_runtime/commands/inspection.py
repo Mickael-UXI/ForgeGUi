@@ -73,7 +73,13 @@ def inspect_scene(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]
             "frame_range": [scene.frame_start, scene.frame_end],
         },
         "objects": summaries,
-        "truncated": len(window) < len(ordered),
+        # "more objects exist after this page" (not "this page is smaller than the scene")
+        "truncated": params["offset"] + len(window) < len(ordered),
+        "next_offset": (
+            params["offset"] + len(window)
+            if params["offset"] + len(window) < len(ordered)
+            else None
+        ),
         "total_object_count": len(ordered),
         "totals": _totals(everything),
         "collections": sorted(c.name for c in bpy.data.collections),

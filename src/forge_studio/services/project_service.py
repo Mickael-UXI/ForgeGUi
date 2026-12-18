@@ -32,6 +32,7 @@ class ProjectService:
         self.policy = policy
         self.active: ProjectRecord | None = None
         self._last_autosave = 0.0
+        self._autosave_pending = False  # a mutation was skipped by the throttle
         self._dirty = False
         backend.add_restart_hook(self._on_worker_ready)
 
@@ -140,18 +141,32 @@ class ProjectService:
         self._dirty = True
 
     async def autosave(self, *, force: bool = False) -> None:
-        """Snapshot the live scene so a worker crash loses at most the last command."""
+        """Snapshot the live scene so a worker crash loses little work.
+
+        Saves are throttled (``worker.autosave_min_interval_s``) so bursts of edits do not rewrite
+        the .blend every time. A throttled call only records that a snapshot is owed; it is paid
+        by the next unthrottled autosave or by ``flush_autosave()`` before a risky long job.
+        """
         if self.active is None or not self._settings.worker.autosave:
             return
         interval = self._settings.worker.autosave_min_interval_s
         if not force and time.monotonic() - self._last_autosave < interval:
+            self._autosave_pending = True
             return
         path = self.manager.autosave_path(self.active)
         try:
             await self.backend.execute("scene.save_blend", {"path": str(path)})
             self._last_autosave = time.monotonic()
+            self._autosave_pending = False
         except ForgeError as exc:  # autosave must never fail the user's real operation
+            self._autosave_pending = True
             log.warning("autosave failed: %s", exc.message)
+
+    async def flush_autosave(self) -> None:
+        """Write the owed snapshot now. Called before renders/exports, the jobs that can be
+        cancelled (worker killed) or time out, so a restart restores everything made so far."""
+        if self._autosave_pending:
+            await self.autosave(force=True)
 
     async def backup_live_scene(self, reason: str) -> str:
         """Write the current in-memory scene (including unsaved work) to backups/."""

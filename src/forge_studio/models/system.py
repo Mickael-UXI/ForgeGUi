@@ -53,7 +53,7 @@ class CreateProjectInput(ToolInput):
     name: str = Field(
         min_length=1, max_length=60, description="Human name; the folder slug is derived from it."
     )
-    description: str = Field("", max_length=500)
+    description: str = Field("", max_length=500, description="Optional note about the project.")
     activate: bool = Field(True, description="Make it the active project (starts an empty scene).")
 
 
@@ -75,7 +75,7 @@ class SaveProjectInput(ToolInput):
 
 
 class ListProjectsInput(ToolInput):
-    include_archived: bool = False
+    include_archived: bool = Field(False, description="Also list archived projects.")
 
 
 class ProjectData(BaseModel):
@@ -99,7 +99,7 @@ class ListAssetsInput(ToolInput):
     project: str | None = Field(
         None, description="Project id or slug (default: the active project)."
     )
-    include_deleted: bool = False
+    include_deleted: bool = Field(False, description="Also list soft-deleted assets.")
 
 
 class AssetListData(BaseModel):
@@ -108,16 +108,24 @@ class AssetListData(BaseModel):
 
 
 class GetAssetInput(ToolInput):
-    asset_id: str = Field(min_length=1, max_length=40)
+    asset_id: str = Field(
+        min_length=1,
+        max_length=40,
+        description="Asset id from forge_list_assets or forge_export_asset.",
+    )
 
 
 class GetJobInput(ToolInput):
-    job_id: str = Field(min_length=1, max_length=40)
+    job_id: str = Field(
+        min_length=1, max_length=40, description="Job id returned by a tool that started a job."
+    )
 
 
 class ListJobsInput(ToolInput):
     state: JobState | None = Field(None, description="Only jobs in this state.")
-    limit: int = Field(20, ge=1, le=200)
+    limit: int = Field(
+        20, ge=1, le=200, description="Maximum number of jobs to return, newest first."
+    )
 
 
 class JobData(BaseModel):

@@ -154,6 +154,11 @@ class UnsupportedFormat(ForgeError):
     code = "UNSUPPORTED_FORMAT"
 
 
+class UnsupportedFeature(ForgeError):
+    code = "UNSUPPORTED_FEATURE"
+    default_hint = "See docs/SUPPORT_MATRIX.md for what this Blender build and server support."
+
+
 class RoundtripFailed(ForgeError):
     code = "ROUNDTRIP_FAILED"
     default_hint = (

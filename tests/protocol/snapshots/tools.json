@@ -1,4 +1,850 @@
 {
+  "forge_apply_modifier": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Add, apply or manage a modifier"
+    },
+    "description": "Manages an object's modifier stack with typed settings per modifier: bevel, subdivision, mirror, array, solidify, weld, decimate, triangulate and (voxel) remesh. 'add' creates a modifier and bakes it into the mesh by default (apply=false keeps it live and non-destructive); 'apply', 'remove', 'move', 'visibility' and 'list' manage existing ones. Triangle growth is checked against the configured limit before and after.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For general modifier work. For the common cases prefer forge_bevel_edges, forge_subdivide and forge_boolean_operation. Not for displacement or shrinkwrap (not supported yet).\nReturns: The object, its modifier stack, which modifier was baked, triangle counts before and after, and the automatic snapshot id (forge_undo).\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "$defs": {
+        "ArraySpec": {
+          "additionalProperties": false,
+          "properties": {
+            "constant_offset": {
+              "description": "Extra step in metres [x, y, z].",
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "title": "Constant Offset",
+              "type": "array"
+            },
+            "count": {
+              "default": 2,
+              "description": "Total copies including the original.",
+              "maximum": 1000,
+              "minimum": 2,
+              "title": "Count",
+              "type": "integer"
+            },
+            "merge": {
+              "default": false,
+              "description": "Weld touching ends of neighbouring copies.",
+              "title": "Merge",
+              "type": "boolean"
+            },
+            "merge_distance": {
+              "default": 0.001,
+              "description": "Weld distance in metres.",
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Merge Distance",
+              "type": "number"
+            },
+            "relative_offset": {
+              "description": "Step between copies as a multiple of the object's size [x, y, z].",
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "title": "Relative Offset",
+              "type": "array"
+            },
+            "type": {
+              "const": "array",
+              "description": "Repeats the object in a line.",
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "title": "ArraySpec",
+          "type": "object"
+        },
+        "BevelSpec": {
+          "additionalProperties": false,
+          "properties": {
+            "affect": {
+              "default": "edges",
+              "description": "Bevel edges or corners.",
+              "enum": [
+                "edges",
+                "vertices"
+              ],
+              "title": "Affect",
+              "type": "string"
+            },
+            "angle_limit_deg": {
+              "default": 30.0,
+              "description": "Used when limit='angle'.",
+              "exclusiveMinimum": 0,
+              "maximum": 180,
+              "title": "Angle Limit Deg",
+              "type": "number"
+            },
+            "clamp_overlap": {
+              "default": true,
+              "description": "Stop the bevel from overlapping itself.",
+              "title": "Clamp Overlap",
+              "type": "boolean"
+            },
+            "harden_normals": {
+              "default": false,
+              "description": "Keep flat faces flat after bevelling.",
+              "title": "Harden Normals",
+              "type": "boolean"
+            },
+            "limit": {
+              "default": "angle",
+              "description": "Which edges: 'angle' only edges sharper than angle_limit_deg, 'weight' edges with bevel weight, 'none' every edge.",
+              "enum": [
+                "none",
+                "angle",
+                "weight"
+              ],
+              "title": "Limit",
+              "type": "string"
+            },
+            "profile": {
+              "default": 0.5,
+              "description": "0.5 = round, <0.5 flatter, >0.5 fuller.",
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Profile",
+              "type": "number"
+            },
+            "segments": {
+              "default": 2,
+              "description": "Cuts across the bevel; more = rounder.",
+              "maximum": 16,
+              "minimum": 1,
+              "title": "Segments",
+              "type": "integer"
+            },
+            "type": {
+              "const": "bevel",
+              "description": "Rounds or chamfers edges.",
+              "title": "Type",
+              "type": "string"
+            },
+            "width": {
+              "default": 0.02,
+              "description": "Bevel size in metres (offset distance).",
+              "exclusiveMinimum": 0,
+              "maximum": 100,
+              "title": "Width",
+              "type": "number"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "title": "BevelSpec",
+          "type": "object"
+        },
+        "DecimateSpec": {
+          "additionalProperties": false,
+          "properties": {
+            "angle_limit_deg": {
+              "default": 5.0,
+              "description": "Planar mode angle tolerance.",
+              "exclusiveMinimum": 0,
+              "maximum": 180,
+              "title": "Angle Limit Deg",
+              "type": "number"
+            },
+            "mode": {
+              "default": "collapse",
+              "description": "collapse: reduce to ratio. planar: dissolve nearly flat faces.",
+              "enum": [
+                "collapse",
+                "planar"
+              ],
+              "title": "Mode",
+              "type": "string"
+            },
+            "ratio": {
+              "default": 0.5,
+              "description": "Fraction of faces kept (collapse).",
+              "maximum": 1,
+              "minimum": 0.01,
+              "title": "Ratio",
+              "type": "number"
+            },
+            "triangulate": {
+              "default": false,
+              "description": "Triangulate the collapse result.",
+              "title": "Triangulate",
+              "type": "boolean"
+            },
+            "type": {
+              "const": "decimate",
+              "description": "Reduces triangle count.",
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "title": "DecimateSpec",
+          "type": "object"
+        },
+        "MirrorSpec": {
+          "additionalProperties": false,
+          "properties": {
+            "axes": {
+              "description": "[x, y, z] axes to mirror over.",
+              "items": {
+                "type": "boolean"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "title": "Axes",
+              "type": "array"
+            },
+            "bisect": {
+              "description": "Cut away the half on the wrong side of the mirror plane, per axis.",
+              "items": {
+                "type": "boolean"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "title": "Bisect",
+              "type": "array"
+            },
+            "clip": {
+              "default": true,
+              "description": "Keep vertices on the mirror plane from crossing it.",
+              "title": "Clip",
+              "type": "boolean"
+            },
+            "merge": {
+              "default": true,
+              "description": "Weld vertices that meet at the mirror plane.",
+              "title": "Merge",
+              "type": "boolean"
+            },
+            "merge_distance": {
+              "default": 0.001,
+              "description": "Weld distance in metres.",
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Merge Distance",
+              "type": "number"
+            },
+            "mirror_object": {
+              "anyOf": [
+                {
+                  "maxLength": 63,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Mirror around this object's origin instead of its own.",
+              "title": "Mirror Object"
+            },
+            "type": {
+              "const": "mirror",
+              "description": "Mirrors geometry across the object origin.",
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "title": "MirrorSpec",
+          "type": "object"
+        },
+        "ModifierAction": {
+          "enum": [
+            "add",
+            "apply",
+            "remove",
+            "list",
+            "move",
+            "visibility"
+          ],
+          "title": "ModifierAction",
+          "type": "string"
+        },
+        "RemeshSpec": {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "remesh",
+              "description": "Voxel remesh: rebuilds the surface as even geometry (drops UVs).",
+              "title": "Type",
+              "type": "string"
+            },
+            "voxel_size": {
+              "default": 0.05,
+              "description": "Voxel edge length in metres.",
+              "maximum": 10,
+              "minimum": 0.001,
+              "title": "Voxel Size",
+              "type": "number"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "title": "RemeshSpec",
+          "type": "object"
+        },
+        "SolidifySpec": {
+          "additionalProperties": false,
+          "properties": {
+            "even": {
+              "default": true,
+              "description": "Keep thickness even on sharp corners.",
+              "title": "Even",
+              "type": "boolean"
+            },
+            "offset": {
+              "default": -1.0,
+              "description": "-1 grows inward, 0 centred, 1 outward.",
+              "maximum": 1,
+              "minimum": -1,
+              "title": "Offset",
+              "type": "number"
+            },
+            "thickness": {
+              "default": 0.02,
+              "description": "Wall thickness in metres.",
+              "maximum": 10,
+              "minimum": -10,
+              "title": "Thickness",
+              "type": "number"
+            },
+            "type": {
+              "const": "solidify",
+              "description": "Gives surfaces thickness.",
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "title": "SolidifySpec",
+          "type": "object"
+        },
+        "SubdivisionSpec": {
+          "additionalProperties": false,
+          "properties": {
+            "levels": {
+              "default": 1,
+              "description": "Each level multiplies the faces by about 4.",
+              "maximum": 6,
+              "minimum": 1,
+              "title": "Levels",
+              "type": "integer"
+            },
+            "mode": {
+              "default": "catmull_clark",
+              "description": "catmull_clark smooths the shape; simple only adds faces.",
+              "enum": [
+                "catmull_clark",
+                "simple"
+              ],
+              "title": "Mode",
+              "type": "string"
+            },
+            "type": {
+              "const": "subdivision",
+              "description": "Subdivision surface (smooths or splits).",
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "title": "SubdivisionSpec",
+          "type": "object"
+        },
+        "TriangulateSpec": {
+          "additionalProperties": false,
+          "properties": {
+            "min_vertices": {
+              "default": 4,
+              "description": "Only faces with at least this many sides.",
+              "maximum": 32,
+              "minimum": 4,
+              "title": "Min Vertices",
+              "type": "integer"
+            },
+            "quad_method": {
+              "default": "beauty",
+              "description": "How quads are split.",
+              "enum": [
+                "beauty",
+                "fixed",
+                "fixed_alternate",
+                "shortest_diagonal",
+                "longest_diagonal"
+              ],
+              "title": "Quad Method",
+              "type": "string"
+            },
+            "type": {
+              "const": "triangulate",
+              "description": "Converts quads and n-gons to triangles.",
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "title": "TriangulateSpec",
+          "type": "object"
+        },
+        "WeldSpec": {
+          "additionalProperties": false,
+          "properties": {
+            "distance": {
+              "default": 0.0001,
+              "description": "Merge distance in metres.",
+              "maximum": 1,
+              "minimum": 1e-07,
+              "title": "Distance",
+              "type": "number"
+            },
+            "mode": {
+              "default": "all",
+              "description": "'all' merges any close vertices, 'connected' only edge-connected ones.",
+              "enum": [
+                "all",
+                "connected"
+              ],
+              "title": "Mode",
+              "type": "string"
+            },
+            "type": {
+              "const": "weld",
+              "description": "Merges vertices closer than a distance.",
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "title": "WeldSpec",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/ModifierAction",
+          "default": "add",
+          "description": "add: create a modifier from 'modifier' (applied immediately unless apply=false). apply: bake an existing modifier by name. remove, move, visibility: manage the stack. list: show the stack."
+        },
+        "apply": {
+          "default": true,
+          "description": "action='add': bake the new modifier into the mesh now. false keeps it live and non-destructive (it is evaluated on render and export).",
+          "title": "Apply",
+          "type": "boolean"
+        },
+        "index": {
+          "anyOf": [
+            {
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Target position for action='move'.",
+          "title": "Index"
+        },
+        "modifier": {
+          "anyOf": [
+            {
+              "discriminator": {
+                "mapping": {
+                  "array": "#/$defs/ArraySpec",
+                  "bevel": "#/$defs/BevelSpec",
+                  "decimate": "#/$defs/DecimateSpec",
+                  "mirror": "#/$defs/MirrorSpec",
+                  "remesh": "#/$defs/RemeshSpec",
+                  "solidify": "#/$defs/SolidifySpec",
+                  "subdivision": "#/$defs/SubdivisionSpec",
+                  "triangulate": "#/$defs/TriangulateSpec",
+                  "weld": "#/$defs/WeldSpec"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/BevelSpec"
+                },
+                {
+                  "$ref": "#/$defs/SubdivisionSpec"
+                },
+                {
+                  "$ref": "#/$defs/MirrorSpec"
+                },
+                {
+                  "$ref": "#/$defs/ArraySpec"
+                },
+                {
+                  "$ref": "#/$defs/SolidifySpec"
+                },
+                {
+                  "$ref": "#/$defs/WeldSpec"
+                },
+                {
+                  "$ref": "#/$defs/DecimateSpec"
+                },
+                {
+                  "$ref": "#/$defs/TriangulateSpec"
+                },
+                {
+                  "$ref": "#/$defs/RemeshSpec"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Typed settings of the modifier to create (action='add').",
+          "title": "Modifier"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name for a new modifier, or the existing modifier to act on.",
+          "title": "Name"
+        },
+        "object": {
+          "description": "Mesh object whose modifier stack to work on.",
+          "maxLength": 63,
+          "minLength": 1,
+          "title": "Object",
+          "type": "string"
+        },
+        "show_render": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "action='visibility': render/export toggle.",
+          "title": "Show Render"
+        },
+        "show_viewport": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "action='visibility': viewport toggle.",
+          "title": "Show Viewport"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "object"
+      ],
+      "title": "ApplyModifierInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "40543f2ffcb2c9daccb4dce26bb4a08f14858b627db269dfeeba9b76e2a9cd7c"
+  },
+  "forge_apply_transforms": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Apply transforms"
+    },
+    "description": "Bakes rotation and scale (and optionally location) into the mesh so the object's transform reads 0 / 0 / 1. Mirrored (negative-scale) objects are flipped so normals stay outward, and children keep their world position.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: Before export, before modifiers with metric sizes (bevel width, solidify thickness) and before forge_edit_mesh on a scaled object. Unapplied scale is a common cause of wrong sizes in game engines.\nReturns: The updated objects (scale 1,1,1 after applying scale) and which components were baked.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "location": {
+          "default": false,
+          "description": "Bake position into the mesh (origin moves to 0,0,0).",
+          "title": "Location",
+          "type": "boolean"
+        },
+        "objects": {
+          "description": "Exact object names (see forge_inspect_scene).",
+          "items": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "minItems": 1,
+          "title": "Objects",
+          "type": "array"
+        },
+        "rotation": {
+          "default": true,
+          "description": "Bake rotation into the mesh.",
+          "title": "Rotation",
+          "type": "boolean"
+        },
+        "scale": {
+          "default": true,
+          "description": "Bake scale into the mesh (scale becomes 1,1,1).",
+          "title": "Scale",
+          "type": "boolean"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "objects"
+      ],
+      "title": "ApplyTransformsInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "a9d48bd7949032cfd0ea7131667459ddb7ded000d36aed61835d7848d28aeca8"
+  },
+  "forge_bevel_edges": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Bevel edges"
+    },
+    "description": "Rounds or chamfers edges with a bevel modifier: edges sharper than an angle (default), every edge, or only weighted edges. Width is in metres; segments control roundness. Baked into the mesh by default.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To remove razor-sharp CG edges from hard-surface props so they catch light. Run before boolean cutouts only if you want the cut edges left sharp; bevel after for rounded cut edges.\nReturns: Per object: triangle counts before and after, the modifier stack and the snapshot id.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "$defs": {
+        "BevelEdges": {
+          "enum": [
+            "sharp",
+            "all",
+            "weighted"
+          ],
+          "title": "BevelEdges",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "angle_limit_deg": {
+          "default": 30.0,
+          "description": "Used when edges='sharp'.",
+          "exclusiveMinimum": 0,
+          "maximum": 180,
+          "title": "Angle Limit Deg",
+          "type": "number"
+        },
+        "apply": {
+          "default": true,
+          "description": "Bake the bevel; false keeps a live modifier.",
+          "title": "Apply",
+          "type": "boolean"
+        },
+        "edges": {
+          "$ref": "#/$defs/BevelEdges",
+          "default": "sharp",
+          "description": "'sharp': edges sharper than angle_limit_deg; 'all': every edge; 'weighted': only edges with a bevel weight."
+        },
+        "harden_normals": {
+          "default": false,
+          "description": "Keep flat faces flat after bevelling.",
+          "title": "Harden Normals",
+          "type": "boolean"
+        },
+        "objects": {
+          "description": "Exact object names (see forge_inspect_scene).",
+          "items": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "minItems": 1,
+          "title": "Objects",
+          "type": "array"
+        },
+        "profile": {
+          "default": 0.5,
+          "description": "0.5 = round bevel.",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Profile",
+          "type": "number"
+        },
+        "segments": {
+          "default": 2,
+          "description": "Cuts across the bevel (1 = chamfer).",
+          "maximum": 16,
+          "minimum": 1,
+          "title": "Segments",
+          "type": "integer"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        },
+        "width": {
+          "default": 0.02,
+          "description": "Bevel size in metres.",
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "title": "Width",
+          "type": "number"
+        }
+      },
+      "required": [
+        "objects"
+      ],
+      "title": "BevelInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "34ac197ccbb8ecec9f86457f2ac53460c6d9f658b28bb1d4e5cdd9baaac0f17d"
+  },
+  "forge_boolean_operation": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Boolean (cut, merge or intersect)"
+    },
+    "description": "Combines a target mesh with one or more cutter meshes: difference cuts holes and slots, union merges, intersect keeps the shared volume. The exact solver is used by default and the result is checked for being empty and watertight. Cutters are deleted afterwards by default (or hidden/kept).\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For cutouts, windows, vents, screw holes and merging solids. Both operands should be closed meshes; run forge_cleanup_mesh with fill_holes first if a warning says otherwise. The cutter's position in the scene decides where the cut happens.\nReturns: The edited target, triangle counts before and after, whether the result is watertight, what happened to each cutter and the snapshot id.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "$defs": {
+        "BooleanOperation": {
+          "enum": [
+            "union",
+            "difference",
+            "intersect"
+          ],
+          "title": "BooleanOperation",
+          "type": "string"
+        },
+        "BooleanSolver": {
+          "enum": [
+            "exact",
+            "fast"
+          ],
+          "title": "BooleanSolver",
+          "type": "string"
+        },
+        "CutterAction": {
+          "enum": [
+            "keep",
+            "hide",
+            "delete"
+          ],
+          "title": "CutterAction",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "apply": {
+          "default": true,
+          "description": "Bake the result. false leaves live boolean modifiers on the target.",
+          "title": "Apply",
+          "type": "boolean"
+        },
+        "cutter_action": {
+          "$ref": "#/$defs/CutterAction",
+          "default": "delete",
+          "description": "What happens to the cutters afterwards: delete (default, clean scene), hide (kept but invisible and not exported) or keep."
+        },
+        "cutters": {
+          "description": "Mesh objects combined with the target, one after another.",
+          "items": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "title": "Cutters",
+          "type": "array"
+        },
+        "operation": {
+          "$ref": "#/$defs/BooleanOperation",
+          "default": "difference",
+          "description": "difference cuts the cutters out of the target (holes, slots); union merges them in; intersect keeps only the shared volume."
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        },
+        "solver": {
+          "$ref": "#/$defs/BooleanSolver",
+          "default": "exact",
+          "description": "'exact' is robust on closed meshes (slower); 'fast' is quick but can fail on coplanar or touching faces."
+        },
+        "target": {
+          "description": "Mesh object that is changed.",
+          "maxLength": 63,
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "cutters"
+      ],
+      "title": "BooleanInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "ca1f619a8b858d4e19f30c9f8834d1035154ce3f6244cba7ee7b2f6fbef00d95"
+  },
   "forge_cancel_job": {
     "annotations": {
       "destructive_hint": true,
@@ -49,6 +895,91 @@
       "type": "object"
     },
     "output_schema_sha256": "1dd27d5129b4ef1c77ac876326031af20422f43612437fc511fbb64341c36c0d"
+  },
+  "forge_cleanup_mesh": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Clean up mesh"
+    },
+    "description": "Repairs common mesh defects and reports before/after measurements: merges duplicate vertices, deletes loose vertices and edges, removes zero-area faces, optionally fills holes (making the mesh watertight) and recalculates normals outward. dry_run=true only measures.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: After imports, booleans or manual edits, and before export. Run with dry_run first to see what is wrong. It cannot fix self-intersections or bad topology flow.\nReturns: Per object: defect counts before and after (duplicates, loose parts, zero-area faces, open edges, flipped normals), the steps taken and the snapshot id.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "delete_loose": {
+          "default": true,
+          "description": "Delete stray vertices and edges without faces.",
+          "title": "Delete Loose",
+          "type": "boolean"
+        },
+        "dissolve_degenerate": {
+          "default": true,
+          "description": "Remove zero-area faces and zero-length edges.",
+          "title": "Dissolve Degenerate",
+          "type": "boolean"
+        },
+        "dry_run": {
+          "default": false,
+          "description": "Only measure the problems; change nothing.",
+          "title": "Dry Run",
+          "type": "boolean"
+        },
+        "fill_holes": {
+          "default": false,
+          "description": "Cap open boundaries so the mesh becomes watertight.",
+          "title": "Fill Holes",
+          "type": "boolean"
+        },
+        "max_hole_sides": {
+          "default": 0,
+          "description": "Fill only holes with at most this many sides (0 = any).",
+          "maximum": 1000,
+          "minimum": 0,
+          "title": "Max Hole Sides",
+          "type": "integer"
+        },
+        "merge_distance": {
+          "default": 0.0001,
+          "description": "Merge vertices closer than this (metres). 0 disables.",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Merge Distance",
+          "type": "number"
+        },
+        "objects": {
+          "description": "Exact object names (see forge_inspect_scene).",
+          "items": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "minItems": 1,
+          "title": "Objects",
+          "type": "array"
+        },
+        "recalc_normals": {
+          "default": true,
+          "description": "Make normals consistent and pointing outward.",
+          "title": "Recalc Normals",
+          "type": "boolean"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "objects"
+      ],
+      "title": "CleanupInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "324ebf263ae2c87642c3eb65d67a627eb3d4ea2b03ac303f2ea4b7fe2bbbcc4e"
   },
   "forge_create_3d_object": {
     "annotations": {
@@ -363,6 +1294,318 @@
     },
     "output_schema_sha256": "1558483a69b362b051843119011fffd134f977e2211345f6d3cf4dc0d1eaa897"
   },
+  "forge_duplicate_object": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Duplicate objects"
+    },
+    "description": "Copies mesh objects, optionally several times with a world offset between copies (rows of bolts, fence posts). Copies get their own mesh data unless linked=true, and the final names are returned.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To repeat a part. For a regular line of copies a modifier (forge_apply_modifier, type array) is cheaper. Children are not copied.\nReturns: The final names of the new objects and their details.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "default": 1,
+          "description": "Copies per object.",
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "linked": {
+          "default": false,
+          "description": "Share mesh data with the original (edits affect every copy).",
+          "title": "Linked",
+          "type": "boolean"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name for the copies (single source only).",
+          "title": "Name"
+        },
+        "names": {
+          "description": "Mesh objects to copy (exact names).",
+          "items": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Names",
+          "type": "array"
+        },
+        "offset": {
+          "description": "World offset of each next copy from the previous one, metres.",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Offset",
+          "type": "array"
+        }
+      },
+      "required": [
+        "names"
+      ],
+      "title": "DuplicateInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "ec1df6a36e75cc95d1661940c6c2d99eeb803317854c3db2bef636458140f757"
+  },
+  "forge_edit_mesh": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Edit mesh faces"
+    },
+    "description": "Direct geometry edits on chosen faces: extrude_faces, inset_faces, delete_faces, move_faces, flip_normals, and bisect_plane (cut along a plane, optionally discarding one side and capping it). Faces are chosen by exactly one rule: all, a world direction ('normal', e.g. [0,0,1] = top faces), explicit indices, or a world-space box. Distances are metres. Not supported yet: loop cuts, bridge, freehand knife.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To shape a base mesh: raise a panel, recess a window, cut a model in half. For rounded edges use forge_bevel_edges, for holes through solids use forge_boolean_operation.\nReturns: The object, how many faces were selected, triangle counts before and after, and the snapshot id.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "$defs": {
+        "FaceSelector": {
+          "additionalProperties": false,
+          "description": "Choose faces by exactly one rule.",
+          "properties": {
+            "all": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "true selects every face.",
+              "title": "All"
+            },
+            "box_max": {
+              "anyOf": [
+                {
+                  "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Upper corner of the selection box.",
+              "title": "Box Max"
+            },
+            "box_min": {
+              "anyOf": [
+                {
+                  "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "With box_max: faces whose centre lies in this world-space box.",
+              "title": "Box Min"
+            },
+            "indices": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "maxItems": 100000,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Face indices (from forge_inspect_mesh findings).",
+              "title": "Indices"
+            },
+            "normal": {
+              "anyOf": [
+                {
+                  "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "World direction; faces pointing this way (e.g. [0,0,1] = top faces).",
+              "title": "Normal"
+            },
+            "tolerance_deg": {
+              "default": 10.0,
+              "description": "Angle tolerance for 'normal'.",
+              "exclusiveMinimum": 0,
+              "maximum": 180,
+              "title": "Tolerance Deg",
+              "type": "number"
+            }
+          },
+          "title": "FaceSelector",
+          "type": "object"
+        },
+        "MeshOperation": {
+          "enum": [
+            "extrude_faces",
+            "inset_faces",
+            "delete_faces",
+            "move_faces",
+            "flip_normals",
+            "bisect_plane"
+          ],
+          "title": "MeshOperation",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "cap": {
+          "default": true,
+          "description": "bisect_plane with clear: fill the cut with a face.",
+          "title": "Cap",
+          "type": "boolean"
+        },
+        "clear": {
+          "default": "none",
+          "description": "bisect_plane: delete geometry on this side of the plane.",
+          "enum": [
+            "none",
+            "above",
+            "below"
+          ],
+          "title": "Clear",
+          "type": "string"
+        },
+        "depth": {
+          "default": 0.0,
+          "description": "Inset depth, metres (negative = sink).",
+          "maximum": 1000,
+          "minimum": -1000,
+          "title": "Depth",
+          "type": "number"
+        },
+        "distance": {
+          "default": 0.1,
+          "description": "Extrude distance, metres (negative = inward).",
+          "maximum": 1000,
+          "minimum": -1000,
+          "title": "Distance",
+          "type": "number"
+        },
+        "object": {
+          "description": "Mesh object to edit.",
+          "maxLength": 63,
+          "minLength": 1,
+          "title": "Object",
+          "type": "string"
+        },
+        "offset": {
+          "description": "World-space move for move_faces, metres.",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Offset",
+          "type": "array"
+        },
+        "operation": {
+          "$ref": "#/$defs/MeshOperation",
+          "description": "extrude_faces: push selected faces out by 'distance'. inset_faces: shrink selected faces by 'thickness' (and sink by 'depth'). delete_faces. move_faces by 'offset'. flip_normals. bisect_plane: cut along a plane (optionally discarding one side and capping it)."
+        },
+        "plane_normal": {
+          "description": "bisect_plane: world plane normal.",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Plane Normal",
+          "type": "array"
+        },
+        "plane_point": {
+          "description": "bisect_plane: a world point on the plane.",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Plane Point",
+          "type": "array"
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FaceSelector"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Faces to act on (every operation except bisect_plane)."
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        },
+        "thickness": {
+          "default": 0.05,
+          "description": "Inset width, metres.",
+          "maximum": 1000,
+          "minimum": 0,
+          "title": "Thickness",
+          "type": "number"
+        }
+      },
+      "required": [
+        "object",
+        "operation"
+      ],
+      "title": "EditMeshInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "f0128153015cd6be2fa3e303e1e3a167ef64dc1575c366064a8d1fa786835dc1"
+  },
   "forge_export_asset": {
     "annotations": {
       "destructive_hint": false,
@@ -603,6 +1846,75 @@
       "type": "object"
     },
     "output_schema_sha256": "c3091f8951fbf699595a487b079b2470260f0b59eceaa55ecbd8e6bbff420586"
+  },
+  "forge_join_objects": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Join objects"
+    },
+    "description": "Merges several mesh objects into one (materials and UV maps are combined). The target keeps its name and origin; the others disappear.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To make one exportable mesh from parts, or before a boolean that needs a single cutter. Joining does not weld overlapping parts: use forge_boolean_operation with union for that.\nReturns: The merged object, which objects were joined and the snapshot id.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Rename the result.",
+          "title": "Name"
+        },
+        "names": {
+          "description": "Mesh objects to merge into one.",
+          "items": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 500,
+          "minItems": 2,
+          "title": "Names",
+          "type": "array"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Object that survives (default: the first name).",
+          "title": "Target"
+        }
+      },
+      "required": [
+        "names"
+      ],
+      "title": "JoinInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "096baa315e4c8b4a2a67b35549cc85da51b8f4ea270f319084ddd9e53c8e12f9"
   },
   "forge_list_assets": {
     "annotations": {
@@ -986,6 +2298,66 @@
     },
     "output_schema_sha256": "6c751e37316bee44aa1164fe22e6b5e1189b61b5e218e0c2b957dd196983fc4d"
   },
+  "forge_separate_objects": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Separate objects"
+    },
+    "description": "Splits one mesh into several objects, one per disconnected piece (loose parts) or one per material slot. The biggest part keeps the original name; others are named '<name>.partNNN'. At most 64 parts per call.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To pull apart an imported or joined mesh, or to export parts individually. Run forge_cleanup_mesh first when stray fragments would create hundreds of parts.\nReturns: The resulting object names and details, and the snapshot id.",
+    "input_schema": {
+      "$defs": {
+        "SeparateBy": {
+          "enum": [
+            "loose",
+            "material"
+          ],
+          "title": "SeparateBy",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "$ref": "#/$defs/SeparateBy",
+          "default": "loose",
+          "description": "loose: one object per disconnected piece; material: one per material slot."
+        },
+        "object": {
+          "description": "Mesh object to split.",
+          "maxLength": 63,
+          "minLength": 1,
+          "title": "Object",
+          "type": "string"
+        },
+        "pivot": {
+          "default": "center",
+          "description": "Where each part's origin goes (keep leaves the original origin).",
+          "enum": [
+            "keep",
+            "center",
+            "bottom"
+          ],
+          "title": "Pivot",
+          "type": "string"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "object"
+      ],
+      "title": "SeparateInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "4d0e948ac56969ce4c8b771cea88bd8ee1be2ac23ee5c794702ce6b02430d215"
+  },
   "forge_server_info": {
     "annotations": {
       "idempotent_hint": true,
@@ -1001,6 +2373,140 @@
       "type": "object"
     },
     "output_schema_sha256": "419ecf417af8eed9bdc389b55295f608f1e7c1de766d7d7e0c689d3a1b6227eb"
+  },
+  "forge_set_pivot": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Set pivot (origin)"
+    },
+    "description": "Moves an object's origin without moving its geometry: to the bottom-centre (default; ideal for props that stand on the ground), top-centre, centre of the bounds, the vertex centroid, the world origin or an explicit world location. Children keep their world position.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: Before export so engines place and rotate the asset sensibly. Objects with shape keys are refused.\nReturns: The new world position of each origin and the updated objects.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "$defs": {
+        "PivotMode": {
+          "enum": [
+            "center",
+            "bottom",
+            "top",
+            "world_origin",
+            "center_of_mass",
+            "location"
+          ],
+          "title": "PivotMode",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "location": {
+          "anyOf": [
+            {
+              "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "World point for mode='location', metres.",
+          "title": "Location"
+        },
+        "mode": {
+          "$ref": "#/$defs/PivotMode",
+          "default": "bottom",
+          "description": "Where the origin goes: center or bottom/top-centre of the world bounds, the world origin, the vertex centroid, or an explicit 'location'."
+        },
+        "objects": {
+          "description": "Exact object names (see forge_inspect_scene).",
+          "items": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "minItems": 1,
+          "title": "Objects",
+          "type": "array"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "objects"
+      ],
+      "title": "PivotInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "fe53d7cd9e0d131ed30fa86457aa573c8b1e1db26ef3d3a7e2d033a2702ae286"
+  },
+  "forge_set_shading": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Set shading"
+    },
+    "description": "Sets smooth, flat or smooth-by-angle shading. smooth_by_angle (default) smooths curved areas and keeps hard edges wherever faces meet at more than the angle; it is stored as sharp edges, which glTF and FBX exporters carry along.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: After beveling or subdividing, and before export. Shading never changes geometry or triangle counts.\nReturns: Per object: smooth face count and number of hard edges.",
+    "input_schema": {
+      "$defs": {
+        "ShadingMode": {
+          "enum": [
+            "smooth",
+            "flat",
+            "smooth_by_angle"
+          ],
+          "title": "ShadingMode",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "angle_deg": {
+          "default": 30.0,
+          "description": "Hard-edge angle for smooth_by_angle.",
+          "exclusiveMinimum": 0,
+          "maximum": 180,
+          "title": "Angle Deg",
+          "type": "number"
+        },
+        "mode": {
+          "$ref": "#/$defs/ShadingMode",
+          "default": "smooth_by_angle",
+          "description": "smooth: all faces smooth. flat: faceted. smooth_by_angle: smooth, with hard edges wherever faces meet at more than angle_deg (best default for hard-surface props)."
+        },
+        "objects": {
+          "description": "Exact object names (see forge_inspect_scene).",
+          "items": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "minItems": 1,
+          "title": "Objects",
+          "type": "array"
+        }
+      },
+      "required": [
+        "objects"
+      ],
+      "title": "ShadingInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "7f2f61d058084c1a722485ce201f8d27af2c06dc19851e6153dfbe4d70508e15"
   },
   "forge_snapshot": {
     "annotations": {
@@ -1048,6 +2554,69 @@
       "type": "object"
     },
     "output_schema_sha256": "0b188fe4175f9b3fe0926db12de8b9fe82954611c132f471c833bfd1dbe6e084"
+  },
+  "forge_subdivide": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Subdivide"
+    },
+    "description": "Adds geometry with a subdivision surface: 'smooth' (Catmull-Clark) rounds the shape, 'simple' only splits faces. 1-4 levels; each multiplies the faces by about 4, and the triangle limit is checked first.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To smooth organic shapes or to add resolution before displacement or detail work. Not for reducing detail (use forge_apply_modifier with a decimate modifier).\nReturns: Triangle counts before and after, the modifier stack and the snapshot id.",
+    "input_schema": {
+      "$defs": {
+        "SubdivideMethod": {
+          "enum": [
+            "smooth",
+            "simple"
+          ],
+          "title": "SubdivideMethod",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "apply": {
+          "default": true,
+          "description": "Bake the result; false keeps a live modifier.",
+          "title": "Apply",
+          "type": "boolean"
+        },
+        "levels": {
+          "default": 1,
+          "description": "Subdivision levels; faces grow about 4x each.",
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Levels",
+          "type": "integer"
+        },
+        "method": {
+          "$ref": "#/$defs/SubdivideMethod",
+          "default": "smooth",
+          "description": "'smooth' rounds the shape (Catmull-Clark); 'simple' only splits faces."
+        },
+        "object": {
+          "description": "Mesh object to subdivide.",
+          "maxLength": 63,
+          "minLength": 1,
+          "title": "Object",
+          "type": "string"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "object"
+      ],
+      "title": "SubdivideInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "40543f2ffcb2c9daccb4dce26bb4a08f14858b627db269dfeeba9b76e2a9cd7c"
   },
   "forge_transform_object": {
     "annotations": {

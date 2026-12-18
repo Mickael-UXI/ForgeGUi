@@ -2,7 +2,7 @@
 
 # Tool reference
 
-22 tools. Names follow `forge_<verb>_<noun>`. Click a tool for parameters, an example and the result shape.
+34 tools. Names follow `forge_<verb>_<noun>`. Click a tool for parameters, an example and the result shape.
 
 ## System
 
@@ -30,8 +30,20 @@
 
 | Tool | What it does | Engine | Read-only |
 |---|---|---|---|
+| [`forge_apply_modifier`](forge_apply_modifier.md) | Manages an object's modifier stack with typed settings per modifier: bevel, subdivision, mirror, array, solidify, weld, decimate, triangulate and (voxel) remesh. 'add' creates a modifier and bakes it into the mesh by default (apply=false keeps it live and non-destructive); 'apply', 'remove', 'move', 'visibility' and 'list' manage existing ones. Triangle growth is checked against the configured limit before and after. | procedural | no |
+| [`forge_apply_transforms`](forge_apply_transforms.md) | Bakes rotation and scale (and optionally location) into the mesh so the object's transform reads 0 / 0 / 1. Mirrored (negative-scale) objects are flipped so normals stay outward, and children keep their world position. | procedural | no |
+| [`forge_bevel_edges`](forge_bevel_edges.md) | Rounds or chamfers edges with a bevel modifier: edges sharper than an angle (default), every edge, or only weighted edges. Width is in metres; segments control roundness. Baked into the mesh by default. | procedural | no |
+| [`forge_boolean_operation`](forge_boolean_operation.md) | Combines a target mesh with one or more cutter meshes: difference cuts holes and slots, union merges, intersect keeps the shared volume. The exact solver is used by default and the result is checked for being empty and watertight. Cutters are deleted afterwards by default (or hidden/kept). | procedural | no |
+| [`forge_cleanup_mesh`](forge_cleanup_mesh.md) | Repairs common mesh defects and reports before/after measurements: merges duplicate vertices, deletes loose vertices and edges, removes zero-area faces, optionally fills holes (making the mesh watertight) and recalculates normals outward. dry_run=true only measures. | procedural | no |
 | [`forge_create_3d_object`](forge_create_3d_object.md) | Creates one primitive in the live Blender scene: cube, uv_sphere, ico_sphere, cylinder, cone, torus, plane, capsule, text, curve_ring or curve_helix. Size is the final bounding box in metres; an optional colour creates a simple PBR material. Geometry is deterministic and scale is baked in (the object's transform stays 1,1,1). | procedural | no |
 | [`forge_delete_object`](forge_delete_object.md) | Deletes objects (and mesh data nobody else uses) from the scene. A backup of the whole live scene is written to the project's backups/ folder first, and the action is audit-logged. | procedural | no |
+| [`forge_duplicate_object`](forge_duplicate_object.md) | Copies mesh objects, optionally several times with a world offset between copies (rows of bolts, fence posts). Copies get their own mesh data unless linked=true, and the final names are returned. | procedural | no |
+| [`forge_edit_mesh`](forge_edit_mesh.md) | Direct geometry edits on chosen faces: extrude_faces, inset_faces, delete_faces, move_faces, flip_normals, and bisect_plane (cut along a plane, optionally discarding one side and capping it). Faces are chosen by exactly one rule: all, a world direction ('normal', e.g. [0,0,1] = top faces), explicit indices, or a world-space box. Distances are metres. Not supported yet: loop cuts, bridge, freehand knife. | procedural | no |
+| [`forge_join_objects`](forge_join_objects.md) | Merges several mesh objects into one (materials and UV maps are combined). The target keeps its name and origin; the others disappear. | procedural | no |
+| [`forge_separate_objects`](forge_separate_objects.md) | Splits one mesh into several objects, one per disconnected piece (loose parts) or one per material slot. The biggest part keeps the original name; others are named '<name>.partNNN'. At most 64 parts per call. | procedural | no |
+| [`forge_set_pivot`](forge_set_pivot.md) | Moves an object's origin without moving its geometry: to the bottom-centre (default; ideal for props that stand on the ground), top-centre, centre of the bounds, the vertex centroid, the world origin or an explicit world location. Children keep their world position. | procedural | no |
+| [`forge_set_shading`](forge_set_shading.md) | Sets smooth, flat or smooth-by-angle shading. smooth_by_angle (default) smooths curved areas and keeps hard edges wherever faces meet at more than the angle; it is stored as sharp edges, which glTF and FBX exporters carry along. | procedural | no |
+| [`forge_subdivide`](forge_subdivide.md) | Adds geometry with a subdivision surface: 'smooth' (Catmull-Clark) rounds the shape, 'simple' only splits faces. 1-4 levels; each multiplies the faces by about 4, and the triangle limit is checked first. | procedural | no |
 | [`forge_transform_object`](forge_transform_object.md) | Moves, rotates and/or scales existing objects, either to absolute values or relative to their current transform. | procedural | no |
 
 ## Inspection

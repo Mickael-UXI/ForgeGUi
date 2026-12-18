@@ -60,6 +60,14 @@ class UnsupportedFormat(CommandError):
     forge_code = "UNSUPPORTED_FORMAT"
 
 
+class LimitExceeded(CommandError):
+    forge_code = "LIMIT_EXCEEDED"
+
+
+class UnsupportedFeature(CommandError):
+    forge_code = "UNSUPPORTED_FEATURE"
+
+
 class NotFound(CommandError):
     rpc_code = ERR_NOT_FOUND
     forge_code = "OBJECT_NOT_FOUND"

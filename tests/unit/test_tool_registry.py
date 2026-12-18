@@ -25,12 +25,16 @@ EXPECTED_PHASE1_TOOLS = {
 }  # fmt: skip
 
 
-# The spec's tool catalog names these two explicitly; every other tool is forge_<verb>_<noun>.
-SPEC_SINGLE_WORD_NAMES = {"forge_snapshot", "forge_undo"}
+# The spec's tool catalog names these explicitly; every other tool is forge_<verb>_<noun>.
+SPEC_SINGLE_WORD_NAMES = {"forge_snapshot", "forge_undo", "forge_subdivide"}
 
 # Extended slice by slice during Phase 2; docs/SUPPORT_MATRIX.md lists the same tools.
 EXPECTED_PHASE2_TOOLS = {
     "forge_snapshot", "forge_list_snapshots", "forge_restore_snapshot", "forge_undo",
+    "forge_apply_modifier", "forge_boolean_operation", "forge_bevel_edges", "forge_subdivide",
+    "forge_edit_mesh", "forge_cleanup_mesh", "forge_set_shading", "forge_set_pivot",
+    "forge_apply_transforms", "forge_duplicate_object", "forge_join_objects",
+    "forge_separate_objects",
 }  # fmt: skip
 
 

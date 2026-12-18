@@ -160,11 +160,15 @@ class SnapshotService:
         return record
 
     @contextlib.asynccontextmanager
-    async def guard(self, reason: str, *, enabled: bool = True) -> AsyncIterator[str | None]:
+    async def guard(
+        self, reason: str, *, enabled: bool = True, rollback: bool = False
+    ) -> AsyncIterator[str | None]:
         """Take an automatic snapshot before an edit; drop it again if the edit fails.
 
         Yields the snapshot id (or ``None`` when disabled) so the tool can report it. A failed
         edit leaves the scene unchanged, so keeping its snapshot would only mislead ``forge_undo``.
+        With ``rollback=True`` (for edits that touch several objects one after another and so may
+        fail half-way) a failure also restores the scene from the snapshot.
         """
         if not enabled:
             yield None
@@ -172,9 +176,17 @@ class SnapshotService:
         record = await self.create(kind=SnapshotKind.auto, reason=reason)
         try:
             yield record.id
-        except BaseException:
+        except Exception:
             project = self.projects.require_active()
+            if rollback:
+                try:
+                    await self._restore_record(project, record, keep_current=False, bookmark="")
+                except ForgeError as exc:
+                    log.error("rollback after failed %s did not complete: %s", reason, exc.message)
             self._remove(project, record.id)
+            raise
+        except BaseException:  # cancellation: the worker may be gone, so just drop the bookmark
+            self._remove(self.projects.require_active(), record.id)
             raise
 
     # --- restore / undo ---------------------------------------------------------------------

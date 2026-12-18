@@ -47,6 +47,8 @@ _FORGE_CODE_TO_ERROR: dict[str, type[errors.ForgeError]] = {
     "PATH_NOT_ALLOWED": errors.PathNotAllowed,
     "JOB_CANCELLED": errors.JobCancelled,
     "UNSUPPORTED_FORMAT": errors.UnsupportedFormat,
+    "UNSUPPORTED_FEATURE": errors.UnsupportedFeature,
+    "LIMIT_EXCEEDED": errors.LimitExceeded,
 }
 
 

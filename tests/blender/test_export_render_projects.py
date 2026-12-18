@@ -283,7 +283,8 @@ async def test_saves_are_versioned_and_never_destroy_the_previous_file(app: AppC
     one = await call(app, "forge_save_project")
     two = await call(app, "forge_save_project")
     assert (
-        Path(one.data.blend_file).name == "main.blend" and Path(two.data.blend_file).name == "main_v002.blend"
+        Path(one.data.blend_file).name == "main.blend"
+        and Path(two.data.blend_file).name == "main_v002.blend"
     )
     assert Path(one.data.blend_file).is_file() and Path(two.data.blend_file).is_file()
 

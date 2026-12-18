@@ -265,3 +265,27 @@ async def test_a_failing_listener_does_not_break_the_job(jobs: JobManager) -> No
 
     jobs.add_listener(record.id, bad)
     assert (await jobs.wait(record.id, 5)).state == JobState.succeeded
+
+
+async def test_finished_jobs_are_not_kept_in_memory_forever(jobs: JobManager) -> None:
+    """A long-running server must not grow with every job; old ones are read back from the store."""
+    from forge_studio.jobs import manager as manager_module
+
+    async def runner(handle: JobHandle) -> JobOutcome:
+        handle.log("done")
+        return JobOutcome(result={"n": 1})
+
+    total = manager_module.MAX_CACHED_FINISHED_JOBS + 25
+    ids = []
+    for _ in range(total):
+        record = jobs.submit("forge_x", {}, runner)
+        ids.append(record.id)
+        await jobs.wait(record.id, 5)
+
+    assert not jobs._tasks and not jobs._done and not jobs._listeners and not jobs._tails
+    assert len(jobs._live) <= manager_module.MAX_CACHED_FINISHED_JOBS
+    oldest = await jobs.wait(ids[0], 1)  # evicted from the cache, still answerable
+    assert oldest.state == JobState.succeeded and oldest.result == {"n": 1}
+    assert "done" in oldest.log_tail
+    again = await jobs.cancel(ids[0])  # cancelling a finished job returns it unchanged
+    assert again.state == JobState.succeeded

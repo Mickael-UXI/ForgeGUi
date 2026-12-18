@@ -17,6 +17,4 @@ Also open, independent of phase:
 - Run the CI matrix (written in `.github/workflows/`, never executed in development).
 - Verify on macOS and Windows, and on official Blender 4.2-4.5 and 5.x binaries.
 - Verify against real Claude Desktop and Claude Code clients.
-- Prune finished entries from the in-memory job registry (`JobManager`), which currently grows for
-  the life of a server process; persisted state is unaffected.
 - Split `backends/headless.py` (about 490 lines) into launcher and supervisor modules.

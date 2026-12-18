@@ -12,7 +12,7 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 
 | Feature | Status | Proof |
 |---|---|---|
-| Server on Python 3.11 / 3.12 / 3.13 | Verified | full suite: 331 passed on 3.11.18 and on 3.12.3 (binary launcher only), 412 passed on 3.13.18 (binary and bpy launchers) |
+| Server on Python 3.11 / 3.12 / 3.13 | Verified | full suite: 332 passed on 3.11.18 (binary launcher only; 3.12.3 gave 331 one commit earlier), 413 passed on 3.13.18 (binary and bpy launchers) |
 | Blender 4.0.2 binary launcher | Verified | `tests/blender/*` parametrised `[binary]`, `scripts/smoke_test.py --mode binary` |
 | `bpy` 5.3.1 module launcher | Verified | `tests/blender/*` parametrised `[bpy]`, `scripts/smoke_test.py --mode bpy` |
 | Blender 4.2 - 4.5 and official 5.x binaries | Implemented, unverified | no such binary was available; range is the documented target |
@@ -61,7 +61,8 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 | Versioned file names, `overwrite=true` | Verified | `test_exports_never_overwrite_unless_asked`, `test_saves_are_versioned_and_never_destroy_the_previous_file` |
 | A hostile asset name cannot leave FORGE_HOME | Verified | `test_exported_files_stay_inside_the_project` |
 | Projects: create/save/reopen in a new process, backups on switch | Verified | `test_project_save_and_reopen_in_a_new_process`, `test_switching_projects_backs_up_unsaved_work` |
-| Job history persists across restarts | Verified | `tests/unit/test_db_and_jobs.py` |
+| Job history persists across server restarts | Verified | `test_project_save_and_reopen_in_a_new_process` (a job from the first process is read by the second) |
+| Finished jobs do not accumulate in memory (newest 200 cached, older read from SQLite) | Verified | `tests/unit/test_db_and_jobs.py::test_finished_jobs_are_not_kept_in_memory_forever` |
 | Example prompts' tool sequences (`examples/README.md`) | Verified (tool calls only; no language model was run) | `tests/blender/test_example_prompts.py` |
 | Phase 1 gate: red cube + sphere, render, export GLB | Verified | `tests/e2e/test_smoke_script.py`, `scripts/smoke_test.py` |
 

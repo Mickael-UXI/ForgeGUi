@@ -54,6 +54,8 @@ class JobHandle:
 
 Runner = Callable[[JobHandle], Awaitable[JobOutcome]]
 
+MAX_CACHED_FINISHED_JOBS = 200
+
 
 class JobManager:
     def __init__(
@@ -70,6 +72,9 @@ class JobManager:
             lambda: collections.deque(maxlen=50)
         )
         self._last_persist: dict[str, tuple[float, float, str]] = {}
+        # Finished records stay cached for fast polling, but only the newest few: everything older
+        # is read back from the database, so a long-running server does not grow without bound.
+        self._finished: collections.deque[str] = collections.deque()
 
     # --- public API -----------------------------------------------------------------------
 
@@ -95,6 +100,16 @@ class JobManager:
         timeout = timeout_s if timeout_s is not None else self._default_timeout
         self._tasks[job_id] = asyncio.create_task(self._run(job_id, runner, timeout))
         return record
+
+    def _forget_finished(self, job_id: str) -> None:
+        """Drop per-job bookkeeping once the job is terminal (waiters already hold their event)."""
+        self._tasks.pop(job_id, None)
+        self._done.pop(job_id, None)
+        self._listeners.pop(job_id, None)
+        self._tails.pop(job_id, None)
+        self._finished.append(job_id)
+        while len(self._finished) > MAX_CACHED_FINISHED_JOBS:
+            self._live.pop(self._finished.popleft(), None)
 
     def get(self, job_id: str) -> JobRecord:
         record = self._live.get(job_id) or self._store.get_job(job_id)
@@ -228,3 +243,4 @@ class JobManager:
         finally:
             self._done[job_id].set()
             self._last_persist.pop(job_id, None)
+            self._forget_finished(job_id)

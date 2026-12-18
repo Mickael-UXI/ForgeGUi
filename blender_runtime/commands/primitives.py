@@ -172,9 +172,7 @@ def _poly_curve(name: str, points: list[tuple[float, float, float]], closed: boo
 
 def build_curve_ring(p: dict[str, Any], name: str) -> bmesh.types.BMesh:
     n = max(8, p["segments"])
-    pts = [
-        (math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n), 0.0) for i in range(n)
-    ]
+    pts = [(math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n), 0.0) for i in range(n)]
     return _curve_object_to_bm(_poly_curve(name, pts, True, p["minor_ratio"]), name)
 
 

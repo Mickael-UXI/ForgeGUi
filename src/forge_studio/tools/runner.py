@@ -57,7 +57,8 @@ async def run_tool(
         outcome = "error:INTERNAL_ERROR"
         log.exception("tool %s crashed", definition.name)  # traceback stays server-side
         result = error_result(
-            InternalError("The tool failed unexpectedly.", details={"tool": definition.name}), correlation_id
+            InternalError("The tool failed unexpectedly.", details={"tool": definition.name}),
+            correlation_id,
         )
     finally:
         correlation_id_var.reset(token)
@@ -80,7 +81,9 @@ def error_result(exc: ForgeError, correlation_id: str | None) -> ToolResult[Any]
     return ToolResult(
         ok=False,
         summary=f"{exc.code}: {exc.message}",
-        error=ErrorInfo(code=payload["code"], message=exc.message, hint=exc.hint, details=exc.details),
+        error=ErrorInfo(
+            code=payload["code"], message=exc.message, hint=exc.hint, details=exc.details
+        ),
         correlation_id=correlation_id,
         next_steps=[],
     )
@@ -102,13 +105,17 @@ def result_to_text(result: ToolResult[Any]) -> str:
         if result.warnings:
             lines.append("Warnings:\n" + "\n".join(f"- {w}" for w in result.warnings))
         for artifact in result.artifacts:
-            lines.append(f"Artifact: {artifact.path} ({artifact.kind}, {artifact.size_bytes} bytes)")
+            lines.append(
+                f"Artifact: {artifact.path} ({artifact.kind}, {artifact.size_bytes} bytes)"
+            )
         if result.job_id:
             lines.append(f"Job: {result.job_id}")
         if result.next_steps:
             lines.append("Next steps: " + ", ".join(result.next_steps))
         if result.data is not None:
-            blob = json.dumps(result.data.model_dump(mode="json", exclude_none=True), separators=(",", ":"))
+            blob = json.dumps(
+                result.data.model_dump(mode="json", exclude_none=True), separators=(",", ":")
+            )
             if len(blob) > MAX_TEXT_DATA_CHARS:
                 blob = blob[:MAX_TEXT_DATA_CHARS] + "...(truncated; see structuredContent)"
             lines.append("Data: " + blob)

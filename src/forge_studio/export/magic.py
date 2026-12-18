@@ -25,13 +25,19 @@ def check_magic(path: Path, fmt: str) -> tuple[bool, str]:
     if size == 0:
         return False, "file is empty"
     if fmt == "glb":
-        return (head.startswith(_GLB_MAGIC), "missing 'glTF' header") if not head.startswith(_GLB_MAGIC) else (True, "ok")
+        return (
+            (head.startswith(_GLB_MAGIC), "missing 'glTF' header")
+            if not head.startswith(_GLB_MAGIC)
+            else (True, "ok")
+        )
     if fmt == "gltf":
         try:
             doc = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return False, "not valid JSON"
-        return ("asset" in doc, "JSON has no 'asset' member") if "asset" not in doc else (True, "ok")
+        return (
+            ("asset" in doc, "JSON has no 'asset' member") if "asset" not in doc else (True, "ok")
+        )
     if fmt == "fbx":
         if head.startswith(_FBX_BINARY) or head.lstrip().startswith(b"; FBX"):
             return True, "ok"

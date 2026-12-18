@@ -69,7 +69,9 @@ def _reject_dangerous_syntax(raw: str) -> None:
         raise PathNotAllowed("Home-relative paths ('~') are not allowed; use an absolute path.")
     # Alternate data streams / drive-relative syntax: a colon is only legal as 'C:' at index 1.
     if ":" in raw[2:] or (len(raw) > 1 and raw[1] == ":" and not raw[0].isalpha()):
-        raise PathNotAllowed("Colons are only allowed in a drive prefix.", details={"reason": "colon"})
+        raise PathNotAllowed(
+            "Colons are only allowed in a drive prefix.", details={"reason": "colon"}
+        )
     if (
         len(raw) > 1
         and raw[1] == ":"

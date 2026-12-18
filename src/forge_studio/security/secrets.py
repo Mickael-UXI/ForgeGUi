@@ -47,8 +47,9 @@ def read_secret(name: str, env: Mapping[str, str] | None = None) -> str | None:
     if value:
         return value
     try:  # pragma: no cover - depends on optional keyring + OS backend
-        import keyring
+        import keyring  # noqa: PLC0415 - optional dependency, only touched when asked for
 
-        return keyring.get_password("forge-studio-mcp", name)
-    except Exception:  # noqa: BLE001 - any keyring backend failure means "not available"
+        password: str | None = keyring.get_password("forge-studio-mcp", name)
+        return password
+    except Exception:
         return None

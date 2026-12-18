@@ -54,7 +54,9 @@ class Store:
 
     # --- projects -------------------------------------------------------------------------
 
-    def insert_project(self, slug: str, name: str, description: str, rel_path: str) -> ProjectRecord:
+    def insert_project(
+        self, slug: str, name: str, description: str, rel_path: str
+    ) -> ProjectRecord:
         now = now_iso()
         pid = new_ulid()
         self.db.execute(
@@ -71,8 +73,13 @@ class Store:
         return _project(row) if row else None
 
     def list_projects(self, include_archived: bool = False) -> list[ProjectRecord]:
-        sql = "SELECT * FROM projects" + ("" if include_archived else " WHERE archived = 0")
-        return [_project(r) for r in self.db.query(sql + " ORDER BY updated_at DESC")]
+        if include_archived:
+            rows = self.db.query("SELECT * FROM projects ORDER BY updated_at DESC")
+        else:
+            rows = self.db.query(
+                "SELECT * FROM projects WHERE archived = 0 ORDER BY updated_at DESC"
+            )
+        return [_project(r) for r in rows]
 
     def update_project(self, project_id: str, **fields: Any) -> None:
         allowed = {"name", "description", "current_blend", "archived"}
@@ -135,8 +142,16 @@ class Store:
         return asset
 
     def list_assets(self, project_id: str, include_deleted: bool = False) -> list[AssetRecord]:
-        sql = "SELECT * FROM assets WHERE project_id = ?" + ("" if include_deleted else " AND deleted = 0")
-        return [_asset(r) for r in self.db.query(sql + " ORDER BY created_at", (project_id,))]
+        if include_deleted:
+            rows = self.db.query(
+                "SELECT * FROM assets WHERE project_id = ? ORDER BY created_at", (project_id,)
+            )
+        else:
+            rows = self.db.query(
+                "SELECT * FROM assets WHERE project_id = ? AND deleted = 0 ORDER BY created_at",
+                (project_id,),
+            )
+        return [_asset(r) for r in rows]
 
     def soft_delete_asset(self, asset_id: str) -> None:
         self.db.execute(
@@ -147,6 +162,7 @@ class Store:
 
     def add_export(
         self,
+        *,
         asset_id: str,
         project_id: str,
         path: str,
@@ -168,28 +184,45 @@ class Store:
         return _export(row)
 
     def list_exports(self, asset_id: str) -> list[ExportRecord]:
-        rows = self.db.query("SELECT * FROM exports WHERE asset_id = ? ORDER BY created_at", (asset_id,))
+        rows = self.db.query(
+            "SELECT * FROM exports WHERE asset_id = ? ORDER BY created_at", (asset_id,)
+        )
         return [_export(r) for r in rows]
 
     # --- jobs -----------------------------------------------------------------------------
 
-    def insert_job(self, job_id: str, tool: str, params: dict[str, Any], project_id: str | None) -> None:
+    def insert_job(
+        self, job_id: str, tool: str, params: dict[str, Any], project_id: str | None
+    ) -> None:
         self.db.execute(
             "INSERT INTO jobs(id, tool, params, project_id, state, created_at) VALUES (?,?,?,?,?,?)",
-            (job_id, tool, json.dumps(params, default=str), project_id, JobState.queued.value, now_iso()),
+            (
+                job_id,
+                tool,
+                json.dumps(params, default=str),
+                project_id,
+                JobState.queued.value,
+                now_iso(),
+            ),
         )
 
     def update_job(self, job_id: str, **fields: Any) -> None:
+        allowed = {"state", "progress", "stage", "started_at", "finished_at", "result", "error",
+                   "artifacts", "log_tail"}  # fmt: skip
+        bad = set(fields) - allowed
+        if bad:  # column names are interpolated below, so they must come from this closed set
+            raise ValueError(f"cannot update job fields: {sorted(bad)}")
         json_cols = {"result", "error", "artifacts", "log_tail"}
         values = []
-        for key, value in fields.items():
-            if isinstance(value, JobState):
-                value = value.value
-            elif key in json_cols and value is not None:
-                value = json.dumps(value, default=str)
-            values.append(value)
+        for key, raw in fields.items():
+            if isinstance(raw, JobState):
+                values.append(raw.value)
+            elif key in json_cols and raw is not None:
+                values.append(json.dumps(raw, default=str))
+            else:
+                values.append(raw)
         cols = ", ".join(f"{k} = ?" for k in fields)
-        self.db.execute(f"UPDATE jobs SET {cols} WHERE id = ?", (*values, job_id))  # noqa: S608
+        self.db.execute(f"UPDATE jobs SET {cols} WHERE id = ?", (*values, job_id))  # noqa: S608 - columns whitelisted above
 
     def get_job(self, job_id: str) -> JobRecord | None:
         row = self.db.query_one("SELECT * FROM jobs WHERE id = ?", (job_id,))
@@ -211,7 +244,13 @@ class Store:
         )
         cur = self.db.execute(
             "UPDATE jobs SET state = ?, error = ?, finished_at = ? WHERE state IN (?, ?)",
-            (JobState.failed.value, error, now_iso(), JobState.queued.value, JobState.running.value),
+            (
+                JobState.failed.value,
+                error,
+                now_iso(),
+                JobState.queued.value,
+                JobState.running.value,
+            ),
         )
         return cur.rowcount
 
@@ -230,7 +269,14 @@ class Store:
         self.db.execute(
             "INSERT INTO audit_log(ts, action, project_id, target, details, correlation_id) "
             "VALUES (?,?,?,?,?,?)",
-            (now_iso(), action, project_id, target, json.dumps(details or {}, default=str), correlation_id),
+            (
+                now_iso(),
+                action,
+                project_id,
+                target,
+                json.dumps(details or {}, default=str),
+                correlation_id,
+            ),
         )
 
     def list_audit(self, limit: int = 100) -> list[dict[str, Any]]:

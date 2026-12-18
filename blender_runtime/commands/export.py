@@ -7,6 +7,7 @@ place with ``os.replace``. A crash therefore never leaves a half-written asset b
 
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 from typing import Any
@@ -104,7 +105,11 @@ def _run_exporter(fmt: str, filepath: str, apply_modifiers: bool, y_up: bool) ->
             up_axis="Y" if y_up else "Z",
         )
     elif fmt == "stl":
-        if bpy.app.version < (4, 2, 0):  # wm.stl_export arrived in 4.2; bpy.ops hasattr() is always true
+        if bpy.app.version < (
+            4,
+            2,
+            0,
+        ):  # wm.stl_export arrived in 4.2; bpy.ops hasattr() is always true
             raise CommandError(
                 "STL export needs Blender 4.2 or newer (found %s)" % bpy.app.version_string,
                 {"format": "stl", "min_blender": "4.2"},
@@ -134,7 +139,9 @@ def export_asset(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
     fmt = params["format"]
     path = check_path(params["path"])
     if not path.lower().endswith(FORMATS[fmt]):
-        raise CommandError("path must end with %s for format %s" % (FORMATS[fmt], fmt), {"path": path})
+        raise CommandError(
+            "path must end with %s for format %s" % (FORMATS[fmt], fmt), {"path": path}
+        )
     if os.path.exists(path) and not params["overwrite"]:
         raise CommandError("destination exists and overwrite is false", {"path": path})
 
@@ -181,7 +188,9 @@ def export_asset(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
     ctx.progress(0.2, "exporting %s" % fmt)
     ctx.check_cancelled()
     try:
-        _run_exporter(fmt, os.path.join(work, stem + FORMATS[fmt]), params["apply_modifiers"], params["y_up"])
+        _run_exporter(
+            fmt, os.path.join(work, stem + FORMATS[fmt]), params["apply_modifiers"], params["y_up"]
+        )
         produced = sorted(os.listdir(work))
         if (stem + FORMATS[fmt]) not in produced:
             raise CommandError("exporter produced no output file", {"format": fmt})
@@ -238,17 +247,13 @@ def verify_roundtrip(ctx: CommandContext, params: dict[str, Any]) -> dict[str, A
     ctx.progress(0.2, "importing %s" % params["format"])
     try:
         _import_file(params["format"], path)
-        added = [
-            bpy.data.objects[n] for n in set(bpy.data.objects.keys()) - before["objects"]
-        ]
+        added = [bpy.data.objects[n] for n in set(bpy.data.objects.keys()) - before["objects"]]
         imported = _measure([o for o in added if o.type in MESH_LIKE])
         imported["total_new_objects"] = len(added)
     finally:
         for kind in _DATA_KINDS:  # objects first so datablocks lose their users
             collection = getattr(bpy.data, kind)
             for name in sorted(set(collection.keys()) - before[kind]):
-                try:
+                with contextlib.suppress(RuntimeError, ReferenceError, TypeError):
                     collection.remove(collection[name])
-                except (RuntimeError, ReferenceError, TypeError):
-                    pass
     return {"path": path, "format": params["format"], "imported": imported}

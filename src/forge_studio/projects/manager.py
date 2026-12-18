@@ -36,7 +36,9 @@ SUBDIRS = ("blend", "assets", "renders", "backups", "tmp")
 
 
 class ProjectManager:
-    def __init__(self, home: Path, store: Store, policy: PathPolicy, settings: ProjectsSettings) -> None:
+    def __init__(
+        self, home: Path, store: Store, policy: PathPolicy, settings: ProjectsSettings
+    ) -> None:
         self.home = home
         self.store = store
         self.policy = policy
@@ -63,9 +65,7 @@ class ProjectManager:
     def create(self, name: str, description: str = "") -> ProjectRecord:
         slug = slugify(name)
         if self.store.get_project(slug) is not None:
-            raise ProjectExists(
-                f"A project named '{slug}' already exists.", details={"slug": slug}
-            )
+            raise ProjectExists(f"A project named '{slug}' already exists.", details={"slug": slug})
         directory = self.projects_root / slug
         if directory.exists():  # a directory without a DB row: never adopt or overwrite it
             raise ProjectExists(
@@ -100,7 +100,9 @@ class ProjectManager:
 
     # --- blend files ----------------------------------------------------------------------
 
-    def blend_path_for_save(self, project: ProjectRecord, name: str | None, overwrite: bool) -> Path:
+    def blend_path_for_save(
+        self, project: ProjectRecord, name: str | None, overwrite: bool
+    ) -> Path:
         """Pick the destination: ``blend/<name>.blend`` or the next free ``_v00N`` version."""
         stem = sanitize_filename(name or "main", fallback="main")
         target = self.directory(project) / "blend" / f"{stem}.blend"
@@ -124,7 +126,11 @@ class ProjectManager:
 
     def new_backup_dir(self, project: ProjectRecord, reason: str) -> Path:
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
-        path = self.directory(project) / "backups" / f"{stamp}_{sanitize_filename(reason, fallback='backup')}"
+        path = (
+            self.directory(project)
+            / "backups"
+            / f"{stamp}_{sanitize_filename(reason, fallback='backup')}"
+        )
         path.mkdir(parents=True, exist_ok=False)
         return path
 
@@ -181,11 +187,16 @@ class ProjectManager:
                 continue
             for pattern in ("*.forge-tmp.*", ".*.forge-tmp"):
                 for leftover in directory.rglob(pattern):
-                    shutil.rmtree(leftover, ignore_errors=True) if leftover.is_dir() else leftover.unlink(missing_ok=True)
+                    shutil.rmtree(
+                        leftover, ignore_errors=True
+                    ) if leftover.is_dir() else leftover.unlink(missing_ok=True)
                     orphans += 1
             removed_tmp += self.cleanup_tmp(record, cap_mb)["removed"]
         return {"orphans_removed": orphans, "tmp_removed": removed_tmp}
 
     @staticmethod
     def read_project_json(directory: Path) -> dict[str, object]:
-        return json.loads((directory / "project.json").read_text(encoding="utf-8"))
+        data: dict[str, object] = json.loads(
+            (directory / "project.json").read_text(encoding="utf-8")
+        )
+        return data

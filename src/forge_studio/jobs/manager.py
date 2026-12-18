@@ -46,17 +46,19 @@ class JobHandle:
         self.job_id = job_id
 
     def progress(self, fraction: float, stage: str) -> None:
-        self._manager._on_progress(self.job_id, fraction, stage)  # noqa: SLF001
+        self._manager._on_progress(self.job_id, fraction, stage)
 
     def log(self, line: str) -> None:
-        self._manager._tails[self.job_id].append(line[:500])  # noqa: SLF001
+        self._manager._tails[self.job_id].append(line[:500])
 
 
 Runner = Callable[[JobHandle], Awaitable[JobOutcome]]
 
 
 class JobManager:
-    def __init__(self, store: Store, max_concurrent: int = 4, default_timeout_s: float = 600.0) -> None:
+    def __init__(
+        self, store: Store, max_concurrent: int = 4, default_timeout_s: float = 600.0
+    ) -> None:
         self._store = store
         self._sem = asyncio.Semaphore(max_concurrent)
         self._default_timeout = default_timeout_s
@@ -108,7 +110,8 @@ class JobManager:
         event = self._done.get(job_id)
         if event is not None:
             with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(event.wait(), timeout=timeout_s)
+                async with asyncio.timeout(timeout_s):
+                    await event.wait()
         return self.get(job_id)
 
     async def cancel(self, job_id: str, grace_s: float = 15.0) -> JobRecord:
@@ -146,7 +149,9 @@ class JobManager:
     def _transition(self, job_id: str, new: JobState, **fields: Any) -> JobRecord:
         record = self._live[job_id]
         if new not in ALLOWED_TRANSITIONS[record.state]:
-            raise RuntimeError(f"illegal job transition {record.state.value} -> {new.value} ({job_id})")
+            raise RuntimeError(
+                f"illegal job transition {record.state.value} -> {new.value} ({job_id})"
+            )
         updated = record.model_copy(update={"state": new, **fields})
         self._live[job_id] = updated
         persist = {"state": new, **{k: v for k, v in fields.items() if k != "artifacts"}}
@@ -179,20 +184,23 @@ class JobManager:
             self._last_persist[job_id] = (now, fraction, stage)
         self._notify(updated)
 
-    async def _run(self, job_id: str, runner: Runner, timeout: float) -> None:
+    async def _run(self, job_id: str, runner: Runner, limit_s: float) -> None:
         handle = JobHandle(self, job_id)
         try:
             async with self._sem:
                 self._transition(job_id, JobState.running, started_at=now_iso())
                 try:
-                    async with asyncio.timeout(timeout):
+                    async with asyncio.timeout(limit_s):
                         outcome = await runner(handle)
                 except TimeoutError:
                     err = JobTimedOut(
-                        f"Job exceeded its {timeout:.0f}s timeout.", details={"timeout_s": timeout}
+                        f"Job exceeded its {limit_s:.0f}s timeout.", details={"timeout_s": limit_s}
                     )
                     self._transition(
-                        job_id, JobState.timed_out, finished_at=now_iso(), error=err.to_payload(job_id)
+                        job_id,
+                        JobState.timed_out,
+                        finished_at=now_iso(),
+                        error=err.to_payload(job_id),
                     )
                     return
                 self._transition(
@@ -200,9 +208,12 @@ class JobManager:
                     result=outcome.result, artifacts=outcome.artifacts,
                 )  # fmt: skip
         except asyncio.CancelledError:
-            err = JobCancelled("The job was cancelled.")
+            cancelled = JobCancelled("The job was cancelled.")
             self._transition(
-                job_id, JobState.cancelled, finished_at=now_iso(), error=err.to_payload(job_id)
+                job_id,
+                JobState.cancelled,
+                finished_at=now_iso(),
+                error=cancelled.to_payload(job_id),
             )
         except ForgeError as exc:
             self._transition(

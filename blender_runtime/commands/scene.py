@@ -72,6 +72,8 @@ def info(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
         "mesh_objects": len(mesh_objects),
         "materials": len(bpy.data.materials),
         "render_engine": scene.render.engine,
-        "autoexec_scripts_enabled": bool(bpy.context.preferences.filepaths.use_scripts_auto_execute),
+        "autoexec_scripts_enabled": bool(
+            bpy.context.preferences.filepaths.use_scripts_auto_execute
+        ),
         "depsgraph_ok": depsgraph is not None,
     }

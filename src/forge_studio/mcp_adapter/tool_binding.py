@@ -45,9 +45,7 @@ def build_tool(definition: ToolDefinition) -> Tool:
 
     # The SDK validates arguments against ``arg_model`` (our model + its base class), including
     # the JSON-string pre-parse that Claude Desktop needs for arrays/objects.
-    arg_model = create_model(
-        f"{definition.name}_args", __base__=(ArgModelBase, input_model)
-    )
+    arg_model = create_model(f"{definition.name}_args", __base__=(ArgModelBase, input_model))
 
     async def wrapper(ctx: Context[Any, Any], **kwargs: Any) -> CallToolResult:
         app = app_from(ctx)
@@ -56,7 +54,7 @@ def build_tool(definition: ToolDefinition) -> Tool:
         async def report(fraction: float, message: str) -> None:
             try:
                 await ctx.report_progress(min(max(fraction, 0.0), 1.0), 1.0, message)
-            except Exception:  # noqa: BLE001  # progress is best-effort and must never fail a tool
+            except Exception:  # progress is best-effort and must never fail a tool
                 return
 
         result = await run_tool(definition, app, params, report)

@@ -185,7 +185,7 @@ def env_to_dict(env: Mapping[str, str]) -> dict[str, Any]:
             _set_path(result, alias.path, value)
             continue
         parts = tuple(p.lower() for p in name[len("FORGE_") :].split("__"))
-        if len(parts) >= 2 and all(parts):  # noqa: PLR2004
+        if len(parts) >= 2 and all(parts):
             value = _split_argv(raw) if parts in _LIST_VALUED else raw
             _set_path(result, parts, value)
     return result
@@ -261,7 +261,9 @@ def load_config(
         problems = "; ".join(
             f"{'.'.join(str(p) for p in err['loc'])}: {err['msg']}" for err in exc.errors()
         )
-        raise ConfigError(f"Invalid configuration: {problems}", details={"sources": sources}) from exc
+        raise ConfigError(
+            f"Invalid configuration: {problems}", details={"sources": sources}
+        ) from exc
     return LoadedConfig(settings=settings, sources=sources)
 
 

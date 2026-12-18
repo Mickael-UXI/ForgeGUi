@@ -31,14 +31,22 @@ _EXT = {
     ExportFormat.glb: ".glb", ExportFormat.gltf: ".gltf", ExportFormat.fbx: ".fbx",
     ExportFormat.obj: ".obj", ExportFormat.stl: ".stl", ExportFormat.blend: ".blend",
 }  # fmt: skip
-VERIFIABLE = {ExportFormat.glb, ExportFormat.gltf, ExportFormat.fbx, ExportFormat.obj, ExportFormat.stl}
+VERIFIABLE = {
+    ExportFormat.glb,
+    ExportFormat.gltf,
+    ExportFormat.fbx,
+    ExportFormat.obj,
+    ExportFormat.stl,
+}
 # Formats that carry no material information, so a material-count comparison would be wrong.
 NO_MATERIALS = {ExportFormat.stl}
 DIM_REL_TOL = 0.002  # 0.2 %: float32 storage in glTF/FBX
 DIM_ABS_TOL = 1e-4  # metres
 
 
-def compare_roundtrip(exported: dict[str, Any], imported: dict[str, Any], fmt: ExportFormat) -> RoundtripReport:
+def compare_roundtrip(
+    exported: dict[str, Any], imported: dict[str, Any], fmt: ExportFormat
+) -> RoundtripReport:
     """Compare what we exported with what re-imports. Pure function so it is unit-testable."""
     checks = [
         RoundtripCheck(
@@ -68,8 +76,12 @@ def compare_roundtrip(exported: dict[str, Any], imported: dict[str, Any], fmt: E
 
 class ExportService:
     def __init__(
-        self, backend: BlenderBackend, projects: ProjectService, jobs: JobManager,
-        limits: Limits, store: Store,
+        self,
+        backend: BlenderBackend,
+        projects: ProjectService,
+        jobs: JobManager,
+        limits: Limits,
+        store: Store,
     ) -> None:
         self.backend = backend
         self.projects = projects
@@ -146,10 +158,19 @@ class ExportService:
             wait=params.wait, timeout_s=params.timeout_s, job_timeout_s=params.timeout_s * 3,
             project_id=project.id, report=report,
         )  # fmt: skip
-        warnings = [f"No project was active, so '{project.slug}' was created automatically."] if auto_created else []
+        warnings = (
+            [f"No project was active, so '{project.slug}' was created automatically."]
+            if auto_created
+            else []
+        )
         if record.state is not JobState.succeeded or record.result is None:
             raise_for_failed_job(record)
-            return ExportAssetData(job_state=record.state.value, format=fmt.value), record, [], warnings
+            return (
+                ExportAssetData(job_state=record.state.value, format=fmt.value),
+                record,
+                [],
+                warnings,
+            )
 
         result = record.result
         warnings += list(result.get("warnings", []))
@@ -157,7 +178,11 @@ class ExportService:
         if roundtrip.verified and roundtrip.ok is False:
             warnings.append(
                 "Re-import did not match the source: "
-                + "; ".join(f"{c.name} expected {c.expected} got {c.actual}" for c in roundtrip.checks if not c.ok)
+                + "; ".join(
+                    f"{c.name} expected {c.expected} got {c.actual}"
+                    for c in roundtrip.checks
+                    if not c.ok
+                )
             )
         stats = result["exported"]
         asset = self.store.upsert_asset(
@@ -165,12 +190,17 @@ class ExportService:
             bbox_m=stats["dimensions_m"], params={"objects": result["object_names"], "format": fmt.value},
             asset_id=asset_id,
         )  # fmt: skip
-        main_artifact = next((a for a in record.artifacts if a.path == str(path)), record.artifacts[0])
+        main_artifact = next(
+            (a for a in record.artifacts if a.path == str(path)), record.artifacts[0]
+        )
         self.store.add_export(
-            asset.id, project.id, main_artifact.path, fmt.value, main_artifact.size_bytes,
-            main_artifact.sha256, roundtrip.model_dump(),
+            asset_id=asset.id, project_id=project.id, path=main_artifact.path, fmt=fmt.value,
+            size_bytes=main_artifact.size_bytes, sha256=main_artifact.sha256,
+            roundtrip=roundtrip.model_dump(),
         )  # fmt: skip
-        self.store.audit("asset.export", project_id=project.id, target=asset.name, details={"format": fmt.value})
+        self.store.audit(
+            "asset.export", project_id=project.id, target=asset.name, details={"format": fmt.value}
+        )
         asset = self.store.get_asset(asset.id) or asset
         data = ExportAssetData(
             asset=asset,

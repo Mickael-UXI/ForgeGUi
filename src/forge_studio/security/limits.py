@@ -42,6 +42,4 @@ class Limits:
         self._check("texture resolution", px, self.s.max_texture_px, "max_texture_px")
 
     def file_size(self, size_bytes: int) -> None:
-        self._check(
-            "file size (MB)", size_bytes / (1024 * 1024), self.s.max_file_mb, "max_file_mb"
-        )
+        self._check("file size (MB)", size_bytes / (1024 * 1024), self.s.max_file_mb, "max_file_mb")

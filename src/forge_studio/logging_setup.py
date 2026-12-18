@@ -24,7 +24,10 @@ correlation_id_var: contextvars.ContextVar[str | None] = contextvars.ContextVar(
     "forge_correlation_id", default=None
 )
 
-_STANDARD_ATTRS = set(logging.LogRecord("", 0, "", 0, "", (), None).__dict__) | {"message", "asctime"}
+_STANDARD_ATTRS = set(logging.LogRecord("", 0, "", 0, "", (), None).__dict__) | {
+    "message",
+    "asctime",
+}
 
 
 class JsonFormatter(logging.Formatter):
@@ -82,8 +85,12 @@ def setup_logging(settings: LoggingSettings, log_dir: Path | None = None) -> Non
         except OSError as exc:  # unwritable log dir must not stop the server
             stderr.handle(
                 logging.makeLogRecord(
-                    {"msg": f"File logging disabled: {exc}", "levelno": logging.WARNING,
-                     "levelname": "WARNING", "name": "forge_studio.logging"}
+                    {
+                        "msg": f"File logging disabled: {exc}",
+                        "levelno": logging.WARNING,
+                        "levelname": "WARNING",
+                        "name": "forge_studio.logging",
+                    }
                 )
             )
 

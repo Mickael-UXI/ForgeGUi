@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 
 from forge_studio.jobs import JobManager
 from forge_studio.jobs.manager import Runner
@@ -16,7 +16,7 @@ ReportFn = Callable[[float, str], Awaitable[None]]
 async def submit_and_wait(
     jobs: JobManager,
     tool: str,
-    params: dict[str, object],
+    params: Mapping[str, object],
     runner: Runner,
     *,
     wait: bool,

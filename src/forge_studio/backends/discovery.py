@@ -46,13 +46,18 @@ def worker_script() -> Path:
     return script
 
 
-def standard_locations(platform: str | None = None, env: Mapping[str, str] | None = None) -> list[str]:
+def standard_locations(
+    platform: str | None = None, env: Mapping[str, str] | None = None
+) -> list[str]:
     """Glob patterns for common Blender installs. Pure function so it is testable per OS."""
     plat = platform or sys.platform
     env = os.environ if env is None else env
     home = env.get("HOME") or env.get("USERPROFILE") or str(Path.home())
     if plat.startswith("win"):
-        roots = [env.get("ProgramFiles", r"C:\Program Files"), env.get("ProgramFiles(x86)", r"C:\Program Files (x86)")]
+        roots = [
+            env.get("ProgramFiles", r"C:\Program Files"),
+            env.get("ProgramFiles(x86)", r"C:\Program Files (x86)"),
+        ]
         patterns = [rf"{r}\Blender Foundation\Blender*\blender.exe" for r in roots]
         patterns += [rf"{r}\Steam\steamapps\common\Blender\blender.exe" for r in roots]
         patterns.append(rf"{home}\AppData\Local\Programs\Blender Foundation\Blender*\blender.exe")

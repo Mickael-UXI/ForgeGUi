@@ -70,7 +70,9 @@ class BearerAuthMiddleware:
             await self._app(scope, receive, send)
             return
         if scope["type"] == "http":
-            body = json.dumps({"error": "unauthorized", "message": "Missing or invalid bearer token."}).encode()
+            body = json.dumps(
+                {"error": "unauthorized", "message": "Missing or invalid bearer token."}
+            ).encode()
             await send(
                 {
                     "type": "http.response.start",

@@ -14,7 +14,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 Vec3 = Annotated[
     list[float],
-    Field(min_length=3, max_length=3, description="Three numbers [x, y, z] in metres (Blender Z-up)."),
+    Field(
+        min_length=3, max_length=3, description="Three numbers [x, y, z] in metres (Blender Z-up)."
+    ),
 ]
 Vec4 = Annotated[list[float], Field(min_length=4, max_length=4)]
 Hex = Annotated[str, Field(pattern=r"^#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")]

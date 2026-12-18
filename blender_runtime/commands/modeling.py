@@ -116,9 +116,7 @@ def create_primitive(ctx: CommandContext, params: dict[str, Any]) -> dict[str, A
 
     if kind == "capsule":
         diameter = min(dims[0], dims[1])
-        prim.fit_to_dimensions(
-            bm, dims, uniform=False, axis_override=(dims[0], dims[1], diameter)
-        )
+        prim.fit_to_dimensions(bm, dims, uniform=False, axis_override=(dims[0], dims[1], diameter))
     elif kind == "text":
         # Text width follows the glyphs; fit uniformly into (x?, height, depth) so letters stay
         # undistorted. A zero x means "no width limit".
@@ -193,9 +191,7 @@ def transform_objects(ctx: CommandContext, params: dict[str, Any]) -> dict[str, 
     for obj in objects:
         if params["location"] is not None:
             loc = params["location"]
-            obj.location = (
-                [obj.location[i] + loc[i] for i in range(3)] if relative else list(loc)
-            )
+            obj.location = [obj.location[i] + loc[i] for i in range(3)] if relative else list(loc)
         if params["rotation_deg"] is not None:
             rot = [math.radians(a) for a in params["rotation_deg"]]
             obj.rotation_euler = (
@@ -244,4 +240,3 @@ def object_counts(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]
             tris += counts["tris"]
             verts += counts["verts"]
     return {"objects": len(objs), "tris": tris, "verts": verts}
-

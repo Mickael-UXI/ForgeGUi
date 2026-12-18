@@ -38,7 +38,9 @@ from forge_studio.tools.registry import ToolCallContext, ToolHints, forge_tool
     units=True,
     example={"primitive": "cube", "name": "RedCube", "dimensions": [1, 1, 1], "color": "red"},
 )
-async def create_3d_object(app: AppContext, params: CreateObjectInput, ctx: ToolCallContext) -> ToolOutput[CreateObjectData]:
+async def create_3d_object(
+    app: AppContext, params: CreateObjectInput, ctx: ToolCallContext
+) -> ToolOutput[CreateObjectData]:
     data, warnings = await app.scene.create_object(params)
     obj = data.object
     return ToolOutput(
@@ -48,7 +50,12 @@ async def create_3d_object(app: AppContext, params: CreateObjectInput, ctx: Tool
         ),
         data=data,
         warnings=warnings,
-        next_steps=["forge_create_3d_object", "forge_transform_object", "forge_render_preview", "forge_export_asset"],
+        next_steps=[
+            "forge_create_3d_object",
+            "forge_transform_object",
+            "forge_render_preview",
+            "forge_export_asset",
+        ],
     )
 
 
@@ -67,7 +74,9 @@ async def create_3d_object(app: AppContext, params: CreateObjectInput, ctx: Tool
     units=True,
     example={"names": ["RedCube"], "location": [0, 0, 1]},
 )
-async def transform_object(app: AppContext, params: TransformInput, ctx: ToolCallContext) -> ToolOutput[TransformData]:
+async def transform_object(
+    app: AppContext, params: TransformInput, ctx: ToolCallContext
+) -> ToolOutput[TransformData]:
     data = await app.scene.transform(params)
     names = ", ".join(o.name for o in data.objects[:5])
     return ToolOutput(
@@ -91,7 +100,9 @@ async def transform_object(app: AppContext, params: TransformInput, ctx: ToolCal
     requires_blender=True,
     example={"names": ["RedCube"], "dry_run": True},
 )
-async def delete_object(app: AppContext, params: DeleteInput, ctx: ToolCallContext) -> ToolOutput[DeleteData]:
+async def delete_object(
+    app: AppContext, params: DeleteInput, ctx: ToolCallContext
+) -> ToolOutput[DeleteData]:
     data = await app.scene.delete(params)
     verb = "Would delete" if data.dry_run else "Deleted"
     return ToolOutput(

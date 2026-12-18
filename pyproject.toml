@@ -1,0 +1,125 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "forge-studio-mcp"
+dynamic = ["version"]
+description = "Open-source MCP server that lets Claude create, inspect, render and export 3D assets with Blender."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Forge Studio MCP contributors" }]
+keywords = ["mcp", "model-context-protocol", "blender", "3d", "claude", "game-assets"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Multimedia :: Graphics :: 3D Modeling",
+  "Typing :: Typed",
+]
+# The MCP SDK 2.x renamed FastMCP to MCPServer; every import of it is isolated in
+# forge_studio/mcp_adapter so a future SDK change touches one package only.
+dependencies = [
+  "mcp>=2.3,<3",
+  "pydantic>=2.9,<3",
+  "platformdirs>=4,<5",
+]
+
+[project.optional-dependencies]
+# Optional integrations are imported lazily and never required by the core.
+ai = ["httpx>=0.27"]
+dashboard = ["fastapi>=0.115", "uvicorn>=0.30"]
+# PyPI only ships bpy wheels for CPython 3.11 and 3.13 (checked on 2026-12-18).
+bpy = ["bpy>=5.0,<6; python_version == '3.11' or python_version == '3.13'"]
+dev = [
+  "pytest>=8",
+  "pytest-asyncio>=0.24",
+  "pytest-cov>=5",
+  "hypothesis>=6.100",
+  "ruff>=0.6",
+  "mypy>=1.11",
+  "pre-commit>=3.8",
+  "pip-audit>=2.7",
+  "pyyaml>=6",
+]
+
+[project.scripts]
+forge-studio-mcp = "forge_studio.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Mickael-UXI/ForgeGUi"
+Issues = "https://github.com/Mickael-UXI/ForgeGUi/issues"
+
+[tool.hatch.version]
+path = "src/forge_studio/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+# blender_runtime ships as a top-level package: it is executed *inside* Blender and
+# must not depend on forge_studio.
+packages = ["src/forge_studio", "blender_runtime"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "blender_runtime", "tests", "docs", "examples", "scripts", "README.md", "LICENSE", "CHANGELOG.md", "pyproject.toml", "forge.example.toml", ".env.example"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers"
+markers = [
+  "blender: needs a real Blender (binary or bpy module); skipped when none is available",
+  "blender_binary: needs a real `blender` executable specifically",
+  "slow: takes more than ~10 seconds",
+]
+filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning"]
+
+[tool.coverage.run]
+source = ["src/forge_studio", "blender_runtime"]
+branch = true
+omit = ["*/blender_runtime/commands/*"]  # exercised only inside Blender, measured separately
+
+[tool.coverage.report]
+exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "raise AssertionError"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "T20", "S", "C4", "PL", "RUF", "ASYNC"]
+ignore = [
+  "PLR0913",  # tool handlers legitimately take several arguments
+  "PLR2004",  # magic values are fine in tests and obvious comparisons
+  "PLR0912", "PLR0915", "PLR0911",
+  "S101",     # asserts are fine in tests; the package does not rely on them
+  "RUF012",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "T20", "PLR", "B011"]
+"scripts/**" = ["T20", "S"]
+# blender_runtime runs inside Blender's own interpreter (3.10 in Blender 4.0, 3.11 in 4.2-4.5,
+# 3.13 in 5.x) and prints to the process stdout/stderr by design.
+"blender_runtime/**" = ["UP", "T20", "S", "PLC0415", "PLW0603"]
+"src/forge_studio/cli.py" = ["T20"]  # the CLI prints user-facing output
+
+[tool.ruff.lint.isort]
+known-first-party = ["forge_studio", "blender_runtime"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src/forge_studio"]
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["blender_runtime.*", "bpy.*", "bmesh.*", "mathutils.*"]
+ignore_errors = true
+ignore_missing_imports = true

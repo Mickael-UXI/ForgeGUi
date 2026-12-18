@@ -1,0 +1,41 @@
+"""The shipped smoke script must pass: it is the Phase 1 gate and what users run after install."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "smoke_test.py"
+
+pytestmark = pytest.mark.blender
+
+
+def test_gate_scenario_passes_over_real_stdio(launcher: str) -> None:
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), "--mode", launcher, "--json", "--size", "192x144"],
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    report = json.loads(proc.stdout)
+    failed = [s for s in report["steps"] if not s["ok"]]
+    assert proc.returncode == 0 and report["ok"], failed
+    names = [s["name"] for s in report["steps"]]
+    assert names == [
+        "list tools",
+        "check Blender",
+        "create project",
+        "create red cube",
+        "create blue sphere",
+        "inspect scene",
+        "render preview",
+        "export GLB",
+        "list assets",
+        "save project",
+        "job history",
+    ]

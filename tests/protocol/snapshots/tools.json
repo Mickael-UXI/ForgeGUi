@@ -1,0 +1,1019 @@
+{
+  "forge_cancel_job": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Cancel job"
+    },
+    "description": "Cancels a queued or running job. A running Blender command is asked to stop cooperatively and, if it does not, the worker is killed and restarted from the last autosave.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: When a render/export is taking too long or is no longer wanted. Finished jobs are returned unchanged.\nReturns: The job record after cancellation.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "job_id": {
+          "description": "Job id returned by a tool that started a job.",
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Job Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "job_id"
+      ],
+      "title": "GetJobInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "060b5a12e460d45857b3a5a5a03fe0d3bafc646d9573eeb681823dff4b7dd5b7"
+  },
+  "forge_check_blender": {
+    "annotations": {
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true,
+      "title": "Check Blender"
+    },
+    "description": "Finds Blender (executable or bpy module), starts the headless worker and runs a real command through it to prove the whole chain works.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: Use when something Blender-related fails, or once after installation. Not needed before ordinary modelling calls (the worker starts on demand).\nReturns: Where Blender was found, its version, whether it is inside the tested range (4.2+), worker health and the number of runtime commands.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "start_worker": {
+          "default": true,
+          "description": "Start the Blender worker if needed, to prove the whole chain works.",
+          "title": "Start Worker",
+          "type": "boolean"
+        }
+      },
+      "title": "CheckBlenderInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "1dd27d5129b4ef1c77ac876326031af20422f43612437fc511fbb64341c36c0d"
+  },
+  "forge_create_3d_object": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Create 3D object"
+    },
+    "description": "Creates one primitive in the live Blender scene: cube, uv_sphere, ico_sphere, cylinder, cone, torus, plane, capsule, text, curve_ring or curve_helix. Size is the final bounding box in metres; an optional colour creates a simple PBR material. Geometry is deterministic and scale is baked in (the object's transform stays 1,1,1).\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: Use for basic shapes and as building blocks. Not for complex assets (buildings, characters): those need the domain generators planned for later phases. Call once per object.\nReturns: The final object name (Blender renames collisions), dimensions, triangle/vertex counts, materials, UV presence and a manifest that reproduces the object.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "$defs": {
+        "Pivot": {
+          "enum": [
+            "center",
+            "bottom"
+          ],
+          "title": "Pivot",
+          "type": "string"
+        },
+        "PrimitiveKind": {
+          "enum": [
+            "cube",
+            "uv_sphere",
+            "ico_sphere",
+            "cylinder",
+            "cone",
+            "torus",
+            "plane",
+            "capsule",
+            "text",
+            "curve_ring",
+            "curve_helix"
+          ],
+          "title": "PrimitiveKind",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "collection": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Collection to link into (created if missing).",
+          "title": "Collection"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Base colour as '#RRGGBB', '#RRGGBBAA' or a basic name (red, blue, ...). Creates a simple PBR material.",
+          "title": "Color"
+        },
+        "dimensions": {
+          "anyOf": [
+            {
+              "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Final bounding-box size [x, y, z] in metres. Omit for the primitive's natural size (1 m cube/sphere/cylinder/cone; capsule 0.5x0.5x1; torus 1x1x0.25). For 'text' dimensions are a fitting box: y = glyph height, z = depth, x = max width (0 = any).",
+          "title": "Dimensions"
+        },
+        "location": {
+          "description": "World position of the origin, metres.",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Location",
+          "type": "array"
+        },
+        "metallic": {
+          "default": 0.0,
+          "description": "0 for plastic/paint/wood, 1 for bare metal.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Metallic",
+          "type": "number"
+        },
+        "minor_ratio": {
+          "default": 0.25,
+          "description": "Tube thickness relative to the ring radius (torus, curve_ring, curve_helix).",
+          "maximum": 1.0,
+          "minimum": 0.01,
+          "title": "Minor Ratio",
+          "type": "number"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Object name. Blender renames on collision; the final name is returned.",
+          "title": "Name"
+        },
+        "pivot": {
+          "$ref": "#/$defs/Pivot",
+          "default": "center",
+          "description": "'center' puts the origin at the bounding-box centre, 'bottom' at the base centre (good for props that stand on the ground)."
+        },
+        "primitive": {
+          "$ref": "#/$defs/PrimitiveKind",
+          "description": "Which primitive to build."
+        },
+        "rings": {
+          "anyOf": [
+            {
+              "maximum": 512,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Latitude rings (uv_sphere), tube segments (torus) or rings per hemisphere (capsule).",
+          "title": "Rings"
+        },
+        "rotation_deg": {
+          "description": "XYZ Euler rotation in degrees.",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Rotation Deg",
+          "type": "array"
+        },
+        "roughness": {
+          "default": 0.5,
+          "description": "Surface roughness 0 (mirror) to 1 (matte).",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Roughness",
+          "type": "number"
+        },
+        "segments": {
+          "anyOf": [
+            {
+              "maximum": 512,
+              "minimum": 3,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Segments around the axis (sphere/cylinder/cone/torus/capsule/curves).",
+          "title": "Segments"
+        },
+        "smooth": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Smooth shading. Default: smooth for round shapes, flat for cube/plane/cylinder/cone.",
+          "title": "Smooth"
+        },
+        "subdivisions": {
+          "default": 2,
+          "description": "Subdivision level for ico_sphere (2 -> 80 triangles).",
+          "maximum": 6,
+          "minimum": 1,
+          "title": "Subdivisions",
+          "type": "integer"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Required for primitive='text'.",
+          "title": "Text"
+        },
+        "turns": {
+          "default": 3.0,
+          "description": "Number of turns for curve_helix.",
+          "maximum": 50.0,
+          "minimum": 0.25,
+          "title": "Turns",
+          "type": "number"
+        }
+      },
+      "required": [
+        "primitive"
+      ],
+      "title": "CreateObjectInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "8ce296ce5d209f8d5486bdde7207d18f7f20cf45e5a796948fe3fab4d0bfc54f"
+  },
+  "forge_create_project": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Create project"
+    },
+    "description": "Creates a project folder (blend/, assets/, renders/, backups/, tmp/) under FORGE_HOME and, by default, makes it the active project with an empty scene.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: Start of any piece of work you want to keep. Not needed for quick experiments: modelling tools create a 'scratch' project automatically.\nReturns: The project record, its directory, and confirmation that the scene is empty.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "activate": {
+          "default": true,
+          "description": "Make it the active project (starts an empty scene).",
+          "title": "Activate",
+          "type": "boolean"
+        },
+        "description": {
+          "default": "",
+          "description": "Optional note about the project.",
+          "maxLength": 500,
+          "title": "Description",
+          "type": "string"
+        },
+        "name": {
+          "description": "Human name; the folder slug is derived from it.",
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "CreateProjectInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "6c751e37316bee44aa1164fe22e6b5e1189b61b5e218e0c2b957dd196983fc4d"
+  },
+  "forge_delete_object": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Delete objects"
+    },
+    "description": "Deletes objects (and mesh data nobody else uses) from the scene. A backup of the whole live scene is written to the project's backups/ folder first, and the action is audit-logged.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: When an object is wrong or no longer needed. Use dry_run=true to preview. All names must exist or nothing is deleted.\nReturns: The deleted names, the backup path and how many orphan meshes were cleaned up.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "dry_run": {
+          "default": false,
+          "description": "Report what would be deleted without deleting.",
+          "title": "Dry Run",
+          "type": "boolean"
+        },
+        "names": {
+          "description": "Objects to delete (exact names).",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "minItems": 1,
+          "title": "Names",
+          "type": "array"
+        }
+      },
+      "required": [
+        "names"
+      ],
+      "title": "DeleteInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "1558483a69b362b051843119011fffd134f977e2211345f6d3cf4dc0d1eaa897"
+  },
+  "forge_export_asset": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Export asset"
+    },
+    "description": "Exports objects from the live scene to GLB, glTF, FBX, OBJ, STL or .blend, registers them as a project asset, and (by default) re-imports the file into Blender to prove triangle count, dimensions and material count match. Files are written into the project's assets/<id>/exports/ folder; an existing name gets a _v002 suffix instead of being overwritten.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: When the model is ready to hand to a game engine or another tool. GLB is the safest default. Engine-specific export profiles (Roblox/Unity/Unreal) and QC gates arrive in later phases; this tool applies no engine rules.\nReturns: Exported file paths with size and sha256, source geometry stats, the roundtrip verification report and the registered asset record.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "$defs": {
+        "ExportFormat": {
+          "enum": [
+            "glb",
+            "gltf",
+            "fbx",
+            "obj",
+            "stl",
+            "blend"
+          ],
+          "title": "ExportFormat",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "apply_modifiers": {
+          "default": true,
+          "description": "Bake modifiers into the exported geometry.",
+          "title": "Apply Modifiers",
+          "type": "boolean"
+        },
+        "format": {
+          "$ref": "#/$defs/ExportFormat",
+          "default": "glb",
+          "description": "Output format. 'glb' is the safest default for game engines."
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Asset name (default: name of the first object). Reusing a name adds a new export to the same asset.",
+          "title": "Name"
+        },
+        "objects": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 1000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Objects to export (default: every mesh in the scene).",
+          "title": "Objects"
+        },
+        "overwrite": {
+          "default": false,
+          "description": "Replace an existing file with the same name. Default: write name_v002.ext.",
+          "title": "Overwrite",
+          "type": "boolean"
+        },
+        "timeout_s": {
+          "default": 300.0,
+          "description": "How long to wait when wait=true (the job keeps running after).",
+          "exclusiveMinimum": 0,
+          "maximum": 3600,
+          "title": "Timeout S",
+          "type": "number"
+        },
+        "verify": {
+          "default": true,
+          "description": "Re-import the file and compare triangle count and size with the source.",
+          "title": "Verify",
+          "type": "boolean"
+        },
+        "wait": {
+          "default": true,
+          "description": "Wait for the export. false returns a job_id immediately.",
+          "title": "Wait",
+          "type": "boolean"
+        },
+        "y_up": {
+          "default": true,
+          "description": "Convert to Y-up (glTF/Unity/Roblox convention). Blender itself is Z-up.",
+          "title": "Y Up",
+          "type": "boolean"
+        }
+      },
+      "title": "ExportAssetInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "ade57c34d874c2e7a01f8a6ba7b2c537e97fd86aa4bc7efd46523c0a22b1c978"
+  },
+  "forge_get_asset": {
+    "annotations": {
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true,
+      "title": "Get asset"
+    },
+    "description": "Returns one registered asset with its full export history.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: To check a specific asset's exports, hashes and roundtrip results.\nReturns: The asset record.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "description": "Asset id from forge_list_assets or forge_export_asset.",
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Asset Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "asset_id"
+      ],
+      "title": "GetAssetInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "9184d2a4616852ecb34d6de6730b2f8e61560edf13dc9c041ca6b00111d16669"
+  },
+  "forge_get_job_status": {
+    "annotations": {
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true,
+      "title": "Get job status"
+    },
+    "description": "Returns the state, progress, stage, result and artifacts of a job started by a tool that returned a job_id.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: After a tool returned a job_id (wait=false, or a wait that timed out). Poll sparingly, a few seconds apart.\nReturns: The job record: state (queued/running/succeeded/failed/cancelled/timed_out), progress 0-1, stage text, result, error, artifacts.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "job_id": {
+          "description": "Job id returned by a tool that started a job.",
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Job Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "job_id"
+      ],
+      "title": "GetJobInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "060b5a12e460d45857b3a5a5a03fe0d3bafc646d9573eeb681823dff4b7dd5b7"
+  },
+  "forge_inspect_asset": {
+    "annotations": {
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true,
+      "title": "Inspect asset or objects"
+    },
+    "description": "Detailed inspection of specific objects (by name) or of a registered asset (by id): world bounds, modifiers, vertex groups, UV layers and counts, plus the asset's export history.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: To examine particular objects in depth, or to review an exported asset. For a whole-scene overview use forge_inspect_scene.\nReturns: Detailed object info and totals; for an asset also its record with exports and whichever of its objects still exist in the scene.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A registered asset id (see forge_list_assets).",
+          "title": "Asset Id"
+        },
+        "names": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 1000,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Or: exact object names in the live scene.",
+          "title": "Names"
+        }
+      },
+      "title": "InspectAssetInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "c3091f8951fbf699595a487b079b2470260f0b59eceaa55ecbd8e6bbff420586"
+  },
+  "forge_inspect_scene": {
+    "annotations": {
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true,
+      "title": "Inspect scene"
+    },
+    "description": "Lists every object in the live Blender scene with type, transform, dimensions, triangle counts, materials and UV layers, plus scene totals, collections and overall world bounds.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: To see what exists before editing, to get exact object names, or to check budgets (triangles) before exporting. Pages through very large scenes with limit/offset.\nReturns: Object summaries, totals (objects, meshes, verts, faces, tris), collections, materials and the scene's bounding box.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 200,
+          "description": "Maximum objects listed (the totals always cover everything).",
+          "maximum": 2000,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "description": "Skip this many objects, for paging through large scenes.",
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        }
+      },
+      "title": "InspectSceneInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "c3091f8951fbf699595a487b079b2470260f0b59eceaa55ecbd8e6bbff420586"
+  },
+  "forge_list_assets": {
+    "annotations": {
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true,
+      "title": "List assets"
+    },
+    "description": "Lists assets registered in a project. An asset is created when you export objects with forge_export_asset.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: To see what has been exported, with triangle counts and bounding boxes.\nReturns: Asset records including export history (path, format, size, sha256, roundtrip result).",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "include_deleted": {
+          "default": false,
+          "description": "Also list soft-deleted assets.",
+          "title": "Include Deleted",
+          "type": "boolean"
+        },
+        "project": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Project id or slug (default: the active project).",
+          "title": "Project"
+        }
+      },
+      "title": "ListAssetsInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "460359c0fa33537f3d9731ce23591c8cea441e24b926474b30850ac415d1a3fa"
+  },
+  "forge_list_jobs": {
+    "annotations": {
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true,
+      "title": "List jobs"
+    },
+    "description": "Lists recent jobs, newest first, optionally filtered by state. History persists across server restarts.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: To find a job id you lost, or to see what failed recently.\nReturns: Job records.",
+    "input_schema": {
+      "$defs": {
+        "JobState": {
+          "enum": [
+            "queued",
+            "running",
+            "succeeded",
+            "failed",
+            "cancelled",
+            "timed_out"
+          ],
+          "title": "JobState",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 20,
+          "description": "Maximum number of jobs to return, newest first.",
+          "maximum": 200,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JobState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only jobs in this state."
+        }
+      },
+      "title": "ListJobsInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "9d731518c0aa30e88a2de880e4fa8e637e69826ca4ee99eb575306833f9fc2ff"
+  },
+  "forge_list_projects": {
+    "annotations": {
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true,
+      "title": "List projects"
+    },
+    "description": "Lists projects stored under FORGE_HOME, most recently updated first.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: To find a project to open, or to check what already exists before creating one.\nReturns: Project records and which one is active.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "include_archived": {
+          "default": false,
+          "description": "Also list archived projects.",
+          "title": "Include Archived",
+          "type": "boolean"
+        }
+      },
+      "title": "ListProjectsInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "f0fcaf1ce2d8cc5fe2a22d272838900be574672fe9286a951855875fb1224af2"
+  },
+  "forge_open_project": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Open project"
+    },
+    "description": "Makes an existing project active and loads its latest saved .blend into the Blender session. Unsaved work in the previously active project is backed up first.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: To continue earlier work. Use forge_list_projects to find the id or slug.\nReturns: The project record and the number of objects loaded.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "project": {
+          "description": "Project id or slug (see forge_list_projects).",
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Project",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project"
+      ],
+      "title": "OpenProjectInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "6c751e37316bee44aa1164fe22e6b5e1189b61b5e218e0c2b957dd196983fc4d"
+  },
+  "forge_render_preview": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Render preview"
+    },
+    "description": "Renders a PNG preview of the scene (or chosen objects) with an automatic studio camera and lights. Runs as a job; the project's own camera, lights and render settings are left untouched. Default engine is Cycles on CPU, which works on any machine; Workbench/Eevee need OpenGL.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To look at your work after creating or moving objects. Not a final-quality render (fast, low samples by default).\nReturns: The image path (versioned, never overwritten), engine used, and measured image statistics (size, mean colour, whether it is non-blank).",
+    "input_schema": {
+      "$defs": {
+        "RenderEngine": {
+          "enum": [
+            "cycles_cpu",
+            "workbench",
+            "eevee"
+          ],
+          "title": "RenderEngine",
+          "type": "string"
+        },
+        "RenderView": {
+          "enum": [
+            "iso",
+            "front",
+            "back",
+            "side",
+            "top"
+          ],
+          "title": "RenderView",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "$ref": "#/$defs/RenderEngine",
+          "default": "cycles_cpu",
+          "description": "'cycles_cpu' works everywhere (default). 'workbench' is fast but needs OpenGL (a display or Xvfb on headless Linux). 'eevee' needs OpenGL and is slow on software GL."
+        },
+        "height": {
+          "default": 512,
+          "description": "Pixels.",
+          "maximum": 4096,
+          "minimum": 16,
+          "title": "Height",
+          "type": "integer"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "File name stem (default 'preview'). Versioned, never overwritten.",
+          "title": "Name"
+        },
+        "objects": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 1000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Frame only these objects (default: everything).",
+          "title": "Objects"
+        },
+        "samples": {
+          "default": 16,
+          "description": "Path-tracing samples (cycles_cpu only). 16 = quick preview.",
+          "maximum": 4096,
+          "minimum": 1,
+          "title": "Samples",
+          "type": "integer"
+        },
+        "timeout_s": {
+          "default": 120.0,
+          "description": "How long to wait when wait=true.",
+          "exclusiveMinimum": 0,
+          "maximum": 3600,
+          "title": "Timeout S",
+          "type": "number"
+        },
+        "transparent": {
+          "default": false,
+          "description": "Transparent background (PNG alpha).",
+          "title": "Transparent",
+          "type": "boolean"
+        },
+        "view": {
+          "$ref": "#/$defs/RenderView",
+          "default": "iso",
+          "description": "Camera direction relative to the scene."
+        },
+        "wait": {
+          "default": true,
+          "description": "Wait for the render. false returns a job_id immediately.",
+          "title": "Wait",
+          "type": "boolean"
+        },
+        "width": {
+          "default": 512,
+          "description": "Pixels.",
+          "maximum": 4096,
+          "minimum": 16,
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "title": "RenderPreviewInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "73b0a9256d4f09ce70607f272c96c8593fb64ada121446d3b8e9581a9f59508e"
+  },
+  "forge_save_project": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Save project"
+    },
+    "description": "Saves the live Blender scene into the active project's blend/ folder. Never overwrites by default: an existing name gets a new _v002 version.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: After meaningful progress. Autosave protects against crashes but is not a user-visible save.\nReturns: The saved file path, size and sha256, plus a backup path when overwrite=true replaced a file.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Blend file name stem (default 'main').",
+          "title": "Name"
+        },
+        "overwrite": {
+          "default": false,
+          "description": "false (default) writes a new versioned file (main_v002.blend). true replaces the file after taking an automatic backup.",
+          "title": "Overwrite",
+          "type": "boolean"
+        }
+      },
+      "title": "SaveProjectInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "6c751e37316bee44aa1164fe22e6b5e1189b61b5e218e0c2b957dd196983fc4d"
+  },
+  "forge_server_info": {
+    "annotations": {
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true,
+      "title": "Server info"
+    },
+    "description": "Reports the Forge Studio MCP version, environment, active project and the conventions (units, axes) every tool uses.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: Call first in a new session to learn the setup, or to confirm which project is active. Not needed before every call.\nReturns: Version, Python/platform, MCP SDK version, FORGE_HOME, uptime, active project, tool count and conventions.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "ServerInfoInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "419ecf417af8eed9bdc389b55295f608f1e7c1de766d7d7e0c689d3a1b6227eb"
+  },
+  "forge_transform_object": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Transform objects"
+    },
+    "description": "Moves, rotates and/or scales existing objects, either to absolute values or relative to their current transform.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To position objects after creating them. Use exact names as returned by forge_create_3d_object. Not for editing geometry.\nReturns: The updated transform, dimensions and world bounds of every affected object.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "location": {
+          "anyOf": [
+            {
+              "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Metres. Absolute position, or an offset when mode='relative'.",
+          "title": "Location"
+        },
+        "mode": {
+          "default": "absolute",
+          "description": "absolute: set the given values. relative: add to location/rotation, multiply scale.",
+          "pattern": "^(absolute|relative)$",
+          "title": "Mode",
+          "type": "string"
+        },
+        "names": {
+          "description": "Objects to transform (exact names).",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "minItems": 1,
+          "title": "Names",
+          "type": "array"
+        },
+        "rotation_deg": {
+          "anyOf": [
+            {
+              "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Degrees. Absolute, or added when relative.",
+          "title": "Rotation Deg"
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Absolute scale, or multiplied when relative.",
+          "title": "Scale"
+        }
+      },
+      "required": [
+        "names"
+      ],
+      "title": "TransformInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "90dc04e66c8ce0856501fca8629500f7a94ca23167c7b5d0e422967a11a4622b"
+  }
+}

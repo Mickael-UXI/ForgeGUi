@@ -7,8 +7,9 @@ for a Blender-backed tool, `tools/jobs.py` for a pure one).
 ## 1. Input and output models (`forge_studio/models/`)
 
 ```python
-class ScaleAllInput(ToolInput):               # ToolInput forbids unknown fields
+class ScaleAllInput(ToolInput):  # ToolInput forbids unknown fields
     factor: float = Field(gt=0, le=1000, description="Uniform scale factor.")
+
 
 class ScaleAllData(BaseModel):
     objects: int
@@ -21,7 +22,11 @@ number/string/list; IDs and names validated; no free-form dicts; no paths unless
 ## 2. Blender command, if the tool touches the scene (`blender_runtime/commands/`)
 
 ```python
-@command("modeling.scale_all", {"factor": S.num(required=True, minimum=0.0001, maximum=1000)}, mutating=True)
+@command(
+    "modeling.scale_all",
+    {"factor": S.num(required=True, minimum=0.0001, maximum=1000)},
+    mutating=True,
+)
 def scale_all(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
     ...
     return {"objects": n}
@@ -41,23 +46,26 @@ backups before destructive actions, audit rows after success. Slow work is a job
 
 ```python
 @forge_tool(
-    name="forge_scale_all_objects",          # forge_<verb>_<noun>
+    name="forge_scale_all_objects",  # forge_<verb>_<noun>
     title="Scale all objects",
-    group="modeling",                        # must exist in scripts/gen_tool_docs.py GROUP_TITLES
+    group="modeling",  # must exist in scripts/gen_tool_docs.py GROUP_TITLES
     what="Uniformly scales every object in the live scene.",
     when="Use to resize a whole scene at once. Not for one object: use forge_transform_object.",
     returns="How many objects were scaled.",
     input_model=ScaleAllInput,
     data_model=ScaleAllData,
-    hints=ToolHints(),                       # read_only / destructive / idempotent / open_world, honestly
-    engine="procedural",                     # "none", "procedural" or "ai"
+    hints=ToolHints(),  # read_only / destructive / idempotent / open_world, honestly
+    engine="procedural",  # "none", "procedural" or "ai"
     requires_blender=True,
     example={"factor": 2.0},
 )
-async def scale_all_objects(app: AppContext, params: ScaleAllInput, ctx: ToolCallContext) -> ToolOutput[ScaleAllData]:
+async def scale_all_objects(
+    app: AppContext, params: ScaleAllInput, ctx: ToolCallContext
+) -> ToolOutput[ScaleAllData]:
     data = await app.scene.scale_all(params.factor)
-    return ToolOutput(summary=f"Scaled {data.objects} object(s).", data=data,
-                      next_steps=["forge_render_preview"])
+    return ToolOutput(
+        summary=f"Scaled {data.objects} object(s).", data=data, next_steps=["forge_render_preview"]
+    )
 ```
 
 Modules in `tools/` are auto-discovered; there is no registry line to add. `next_steps` may only

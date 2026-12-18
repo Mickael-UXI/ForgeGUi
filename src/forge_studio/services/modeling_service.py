@@ -62,7 +62,7 @@ class ModelingService:
         self.snapshots = snapshots
         self.limits = limits
 
-    async def _run(
+    async def run_guarded(
         self,
         tool: str,
         command: str,
@@ -93,7 +93,7 @@ class ModelingService:
     async def modifier(
         self, tool: str, payload: dict[str, Any], *, snapshot: bool
     ) -> tuple[ModifierData, list[str]]:
-        result, snapshot_id, warnings = await self._run(
+        result, snapshot_id, warnings = await self.run_guarded(
             tool, "modeling.modifier", {**payload, "max_tris": self._max_tris}, snapshot=snapshot
         )
         data = result.data
@@ -189,7 +189,7 @@ class ModelingService:
             "apply": params.apply,
             "max_tris": self._max_tris,
         }
-        result, snapshot_id, warnings = await self._run(
+        result, snapshot_id, warnings = await self.run_guarded(
             "forge_boolean_operation", "modeling.boolean", payload,
             snapshot=params.snapshot and params.apply,
         )  # fmt: skip
@@ -221,7 +221,7 @@ class ModelingService:
             "cap": params.cap,
             "max_tris": self._max_tris,
         }
-        result, snapshot_id, warnings = await self._run(
+        result, snapshot_id, warnings = await self.run_guarded(
             "forge_edit_mesh", "modeling.edit_mesh", payload, snapshot=params.snapshot
         )
         d = result.data
@@ -244,7 +244,7 @@ class ModelingService:
             "recalc_normals": params.recalc_normals,
             "dry_run": params.dry_run,
         }
-        result, snapshot_id, warnings = await self._run(
+        result, snapshot_id, warnings = await self.run_guarded(
             "forge_cleanup_mesh", "modeling.cleanup", payload,
             snapshot=params.snapshot and not params.dry_run, rollback=True,
         )  # fmt: skip
@@ -265,7 +265,7 @@ class ModelingService:
             "mode": params.mode.value,
             "angle_deg": params.angle_deg,
         }
-        result, _, warnings = await self._run(
+        result, _, warnings = await self.run_guarded(
             "forge_set_shading", "modeling.shading", payload, snapshot=False
         )
         d = result.data
@@ -279,7 +279,7 @@ class ModelingService:
             "mode": params.mode.value,
             "location": params.location,
         }
-        result, snapshot_id, warnings = await self._run(
+        result, snapshot_id, warnings = await self.run_guarded(
             "forge_set_pivot", "modeling.set_pivot", payload,
             snapshot=params.snapshot, rollback=True,
         )  # fmt: skip
@@ -301,7 +301,7 @@ class ModelingService:
             "objects": params.objects, "location": params.location,
             "rotation": params.rotation, "scale": params.scale,
         }  # fmt: skip
-        result, snapshot_id, warnings = await self._run(
+        result, snapshot_id, warnings = await self.run_guarded(
             "forge_apply_transforms", "modeling.apply_transforms", payload,
             snapshot=params.snapshot, rollback=True,
         )  # fmt: skip
@@ -325,7 +325,7 @@ class ModelingService:
             "max_objects": self.limits.s.max_objects,
             "max_tris": self._max_tris,
         }
-        result, _, warnings = await self._run(
+        result, _, warnings = await self.run_guarded(
             "forge_duplicate_object", "modeling.duplicate", payload, snapshot=False
         )
         d = result.data
@@ -336,7 +336,7 @@ class ModelingService:
 
     async def join(self, params: JoinInput) -> tuple[JoinData, list[str]]:
         payload = {"names": params.names, "target": params.target, "name": params.name}
-        result, snapshot_id, warnings = await self._run(
+        result, snapshot_id, warnings = await self.run_guarded(
             "forge_join_objects", "modeling.join", payload, snapshot=params.snapshot
         )
         d = result.data
@@ -356,7 +356,7 @@ class ModelingService:
             "pivot": params.pivot,
             "max_objects": self.limits.s.max_objects,
         }
-        result, snapshot_id, warnings = await self._run(
+        result, snapshot_id, warnings = await self.run_guarded(
             "forge_separate_objects", "modeling.separate", payload, snapshot=params.snapshot
         )
         d = result.data

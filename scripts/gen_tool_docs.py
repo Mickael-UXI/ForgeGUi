@@ -24,6 +24,7 @@ GROUP_TITLES = {
     "system": "System",
     "project": "Projects and assets",
     "modeling": "Modeling",
+    "uv": "UV mapping",
     "inspection": "Inspection",
     "rendering": "Rendering",
     "export": "Export",

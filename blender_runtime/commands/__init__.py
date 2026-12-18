@@ -11,4 +11,5 @@ from blender_runtime.commands import (  # noqa: F401
     objectops,
     render,
     scene,
+    uv,
 )

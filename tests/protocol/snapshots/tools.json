@@ -1712,6 +1712,188 @@
     },
     "output_schema_sha256": "ade57c34d874c2e7a01f8a6ba7b2c537e97fd86aa4bc7efd46523c0a22b1c978"
   },
+  "forge_generate_uv": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Generate UV maps"
+    },
+    "description": "Creates or replaces a UV map with smart_project (automatic cuts by angle), seams_unwrap (cut along sharp edges or your own seams, then relax), or box / cylinder / sphere projection, then optionally equalises texel density and packs islands into the 0..1 square with a pixel margin. Seams are edges where the surface is cut open for flattening. The answer includes measured quality: overlap, stretch, texel density, island gaps. Procedural algorithms, no AI.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: Before applying textures or exporting to a game engine, and after geometry changes that invalidate UVs (booleans, extrudes). An existing map is only replaced with overwrite=true.\nReturns: Per object: the UV map name, island count, texel density in pixels per metre at texture_size, stretch, overlap, out-of-range and margin figures, plus warnings in plain language; and the snapshot id.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "$defs": {
+        "Axis": {
+          "enum": [
+            "X",
+            "Y",
+            "Z"
+          ],
+          "title": "Axis",
+          "type": "string"
+        },
+        "SeamMode": {
+          "enum": [
+            "by_angle",
+            "keep"
+          ],
+          "title": "SeamMode",
+          "type": "string"
+        },
+        "UVMethod": {
+          "enum": [
+            "smart_project",
+            "seams_unwrap",
+            "box",
+            "cylinder",
+            "sphere"
+          ],
+          "title": "UVMethod",
+          "type": "string"
+        },
+        "UnwrapAlgorithm": {
+          "enum": [
+            "angle_based",
+            "conformal"
+          ],
+          "title": "UnwrapAlgorithm",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "angle_limit_deg": {
+          "default": 66.0,
+          "description": "smart_project: faces bending more than this are cut apart.",
+          "maximum": 89,
+          "minimum": 1,
+          "title": "Angle Limit Deg",
+          "type": "number"
+        },
+        "axis": {
+          "$ref": "#/$defs/Axis",
+          "default": "Z",
+          "description": "cylinder / sphere: the axis the map wraps around."
+        },
+        "equalize_density": {
+          "default": true,
+          "description": "Scale islands so every island has the same texel density.",
+          "title": "Equalize Density",
+          "type": "boolean"
+        },
+        "make_active": {
+          "default": true,
+          "description": "Make the generated map the active one (also used for render/export).",
+          "title": "Make Active",
+          "type": "boolean"
+        },
+        "margin_px": {
+          "default": 4.0,
+          "description": "Padding around every island in pixels of a texture_size map (islands end up 2x this apart). Use 4 for 1k, 8 for 2k, 16 for 4k to survive mipmapping.",
+          "maximum": 512,
+          "minimum": 0,
+          "title": "Margin Px",
+          "type": "number"
+        },
+        "method": {
+          "$ref": "#/$defs/UVMethod",
+          "default": "smart_project",
+          "description": "smart_project: automatic cuts by angle, good default for hard-surface props. seams_unwrap: cut along sharp edges (seam_angle_deg) or your own seams, then relax; best for organic or curved shapes with open boundaries. box: six planar projections. cylinder / sphere: wrap around an axis; suited to bottles, pipes and balls but they stretch the caps and poles."
+        },
+        "objects": {
+          "description": "Exact object names (see forge_inspect_scene).",
+          "items": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "minItems": 1,
+          "title": "Objects",
+          "type": "array"
+        },
+        "overwrite": {
+          "default": false,
+          "description": "Replace the coordinates of an existing UV map with this name. Without it, an existing map is an error so nothing is lost by accident.",
+          "title": "Overwrite",
+          "type": "boolean"
+        },
+        "pack": {
+          "default": true,
+          "description": "Pack the islands into the 0..1 square with the margin below.",
+          "title": "Pack",
+          "type": "boolean"
+        },
+        "rotate_islands": {
+          "default": false,
+          "description": "Let packing rotate islands for tighter fit (breaks directional textures).",
+          "title": "Rotate Islands",
+          "type": "boolean"
+        },
+        "seam_angle_deg": {
+          "default": 60.0,
+          "description": "seams_unwrap with seams='by_angle': cut edges above this.",
+          "maximum": 179,
+          "minimum": 1,
+          "title": "Seam Angle Deg",
+          "type": "number"
+        },
+        "seams": {
+          "$ref": "#/$defs/SeamMode",
+          "default": "by_angle",
+          "description": "seams_unwrap: 'by_angle' replaces the seams by edges sharper than seam_angle_deg; 'keep' unwraps along the seams already on the mesh."
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        },
+        "target_texel_density": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1000000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional goal in pixels per metre at texture_size. The result reports whether it is met and which texture size would meet it; UVs always fill the 0..1 square.",
+          "title": "Target Texel Density"
+        },
+        "texture_size": {
+          "default": 1024,
+          "description": "Texture edge in pixels, used to convert margin_px and to report texel density (pixels per metre).",
+          "maximum": 16384,
+          "minimum": 16,
+          "title": "Texture Size",
+          "type": "integer"
+        },
+        "unwrap_algorithm": {
+          "$ref": "#/$defs/UnwrapAlgorithm",
+          "default": "angle_based",
+          "description": "seams_unwrap: angle_based keeps angles (default), conformal keeps shapes."
+        },
+        "uv_map": {
+          "default": "UVMap",
+          "description": "Name of the UV map to create or measure. Game engines usually read the first or the active-for-render map.",
+          "maxLength": 63,
+          "minLength": 1,
+          "title": "Uv Map",
+          "type": "string"
+        }
+      },
+      "required": [
+        "objects"
+      ],
+      "title": "GenerateUVInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "06dbbd09acf34a52e13a6ab51ea2ccce6bf5584be7233f57b383e256edee8fb8"
+  },
   "forge_get_asset": {
     "annotations": {
       "idempotent_hint": true,
@@ -1846,6 +2028,69 @@
       "type": "object"
     },
     "output_schema_sha256": "c3091f8951fbf699595a487b079b2470260f0b59eceaa55ecbd8e6bbff420586"
+  },
+  "forge_inspect_uv": {
+    "annotations": {
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true,
+      "title": "Inspect UV maps"
+    },
+    "description": "Measures a UV map without changing anything: islands, UVs outside 0..1, collapsed or mirrored faces, island overlap, smallest gap between islands and distance to the border, texel density (pixels per metre of surface, area-weighted, with spread) and stretch (1 = undistorted). Lists every UV map on the object. Computed on the base mesh, not the modifier result.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: After forge_generate_uv, before baking or export, or to diagnose blurry or stretched textures on an imported model.\nReturns: Per object: all UV maps (active and render-active flagged) and numeric metrics for the chosen map, with capped lists of the worst face indices.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "margin_px": {
+          "default": 4.0,
+          "description": "Padding per island (pixels) the gap test expects.",
+          "maximum": 512,
+          "minimum": 0,
+          "title": "Margin Px",
+          "type": "number"
+        },
+        "objects": {
+          "description": "Exact object names (see forge_inspect_scene).",
+          "items": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "minItems": 1,
+          "title": "Objects",
+          "type": "array"
+        },
+        "texture_size": {
+          "default": 1024,
+          "description": "Texture edge in pixels for density and margin figures.",
+          "maximum": 16384,
+          "minimum": 16,
+          "title": "Texture Size",
+          "type": "integer"
+        },
+        "uv_map": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Map to measure; default: the active map.",
+          "title": "Uv Map"
+        }
+      },
+      "required": [
+        "objects"
+      ],
+      "title": "InspectUVInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "9edb8f581ecb6a07b78a8cf95b0cdcc149b679cb2a9f2ab56a973ba1d602e5aa"
   },
   "forge_join_objects": {
     "annotations": {
@@ -2072,6 +2317,90 @@
       "type": "object"
     },
     "output_schema_sha256": "6960a38fc570f3ca1599163d11bb459afe43b5467d616e68f48085e2a93808c1"
+  },
+  "forge_manage_uv_textures": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Manage UV maps"
+    },
+    "description": "Lists, adds, duplicates, renames, removes and activates the UV maps (older Blender versions called them UV textures) of one mesh object. A mesh holds at most 8 maps. set_active chooses what is edited and shown; set_render chooses the map renderers and exporters use.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To keep a second UV set (for example a lightmap), clean up extra maps before export (game profiles expect one), or switch which map is used.\nReturns: The object's UV maps after the change, with active and render-active flags, and the snapshot id for rename and remove.",
+    "input_schema": {
+      "$defs": {
+        "UVAction": {
+          "enum": [
+            "list",
+            "add",
+            "duplicate",
+            "rename",
+            "remove",
+            "set_active",
+            "set_render"
+          ],
+          "title": "UVAction",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/UVAction",
+          "description": "list: show maps. add: new empty map (new_name). duplicate: copy 'name' to 'new_name'. rename: 'name' -> 'new_name'. remove: delete 'name'. set_active: edit/display target. set_render: map used by renderers and exporters."
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Existing UV map (most actions).",
+          "title": "Name"
+        },
+        "new_name": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name for add, duplicate and rename.",
+          "title": "New Name"
+        },
+        "object": {
+          "description": "Mesh object name.",
+          "maxLength": 63,
+          "minLength": 1,
+          "title": "Object",
+          "type": "string"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "object",
+        "action"
+      ],
+      "title": "ManageUVInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "8619dd702ed7fb9018163900c79e4cae3f589f58a4261c948e1f035abff0129f"
   },
   "forge_open_project": {
     "annotations": {

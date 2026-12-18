@@ -34,7 +34,7 @@ EXPECTED_PHASE2_TOOLS = {
     "forge_apply_modifier", "forge_boolean_operation", "forge_bevel_edges", "forge_subdivide",
     "forge_edit_mesh", "forge_cleanup_mesh", "forge_set_shading", "forge_set_pivot",
     "forge_apply_transforms", "forge_duplicate_object", "forge_join_objects",
-    "forge_separate_objects",
+    "forge_separate_objects", "forge_generate_uv", "forge_inspect_uv", "forge_manage_uv_textures",
 }  # fmt: skip
 
 

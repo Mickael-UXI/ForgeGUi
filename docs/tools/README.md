@@ -2,7 +2,7 @@
 
 # Tool reference
 
-34 tools. Names follow `forge_<verb>_<noun>`. Click a tool for parameters, an example and the result shape.
+37 tools. Names follow `forge_<verb>_<noun>`. Click a tool for parameters, an example and the result shape.
 
 ## System
 
@@ -45,6 +45,14 @@
 | [`forge_set_shading`](forge_set_shading.md) | Sets smooth, flat or smooth-by-angle shading. smooth_by_angle (default) smooths curved areas and keeps hard edges wherever faces meet at more than the angle; it is stored as sharp edges, which glTF and FBX exporters carry along. | procedural | no |
 | [`forge_subdivide`](forge_subdivide.md) | Adds geometry with a subdivision surface: 'smooth' (Catmull-Clark) rounds the shape, 'simple' only splits faces. 1-4 levels; each multiplies the faces by about 4, and the triangle limit is checked first. | procedural | no |
 | [`forge_transform_object`](forge_transform_object.md) | Moves, rotates and/or scales existing objects, either to absolute values or relative to their current transform. | procedural | no |
+
+## UV mapping
+
+| Tool | What it does | Engine | Read-only |
+|---|---|---|---|
+| [`forge_generate_uv`](forge_generate_uv.md) | Creates or replaces a UV map with smart_project (automatic cuts by angle), seams_unwrap (cut along sharp edges or your own seams, then relax), or box / cylinder / sphere projection, then optionally equalises texel density and packs islands into the 0..1 square with a pixel margin. Seams are edges where the surface is cut open for flattening. The answer includes measured quality: overlap, stretch, texel density, island gaps. Procedural algorithms, no AI. | procedural | no |
+| [`forge_inspect_uv`](forge_inspect_uv.md) | Measures a UV map without changing anything: islands, UVs outside 0..1, collapsed or mirrored faces, island overlap, smallest gap between islands and distance to the border, texel density (pixels per metre of surface, area-weighted, with spread) and stretch (1 = undistorted). Lists every UV map on the object. Computed on the base mesh, not the modifier result. | procedural | yes |
+| [`forge_manage_uv_textures`](forge_manage_uv_textures.md) | Lists, adds, duplicates, renames, removes and activates the UV maps (older Blender versions called them UV textures) of one mesh object. A mesh holds at most 8 maps. set_active chooses what is edited and shown; set_render chooses the map renderers and exporters use. | procedural | no |
 
 ## Inspection
 

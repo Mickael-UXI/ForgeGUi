@@ -104,7 +104,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S", "T20", "PLR", "B011"]
+"tests/**" = ["S", "T20", "PLR", "B011", "ASYNC240", "PLC0415"]  # tests may block briefly and import lazily
 "scripts/**" = ["T20", "S"]
 # blender_runtime runs inside Blender's own interpreter (3.10 in Blender 4.0, 3.11 in 4.2-4.5,
 # 3.13 in 5.x) and prints to the process stdout/stderr by design.

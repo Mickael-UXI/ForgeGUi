@@ -22,7 +22,14 @@ from blender_runtime.commands._common import (
     scene_bounds,
     update_depsgraph,
 )
-from blender_runtime.registry import CommandContext, CommandError, S, check_path, command
+from blender_runtime.registry import (
+    CommandContext,
+    CommandError,
+    S,
+    UnsupportedFormat,
+    check_path,
+    command,
+)
 
 FORMATS = {
     "glb": ".glb", "gltf": ".gltf", "fbx": ".fbx", "obj": ".obj", "stl": ".stl", "blend": ".blend",
@@ -110,7 +117,7 @@ def _run_exporter(fmt: str, filepath: str, apply_modifiers: bool, y_up: bool) ->
             2,
             0,
         ):  # wm.stl_export arrived in 4.2; bpy.ops hasattr() is always true
-            raise CommandError(
+            raise UnsupportedFormat(
                 "STL export needs Blender 4.2 or newer (found %s)" % bpy.app.version_string,
                 {"format": "stl", "min_blender": "4.2"},
             )

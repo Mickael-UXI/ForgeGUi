@@ -1,0 +1,124 @@
+"""Conventions every tool must follow (spec section 7). New tools are checked automatically."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+from forge_studio.tools import registry
+from forge_studio.tools.registry import ToolDefinition, discover_tools
+
+TOOLS = discover_tools()
+NAMES = {t.name for t in TOOLS}
+TOOLS_DIR = Path(registry.__file__).parent
+
+EXPECTED_PHASE1_TOOLS = {
+    "forge_server_info", "forge_check_blender",
+    "forge_create_project", "forge_open_project", "forge_save_project", "forge_list_projects",
+    "forge_list_assets", "forge_get_asset",
+    "forge_create_3d_object", "forge_transform_object", "forge_delete_object",
+    "forge_inspect_scene", "forge_inspect_asset",
+    "forge_render_preview", "forge_export_asset",
+    "forge_get_job_status", "forge_list_jobs", "forge_cancel_job",
+}  # fmt: skip
+
+
+def test_phase1_tool_set_is_exactly_what_the_docs_promise() -> None:
+    assert NAMES == EXPECTED_PHASE1_TOOLS
+
+
+@pytest.mark.parametrize("tool", TOOLS, ids=lambda t: t.name)
+def test_naming_and_description_convention(tool: ToolDefinition) -> None:
+    assert re.fullmatch(r"forge_[a-z]+(_[a-z0-9]+)+", tool.name), tool.name
+    for marker in ("Engine:", "When to use:", "Returns:"):
+        assert marker in tool.description, f"{tool.name}: description lacks '{marker}'"
+    assert len(tool.description) > 120
+    assert (
+        "procedural" in tool.description.lower() or "no 3d generation" in tool.description.lower()
+    )
+
+
+@pytest.mark.parametrize("tool", TOOLS, ids=lambda t: t.name)
+def test_input_models_forbid_unknown_fields(tool: ToolDefinition) -> None:
+    schema = tool.input_model.model_json_schema()
+    assert schema.get("additionalProperties") is False, f"{tool.name} must set extra='forbid'"
+    for name, prop in schema.get("properties", {}).items():
+        assert prop.get("description") or "$ref" in prop or "allOf" in prop, (
+            f"{tool.name}.{name} undocumented"
+        )
+
+
+@pytest.mark.parametrize("tool", TOOLS, ids=lambda t: t.name)
+def test_annotations_are_coherent(tool: ToolDefinition) -> None:
+    hints = tool.hints
+    if hints.read_only:
+        assert not hints.destructive, "a read-only tool cannot be destructive"
+    assert not hints.open_world, "the core makes no outbound network calls"
+
+
+def test_read_only_set_is_the_inspection_surface() -> None:
+    read_only = {t.name for t in TOOLS if t.hints.read_only}
+    assert {
+        "forge_server_info",
+        "forge_inspect_scene",
+        "forge_get_job_status",
+        "forge_list_jobs",
+    } <= read_only
+    assert not {"forge_create_3d_object", "forge_export_asset", "forge_delete_object"} & read_only
+
+
+def test_destructive_tools_are_flagged() -> None:
+    destructive = {t.name for t in TOOLS if t.hints.destructive}
+    assert {"forge_delete_object", "forge_cancel_job"} <= destructive
+
+
+def test_every_tool_name_mentioned_in_source_exists() -> None:
+    """`next_steps` and prose may only reference tools that are really registered."""
+    pattern = re.compile(r"\bforge_[a-z][a-z0-9_]*\b")
+    allowed_non_tools = {"forge_studio", "forge_tool", "forge_home", "forge_worker", "forge_error"}
+    for module in TOOLS_DIR.glob("*.py"):
+        if module.name in {"registry.py", "runner.py", "__init__.py"}:
+            continue
+        for match in pattern.findall(module.read_text(encoding="utf-8")):
+            if match in allowed_non_tools or match.startswith(("forge_studio",)):
+                continue
+            assert match in NAMES, f"{module.name} mentions unknown tool {match!r}"
+
+
+def test_no_tool_exposes_shell_exec_or_scripting() -> None:
+    forbidden = re.compile(r"(shell|exec|eval|script|python|bpy|command|run_code)", re.I)
+    for tool in TOOLS:
+        assert not forbidden.search(tool.name), f"{tool.name} looks like an arbitrary-code tool"
+        for field_name in tool.input_model.model_fields:
+            assert not re.fullmatch(
+                r"(code|script|command|cmd|shell|python|expression)", field_name
+            ), f"{tool.name} has a code-like parameter {field_name!r}"
+
+
+def test_examples_validate_against_the_input_model() -> None:
+    for tool in TOOLS:
+        if tool.example:
+            tool.input_model.model_validate(tool.example)
+
+
+def test_duplicate_registration_is_rejected() -> None:
+    from forge_studio.tools.registry import ToolHints, forge_tool
+
+    existing = TOOLS[0]
+    with pytest.raises(RuntimeError, match="duplicate"):
+        forge_tool(
+            name=existing.name, title="t", group="g", what="w", when="w", returns="r",
+            input_model=existing.input_model, data_model=existing.data_model, hints=ToolHints(),
+        )(existing.handler)  # fmt: skip
+
+
+def test_names_must_use_the_forge_prefix() -> None:
+    from forge_studio.tools.registry import ToolHints, forge_tool
+
+    with pytest.raises(RuntimeError, match="forge_"):
+        forge_tool(
+            name="make_cube", title="t", group="g", what="w", when="w", returns="r",
+            input_model=TOOLS[0].input_model, data_model=TOOLS[0].data_model, hints=ToolHints(),
+        )(TOOLS[0].handler)  # fmt: skip

@@ -43,8 +43,13 @@ class ExportAssetInput(ToolInput):
         False,
         description="Replace an existing file with the same name. Default: write name_v002.ext.",
     )
-    wait: bool = Field(True)
-    timeout_s: float = Field(300.0, gt=0, le=3600)
+    wait: bool = Field(True, description="Wait for the export. false returns a job_id immediately.")
+    timeout_s: float = Field(
+        300.0,
+        gt=0,
+        le=3600,
+        description="How long to wait when wait=true (the job keeps running after).",
+    )
 
 
 class RoundtripCheck(BaseModel):

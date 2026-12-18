@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from forge_studio.backends.base import BlenderBackend
+from forge_studio.errors import LimitExceeded
 from forge_studio.logging_setup import correlation_id_var
 from forge_studio.models.colors import parse_color
 from forge_studio.models.objects import (
@@ -70,7 +71,13 @@ class SceneService:
         }
         result = await self.backend.execute("modeling.create_primitive", payload)
         obj = result.data["object"]
-        self.limits.tris(int(counts.get("tris", 0)) + int(obj.get("tris", 0)))
+        try:
+            self.limits.tris(int(counts.get("tris", 0)) + int(obj.get("tris", 0)))
+        except LimitExceeded:
+            # The triangle count is only known once the mesh exists, so roll it back: a
+            # rejected request must leave the scene exactly as it was.
+            await self.backend.execute("modeling.delete_objects", {"names": [obj["name"]]})
+            raise
         await self._finish_mutation()
         warnings = list(result.warnings)
         if auto_created:
@@ -103,12 +110,13 @@ class SceneService:
         if params.dry_run:
             return DeleteData(deleted=[o["name"] for o in existing.data["objects"]], dry_run=True)
         backup = await self.projects.backup_live_scene("pre-delete")
+        result = await self.backend.execute("modeling.delete_objects", {"names": params.names})
+        # Audited after success so the log never claims a deletion that did not happen.
         self.store.audit(
             "object.delete", project_id=project.id, target=",".join(params.names[:20]),
             details={"count": len(params.names), "backup": backup},
             correlation_id=correlation_id_var.get(),
         )  # fmt: skip
-        result = await self.backend.execute("modeling.delete_objects", {"names": params.names})
         await self._finish_mutation()
         return DeleteData(
             deleted=result.data["deleted"],
@@ -138,6 +146,7 @@ class SceneService:
             bounds_world=data["bounds_world"],
             scene=data["scene"],
             truncated=data["truncated"],
+            next_offset=data.get("next_offset"),
             total_object_count=data["total_object_count"],
             collections=data["collections"],
             materials=data["materials"],

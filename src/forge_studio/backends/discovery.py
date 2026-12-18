@@ -147,7 +147,8 @@ def resolve_launch(settings: ForgeSettings, *, probe: bool = True) -> LaunchSpec
     script = worker_script()
     prefix = list(settings.worker.launch_prefix)
 
-    found = find_blender_executable(settings)
+    mode = settings.blender.mode
+    found = find_blender_executable(settings) if mode != "bpy" else None
     if found is not None:
         exe, source = found
         version = probe_version(exe) if probe else None
@@ -163,12 +164,14 @@ def resolve_launch(settings: ForgeSettings, *, probe: bool = True) -> LaunchSpec
         ]  # fmt: skip
         return LaunchSpec("blender_binary", exe, argv, source, version, notes)
 
-    interp = bpy_interpreter(settings)
+    interp = bpy_interpreter(settings) if mode != "binary" else None
     if interp is not None:
         py, source = interp
         return LaunchSpec("bpy_module", py, [*prefix, str(py), str(script)], source, None, [])
 
     raise BlenderNotFound(
-        "No Blender installation or bpy module was found.",
+        "No Blender installation or bpy module was found"
+        + ("" if mode == "auto" else f" (blender.mode is forced to '{mode}')")
+        + ".",
         details={"searched": ["FORGE_BLENDER_PATH", "PATH", *standard_locations()[:4]]},
     )

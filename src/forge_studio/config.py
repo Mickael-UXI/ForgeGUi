@@ -35,6 +35,11 @@ class _Section(BaseModel):
 
 
 class BlenderSettings(_Section):
+    mode: Literal["auto", "binary", "bpy"] = Field(
+        "auto",
+        description="auto: a Blender executable if found, else the bpy module. "
+        "binary / bpy force one launcher (useful when both are installed).",
+    )
     path: Path | None = Field(None, description="Path to the Blender executable.")
     bpy_python: Path | None = Field(
         None,
@@ -150,6 +155,7 @@ class _EnvAlias:
 ENV_ALIASES: dict[str, _EnvAlias] = {
     "FORGE_HOME": _EnvAlias(("home",)),
     "FORGE_BLENDER_PATH": _EnvAlias(("blender", "path")),
+    "FORGE_BLENDER_MODE": _EnvAlias(("blender", "mode"), str.lower),
     "FORGE_BPY_PYTHON": _EnvAlias(("blender", "bpy_python")),
     "FORGE_IMPORT_DIRS": _EnvAlias(("import_dirs",), _split_paths),
     "FORGE_EXPORT_DIRS": _EnvAlias(("export_dirs",), _split_paths),

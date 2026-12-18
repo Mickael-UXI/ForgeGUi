@@ -85,6 +85,10 @@ class TextureNotFound(NotFound):
     forge_code = "TEXTURE_NOT_FOUND"
 
 
+class MissingUV(CommandError):
+    forge_code = "UV_MISSING"
+
+
 # --- parameter schema ---------------------------------------------------------------------
 
 _MISSING = object()

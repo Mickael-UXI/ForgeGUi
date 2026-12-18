@@ -38,7 +38,7 @@ EXPECTED_PHASE2_TOOLS = {
     "forge_create_pbr_material", "forge_create_procedural_material", "forge_apply_material",
     "forge_assign_texture", "forge_inspect_material", "forge_set_texture_resolution",
     "forge_render_material_preview", "forge_material_library_save",
-    "forge_material_library_list", "forge_material_library_load",
+    "forge_material_library_list", "forge_material_library_load", "forge_bake_textures",
 }  # fmt: skip
 
 

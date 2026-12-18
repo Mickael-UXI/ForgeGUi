@@ -11,6 +11,7 @@ from forge_studio.jobs import JobManager
 from forge_studio.logging_setup import get_logger
 from forge_studio.projects import Database, ProjectManager, Store
 from forge_studio.security import Limits, PathPolicy
+from forge_studio.services.bake_service import BakeService
 from forge_studio.services.blender_service import BlenderService
 from forge_studio.services.export_service import ExportService
 from forge_studio.services.material_service import MaterialService
@@ -69,6 +70,7 @@ class AppContext:
             self.policy,
             self.home,
         )
+        self.baking = BakeService(self.backend, self.projects, self.jobs, self.limits, self.policy)
         self.render = RenderService(self.backend, self.projects, self.jobs, self.limits)
         self.exports = ExportService(
             self.backend, self.projects, self.jobs, self.limits, self.store

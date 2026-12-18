@@ -102,6 +102,11 @@ class TextureNotFound(NotFound):
     )
 
 
+class UvMissing(ForgeError):
+    code = "UV_MISSING"
+    default_hint = "Create UVs first with forge_generate_uv, then try again."
+
+
 class SnapshotNotFound(NotFound):
     code = "SNAPSHOT_NOT_FOUND"
     default_hint = "List snapshots with forge_list_snapshots."

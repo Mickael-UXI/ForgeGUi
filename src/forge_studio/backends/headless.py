@@ -47,6 +47,7 @@ _FORGE_CODE_TO_ERROR: dict[str, type[errors.ForgeError]] = {
     "MATERIAL_NOT_FOUND": errors.MaterialNotFound,
     "MATERIAL_EXISTS": errors.MaterialExists,
     "TEXTURE_NOT_FOUND": errors.TextureNotFound,
+    "UV_MISSING": errors.UvMissing,
     "PATH_NOT_ALLOWED": errors.PathNotAllowed,
     "JOB_CANCELLED": errors.JobCancelled,
     "UNSUPPORTED_FORMAT": errors.UnsupportedFormat,

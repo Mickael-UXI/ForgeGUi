@@ -93,7 +93,7 @@ async def create_procedural_material(
     return ToolOutput(
         summary=f"{verb} '{data.material.name}' from the {data.preset} preset (seed {params.seed}).",
         data=data, warnings=warnings,
-        next_steps=["forge_apply_material", "forge_render_material_preview"],
+        next_steps=["forge_apply_material", "forge_render_material_preview", "forge_bake_textures"],
     )  # fmt: skip
 
 

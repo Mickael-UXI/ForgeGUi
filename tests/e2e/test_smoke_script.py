@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -21,6 +22,11 @@ def test_gate_scenario_passes_over_real_stdio(launcher: str) -> None:
         text=True,
         timeout=300,
         check=False,
+        # An explicit environment, like the protocol tests use. Once another test has used bpy
+        # in this process, bpy has exported OCIO with a C-level setenv: os.environ never shows
+        # it, but a child started without env= inherits it, and the Blender 4.x binary then
+        # fails to load bpy 5.x's colour config and exits before its worker is ready.
+        env=dict(os.environ),
     )
     report = json.loads(proc.stdout)
     failed = [s for s in report["steps"] if not s["ok"]]

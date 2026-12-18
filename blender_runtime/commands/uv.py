@@ -258,12 +258,15 @@ def _uv_trees(arrays: _MeshArrays, mask: Any | None = None, shrink: float = 1.0)
     return BVHTree.FromPolygons(verts.tolist(), polys), selected
 
 
-def _rasterize(arrays: _MeshArrays, sel: Any, resolution: int, lo: Any, span: float) -> Any:
+def _rasterize(
+    arrays: _MeshArrays, sel: Any, resolution: int, lo: Any, span: float, *, inclusive: bool = False
+) -> Any:
     """Pixel centres covered by each selected triangle: (pixel index, selected-triangle index).
 
     Triangles are grouped by padded bounding-box size so each group is one numpy expression.
     Pixels are only claimed when the centre is strictly inside, so islands that merely touch
-    along an edge do not collide.
+    along an edge do not collide. ``inclusive`` also claims centres exactly on an edge (a quad's
+    diagonal, a shared border), which a coverage mask needs and an overlap test must not do.
     """
     np = arrays.np
     tri_uv = arrays.uv[arrays.tri_loops[sel]]
@@ -277,7 +280,7 @@ def _rasterize(arrays: _MeshArrays, sel: Any, resolution: int, lo: Any, span: fl
     pad = 2 ** np.ceil(np.log2(np.maximum(side[live], 1))).astype(np.int64)
     pixels: list[Any] = []
     triangles: list[Any] = []
-    eps = 1e-9
+    eps = -1e-9 if inclusive else 1e-9
     for size in np.unique(pad):
         members = live[pad == size]
         step = max(1, RASTER_CHUNK // int(size * size))
@@ -434,6 +437,29 @@ def _island_gap(
         "min_gap_uv": _round(min_gap, 6) if math.isfinite(min_gap) else None,
         "pairs_below_required": below,
     }
+
+
+def coverage_mask(obj: bpy.types.Object, layer_name: str, resolution: int) -> Any:
+    """Boolean ``(resolution, resolution)`` array, row 0 at v = 0: True where a UV face covers the pixel.
+
+    Used to measure only the pixels a bake can have written (what lies between islands is
+    background or margin). A pixel counts when its centre is inside or on the edge of a triangle.
+    """
+    layer = obj.data.uv_layers.get(layer_name)
+    if layer is None:
+        raise CommandError(
+            "'%s' has no UV map named '%s'" % (obj.name, layer_name),
+            {"available": [uv.name for uv in obj.data.uv_layers]},
+        )
+    arrays = _MeshArrays(obj, obj.data, layer)
+    np = arrays.np
+    mask = np.zeros(resolution * resolution, dtype=bool)
+    if arrays.tri_count:
+        pixels, _ = _rasterize(
+            arrays, np.arange(arrays.tri_count), resolution, 0.0, 1.0, inclusive=True
+        )
+        mask[pixels] = True
+    return mask.reshape(resolution, resolution)
 
 
 def analyze_layer(

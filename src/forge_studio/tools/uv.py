@@ -47,7 +47,7 @@ async def generate_uv(
     return ToolOutput(
         summary=f"Generated UV map '{params.uv_map}' with {params.method.value} for {names}: {total} island(s).",
         data=data, warnings=warnings,
-        next_steps=["forge_inspect_uv", "forge_render_preview", "forge_undo"],
+        next_steps=["forge_inspect_uv", "forge_bake_textures", "forge_render_preview", "forge_undo"],
     )  # fmt: skip
 
 

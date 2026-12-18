@@ -982,6 +982,209 @@
     },
     "output_schema_sha256": "85e0ce4a08a5d2df301b046239547950bf65f5aa9ca095c9239cde3101c2cd09"
   },
+  "forge_bake_textures": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Bake textures"
+    },
+    "description": "Bakes maps of one mesh object onto its UV map with Cycles on the CPU, one image file per map: diffuse (base colour, no lighting, correct for metals), normal (tangent space, OpenGL or DirectX), ao, roughness, metallic, emission and curvature. Give 'sources' to bake a high-poly model's detail onto the low-poly object. Runs as a job, writes only new files into a fresh numbered folder under the project's textures/baked and leaves the scene exactly as it was. Every map is measured from the written file (per-channel mean, spread, coverage of the UV islands). Procedural ray tracing, no AI.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: After modeling and UV unwrapping, to turn materials or a high-poly model into texture files for export, or to get an AO or curvature map. Use dry_run first to check the UVs and sources.\nReturns: Per map: file path, format, colour space, size and measured statistics; the folder; UV checks (islands, overlaps, gaps) and warnings about problems that would spoil the bake.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "$defs": {
+        "BakeFormat": {
+          "enum": [
+            "png",
+            "exr",
+            "tga"
+          ],
+          "title": "BakeFormat",
+          "type": "string"
+        },
+        "BakeMap": {
+          "enum": [
+            "diffuse",
+            "normal",
+            "ao",
+            "roughness",
+            "metallic",
+            "emission",
+            "curvature"
+          ],
+          "title": "BakeMap",
+          "type": "string"
+        },
+        "NormalConvention": {
+          "enum": [
+            "opengl",
+            "directx"
+          ],
+          "title": "NormalConvention",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "cage_extrusion": {
+          "anyOf": [
+            {
+              "maximum": 1000.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Metres a ray starts above the low-poly surface when sources are used (default: 2% of the object's size). Raise it if the sources poke out of the cage.",
+          "title": "Cage Extrusion"
+        },
+        "curvature_gain": {
+          "default": 4.0,
+          "description": "Contrast of the curvature map around 0.5. 1 is the raw value, which rarely leaves 0.44-0.57.",
+          "maximum": 100.0,
+          "minimum": 0.1,
+          "title": "Curvature Gain",
+          "type": "number"
+        },
+        "dry_run": {
+          "default": false,
+          "description": "Check the object, UVs and sources and return the plan and warnings without baking or writing anything.",
+          "title": "Dry Run",
+          "type": "boolean"
+        },
+        "format": {
+          "$ref": "#/$defs/BakeFormat",
+          "default": "png",
+          "description": "png (8-bit), tga (8-bit) or exr (float, linear light, no 8-bit rounding)."
+        },
+        "maps": {
+          "description": "Which maps to bake, each written as its own file. diffuse = base colour without lighting; normal = tangent-space normal map; ao = ambient occlusion (1 open, 0 occluded); roughness, metallic = the Principled values as grey; emission = emitted light; curvature = convexity (0.5 flat, brighter convex, darker concave).",
+          "items": {
+            "$ref": "#/$defs/BakeMap"
+          },
+          "maxItems": 7,
+          "minItems": 1,
+          "title": "Maps",
+          "type": "array"
+        },
+        "margin_px": {
+          "default": 8,
+          "description": "Pixels each island is extended by, to hide seams when filtered.",
+          "maximum": 64,
+          "minimum": 0,
+          "title": "Margin Px",
+          "type": "integer"
+        },
+        "max_ray_distance": {
+          "default": 0.0,
+          "description": "Metres a ray may travel to find a source (0 = no limit).",
+          "maximum": 1000.0,
+          "minimum": 0.0,
+          "title": "Max Ray Distance",
+          "type": "number"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "File name prefix and folder name (default: the object's name).",
+          "title": "Name"
+        },
+        "normal_convention": {
+          "$ref": "#/$defs/NormalConvention",
+          "default": "opengl",
+          "description": "opengl = +Y up (Blender, glTF, Unity); directx = flipped green (Unreal)."
+        },
+        "object": {
+          "description": "Mesh object that receives the maps. It needs a UV map (forge_generate_uv).",
+          "maxLength": 63,
+          "minLength": 1,
+          "title": "Object",
+          "type": "string"
+        },
+        "resolution": {
+          "default": 1024,
+          "description": "Pixels per side; every map is square.",
+          "maximum": 8192,
+          "minimum": 128,
+          "title": "Resolution",
+          "type": "integer"
+        },
+        "samples": {
+          "default": 16,
+          "description": "Path-tracing samples for ao. The other maps need only one.",
+          "maximum": 1024,
+          "minimum": 1,
+          "title": "Samples",
+          "type": "integer"
+        },
+        "sources": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 63,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 50,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "High-poly mesh objects to bake FROM onto 'object' (the usual way to get a normal map). Their materials, shapes and curvature are projected onto the low-poly UVs. Omit to bake the object's own surface.",
+          "title": "Sources"
+        },
+        "timeout_s": {
+          "default": 300.0,
+          "description": "How long to wait when wait=true.",
+          "exclusiveMinimum": 0,
+          "maximum": 7200,
+          "title": "Timeout S",
+          "type": "number"
+        },
+        "uv_map": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "UV map to bake onto (default: the active one).",
+          "title": "Uv Map"
+        },
+        "wait": {
+          "default": true,
+          "description": "Wait for the bake. false returns a job_id.",
+          "title": "Wait",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "object",
+        "maps"
+      ],
+      "title": "BakeTexturesInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "cc9f8d63d7a1977a4ade873b429d28da5ab45dbdaf477f535f07f448e8cb3619"
+  },
   "forge_bevel_edges": {
     "annotations": {
       "destructive_hint": true,

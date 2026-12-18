@@ -64,7 +64,7 @@ class ToolDefinition:
 
     @property
     def result_model(self) -> type[BaseModel]:
-        return ToolResult[self.data_model]  # type: ignore[name-defined, no-any-return]
+        return ToolResult[self.data_model]  # type: ignore[name-defined]
 
 
 _TOOLS: dict[str, ToolDefinition] = {}
@@ -78,7 +78,12 @@ UNITS_TEXT = "Units: metres, Z-up (Blender); angles in degrees."
 
 
 def compose_description(what: str, when: str, returns: str, engine: str, units: bool) -> str:
-    parts = [what.strip(), f"Engine: {ENGINE_TEXT[engine]}", f"When to use: {when.strip()}", f"Returns: {returns.strip()}"]
+    parts = [
+        what.strip(),
+        f"Engine: {ENGINE_TEXT[engine]}",
+        f"When to use: {when.strip()}",
+        f"Returns: {returns.strip()}",
+    ]
     if units:
         parts.append(UNITS_TEXT)
     return "\n".join(parts)

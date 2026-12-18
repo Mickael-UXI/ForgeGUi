@@ -6,6 +6,8 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any
 
+import anyio
+import uvicorn
 from mcp.server.mcpserver import MCPServer
 
 from forge_studio import __version__
@@ -83,9 +85,6 @@ def run_stdio(settings: ForgeSettings, on_stopped: Callable[[], None] | None = N
 
 def run_http(settings: ForgeSettings) -> None:
     """Serve streamable HTTP on ``settings.http`` (loopback by default, optional bearer token)."""
-    import anyio
-    import uvicorn
-
     http = settings.http
     validate_bind(http)
     server = build_server(settings)
@@ -95,6 +94,10 @@ def run_http(settings: ForgeSettings) -> None:
     else:
         log.warning("HTTP transport running WITHOUT an auth token (loopback only)")
     config = uvicorn.Config(
-        app, host=http.host, port=http.port, log_level=settings.logging.level.lower(), access_log=False
+        app,
+        host=http.host,
+        port=http.port,
+        log_level=settings.logging.level.lower(),
+        access_log=False,
     )
     anyio.run(uvicorn.Server(config).serve)

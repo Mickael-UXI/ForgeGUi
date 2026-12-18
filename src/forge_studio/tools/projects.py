@@ -33,10 +33,13 @@ from forge_studio.tools.registry import ToolCallContext, ToolHints, forge_tool
     requires_blender=True,
     example={"name": "Sci-fi props"},
 )
-async def create_project(app: AppContext, params: CreateProjectInput, ctx: ToolCallContext) -> ToolOutput[ProjectData]:
+async def create_project(
+    app: AppContext, params: CreateProjectInput, ctx: ToolCallContext
+) -> ToolOutput[ProjectData]:
     data = await app.projects.create(params.name, params.description, params.activate)
     return ToolOutput(
-        summary=f"Created project '{data.project.slug}'" + (" and made it active (empty scene)." if params.activate else "."),
+        summary=f"Created project '{data.project.slug}'"
+        + (" and made it active (empty scene)." if params.activate else "."),
         data=data,
         next_steps=["forge_create_3d_object", "forge_save_project"],
     )
@@ -54,7 +57,9 @@ async def create_project(app: AppContext, params: CreateProjectInput, ctx: ToolC
     hints=ToolHints(idempotent=True),
     requires_blender=True,
 )
-async def open_project(app: AppContext, params: OpenProjectInput, ctx: ToolCallContext) -> ToolOutput[ProjectData]:
+async def open_project(
+    app: AppContext, params: OpenProjectInput, ctx: ToolCallContext
+) -> ToolOutput[ProjectData]:
     data = await app.projects.open(params.project)
     return ToolOutput(
         summary=f"Opened project '{data.project.slug}' with {data.objects_in_scene} object(s).",
@@ -75,7 +80,9 @@ async def open_project(app: AppContext, params: OpenProjectInput, ctx: ToolCallC
     hints=ToolHints(),
     requires_blender=True,
 )
-async def save_project(app: AppContext, params: SaveProjectInput, ctx: ToolCallContext) -> ToolOutput[ProjectData]:
+async def save_project(
+    app: AppContext, params: SaveProjectInput, ctx: ToolCallContext
+) -> ToolOutput[ProjectData]:
     if app.projects.active is None:
         raise NoActiveProject("There is nothing to save: no project is active.")
     data = await app.projects.save(params.name, params.overwrite)
@@ -98,7 +105,9 @@ async def save_project(app: AppContext, params: SaveProjectInput, ctx: ToolCallC
     data_model=ProjectListData,
     hints=ToolHints(read_only=True, idempotent=True),
 )
-async def list_projects(app: AppContext, params: ListProjectsInput, ctx: ToolCallContext) -> ToolOutput[ProjectListData]:
+async def list_projects(
+    app: AppContext, params: ListProjectsInput, ctx: ToolCallContext
+) -> ToolOutput[ProjectListData]:
     projects = app.projects.manager.list(params.include_archived)
     active = app.projects.active
     return ToolOutput(
@@ -119,7 +128,9 @@ async def list_projects(app: AppContext, params: ListProjectsInput, ctx: ToolCal
     data_model=AssetListData,
     hints=ToolHints(read_only=True, idempotent=True),
 )
-async def list_assets(app: AppContext, params: ListAssetsInput, ctx: ToolCallContext) -> ToolOutput[AssetListData]:
+async def list_assets(
+    app: AppContext, params: ListAssetsInput, ctx: ToolCallContext
+) -> ToolOutput[AssetListData]:
     manager = app.projects.manager
     if params.project:
         project = manager.get(params.project)
@@ -148,8 +159,15 @@ async def list_assets(app: AppContext, params: ListAssetsInput, ctx: ToolCallCon
     data_model=AssetRecord,
     hints=ToolHints(read_only=True, idempotent=True),
 )
-async def get_asset(app: AppContext, params: GetAssetInput, ctx: ToolCallContext) -> ToolOutput[AssetRecord]:
+async def get_asset(
+    app: AppContext, params: GetAssetInput, ctx: ToolCallContext
+) -> ToolOutput[AssetRecord]:
     asset = app.store.get_asset(params.asset_id)
     if asset is None:
-        raise AssetNotFound(f"No asset with id {params.asset_id}.", details={"asset_id": params.asset_id})
-    return ToolOutput(summary=f"Asset '{asset.name}': {asset.tris} triangles, {len(asset.exports)} export(s).", data=asset)
+        raise AssetNotFound(
+            f"No asset with id {params.asset_id}.", details={"asset_id": params.asset_id}
+        )
+    return ToolOutput(
+        summary=f"Asset '{asset.name}': {asset.tris} triangles, {len(asset.exports)} export(s).",
+        data=asset,
+    )

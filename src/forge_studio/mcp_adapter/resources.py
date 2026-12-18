@@ -46,14 +46,22 @@ def tool_guide_text() -> str:
 
 
 def register_resources(server: MCPServer[Any], get_app: AppGetter) -> None:
-    @server.resource("forge://projects", name="projects", mime_type="application/json",
-                     description="All non-archived Forge Studio projects.")
+    @server.resource(
+        "forge://projects",
+        name="projects",
+        mime_type="application/json",
+        description="All non-archived Forge Studio projects.",
+    )
     def projects() -> str:
         app = get_app()
         return _dump([p.model_dump(mode="json") for p in app.store.list_projects()])
 
-    @server.resource("forge://project/{project_id}/assets", name="project-assets",
-                     mime_type="application/json", description="Assets registered in one project.")
+    @server.resource(
+        "forge://project/{project_id}/assets",
+        name="project-assets",
+        mime_type="application/json",
+        description="Assets registered in one project.",
+    )
     def project_assets(project_id: str) -> str:
         app = get_app()
         project = app.store.get_project(project_id)
@@ -61,8 +69,12 @@ def register_resources(server: MCPServer[Any], get_app: AppGetter) -> None:
             return _forge_error_text(ProjectNotFound(f"No project {project_id!r}."))
         return _dump([a.model_dump(mode="json") for a in app.store.list_assets(project.id)])
 
-    @server.resource("forge://asset/{asset_id}", name="asset", mime_type="application/json",
-                     description="One asset record with its export history.")
+    @server.resource(
+        "forge://asset/{asset_id}",
+        name="asset",
+        mime_type="application/json",
+        description="One asset record with its export history.",
+    )
     def asset(asset_id: str) -> str:
         app = get_app()
         record = app.store.get_asset(asset_id)
@@ -70,15 +82,22 @@ def register_resources(server: MCPServer[Any], get_app: AppGetter) -> None:
             return _forge_error_text(AssetNotFound(f"No asset {asset_id!r}."))
         return _dump(record.model_dump(mode="json"))
 
-    @server.resource(TOOL_GUIDE_URI, name="tool-guide", mime_type="text/markdown",
-                     description="Short guide to the available tools and the usual workflow.")
+    @server.resource(
+        TOOL_GUIDE_URI,
+        name="tool-guide",
+        mime_type="text/markdown",
+        description="Short guide to the available tools and the usual workflow.",
+    )
     def tool_guide() -> str:
         return tool_guide_text()
 
 
 def register_prompts(server: MCPServer[Any]) -> None:
-    @server.prompt(name="forge_build_simple_scene", title="Build a simple scene",
-                   description="Create a few primitives, preview them and export a GLB.")
+    @server.prompt(
+        name="forge_build_simple_scene",
+        title="Build a simple scene",
+        description="Create a few primitives, preview them and export a GLB.",
+    )
     def build_simple_scene(description: str) -> str:
         return (
             f"Build this scene with Forge Studio tools: {description}\n\n"
@@ -88,8 +107,11 @@ def register_prompts(server: MCPServer[Any]) -> None:
             "triangle count and whether the re-import check passed. Use the exact object names the tools return."
         )
 
-    @server.prompt(name="forge_review_scene", title="Review the current scene",
-                   description="Inspect the live scene and report counts and obvious problems.")
+    @server.prompt(
+        name="forge_review_scene",
+        title="Review the current scene",
+        description="Inspect the live scene and report counts and obvious problems.",
+    )
     def review_scene() -> str:
         return (
             "Call forge_inspect_scene, then summarise: object names, total triangles, materials, which "

@@ -26,8 +26,9 @@ CLAUDE_DESKTOP_FILENAME = "claude_desktop_config.json"
 FORWARDABLE_ENV = ("FORGE_HOME", "FORGE_BLENDER_PATH", "FORGE_BPY_PYTHON", "FORGE_LOG_LEVEL")
 
 
-def default_config_path(platform: str | None = None, env: Mapping[str, str] | None = None,
-                        home: Path | None = None) -> Path:
+def default_config_path(
+    platform: str | None = None, env: Mapping[str, str] | None = None, home: Path | None = None
+) -> Path:
     """Claude Desktop's config location per OS (Linux has no official build: community path)."""
     platform = platform or sys.platform
     env = os.environ if env is None else env
@@ -42,8 +43,9 @@ def default_config_path(platform: str | None = None, env: Mapping[str, str] | No
     return (Path(xdg) if xdg else home / ".config") / "Claude" / CLAUDE_DESKTOP_FILENAME
 
 
-def build_server_entry(python: Path | str | None = None,
-                       env: Mapping[str, str] | None = None) -> dict[str, Any]:
+def build_server_entry(
+    python: Path | str | None = None, env: Mapping[str, str] | None = None
+) -> dict[str, Any]:
     """The ``mcpServers`` entry. Uses an absolute interpreter so GUI apps need no PATH setup."""
     interpreter = str(Path(python).absolute()) if python else str(Path(sys.executable).absolute())
     source = os.environ if env is None else env
@@ -72,7 +74,9 @@ def load_existing(path: Path) -> dict[str, Any]:
             hint="Fix or move the file, then run install-config again. Nothing was changed.",
         ) from exc
     if not isinstance(data, dict):
-        raise ConfigError(f"{path} must contain a JSON object at the top level; refusing to modify it.")
+        raise ConfigError(
+            f"{path} must contain a JSON object at the top level; refusing to modify it."
+        )
     return data
 
 
@@ -85,12 +89,16 @@ class MergeResult:
 
 def merge_server(existing: Mapping[str, Any], name: str, entry: Mapping[str, Any]) -> MergeResult:
     """Return a copy of ``existing`` with ``mcpServers[name] = entry``; touch nothing else."""
-    config: dict[str, Any] = json.loads(json.dumps(existing))  # deep copy, JSON-safe by construction
+    config: dict[str, Any] = json.loads(
+        json.dumps(existing)
+    )  # deep copy, JSON-safe by construction
     servers = config.get("mcpServers")
     if servers is None:
         servers = {}
     if not isinstance(servers, dict):
-        raise ConfigError("'mcpServers' in the existing config is not an object; refusing to modify it.")
+        raise ConfigError(
+            "'mcpServers' in the existing config is not an object; refusing to modify it."
+        )
     previous = servers.get(name)
     action = "added" if previous is None else ("unchanged" if previous == entry else "updated")
     servers[name] = dict(entry)
@@ -102,7 +110,9 @@ def render(config: Mapping[str, Any]) -> str:
     return json.dumps(config, indent=2, ensure_ascii=False) + "\n"
 
 
-def write_with_backup(path: Path, config: Mapping[str, Any], now: datetime | None = None) -> Path | None:
+def write_with_backup(
+    path: Path, config: Mapping[str, Any], now: datetime | None = None
+) -> Path | None:
     """Write ``config`` atomically; return the backup path (``None`` when there was no file)."""
     backup: Path | None = None
     if path.exists():

@@ -38,7 +38,9 @@ class AppContext:
         if interrupted:
             log.warning("marked %d interrupted job(s) from a previous run as failed", interrupted)
 
-        self.projects_manager = ProjectManager(self.home, self.store, self.policy, settings.projects)
+        self.projects_manager = ProjectManager(
+            self.home, self.store, self.policy, settings.projects
+        )
         recovery = self.projects_manager.recover(settings.limits.tmp_cap_mb)
         if recovery["orphans_removed"] or recovery["tmp_removed"]:
             log.info("startup recovery: %s", recovery)
@@ -52,7 +54,9 @@ class AppContext:
         self.projects = ProjectService(settings, self.projects_manager, self.backend, self.policy)
         self.scene = SceneService(self.backend, self.projects, self.limits, self.store)
         self.render = RenderService(self.backend, self.projects, self.jobs, self.limits)
-        self.exports = ExportService(self.backend, self.projects, self.jobs, self.limits, self.store)
+        self.exports = ExportService(
+            self.backend, self.projects, self.jobs, self.limits, self.store
+        )
         self.blender = BlenderService(settings, self.backend)
 
     async def aclose(self) -> None:

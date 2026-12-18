@@ -76,7 +76,7 @@ def _restore(scene: bpy.types.Scene, snap: dict[str, Any]) -> None:
         scene.cycles.samples, scene.cycles.device, scene.cycles.use_denoising = snap["cycles"]
 
 
-def _add_camera(scene, centre: Vector, radius: float, view: str, width: int, height: int):
+def _add_camera(scene, centre: Vector, radius: float, *, view: str, width: int, height: int):
     data = bpy.data.cameras.new("_forge_preview_cam")
     data.lens = 50.0
     data.clip_start = 0.01
@@ -200,7 +200,12 @@ def preview(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
         scene.world = world
 
         cam, cam_data = _add_camera(
-            scene, centre, radius, params["view"], params["width"], params["height"]
+            scene,
+            centre,
+            radius,
+            view=params["view"],
+            width=params["width"],
+            height=params["height"],
         )
         scene.camera = cam
         lights = _add_lights(scene, centre, radius)

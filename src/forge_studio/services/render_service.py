@@ -31,7 +31,9 @@ def raise_for_failed_job(record: JobRecord) -> None:
 
 
 class RenderService:
-    def __init__(self, backend: BlenderBackend, projects: ProjectService, jobs: JobManager, limits: Limits) -> None:
+    def __init__(
+        self, backend: BlenderBackend, projects: ProjectService, jobs: JobManager, limits: Limits
+    ) -> None:
         self.backend = backend
         self.projects = projects
         self.jobs = jobs
@@ -58,7 +60,10 @@ class RenderService:
 
         async def runner(handle: JobHandle) -> JobOutcome:
             result = await self.backend.execute(
-                "render.preview", payload, timeout_s=params.timeout_s * 4, on_progress=handle.progress
+                "render.preview",
+                payload,
+                timeout_s=params.timeout_s * 4,
+                on_progress=handle.progress,
             )
             artifacts = [Artifact.model_validate(a) for a in result.artifacts]
             return JobOutcome({**result.data, "warnings": result.warnings}, artifacts)
@@ -68,7 +73,11 @@ class RenderService:
             wait=params.wait, timeout_s=params.timeout_s, job_timeout_s=max(params.timeout_s * 4, 600.0),
             project_id=project.id, report=report,
         )  # fmt: skip
-        warnings = [f"No project was active, so '{project.slug}' was created automatically."] if auto_created else []
+        warnings = (
+            [f"No project was active, so '{project.slug}' was created automatically."]
+            if auto_created
+            else []
+        )
         if record.state is JobState.succeeded and record.result is not None:
             result = record.result
             warnings += list(result.get("warnings", []))

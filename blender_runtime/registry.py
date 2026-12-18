@@ -8,6 +8,7 @@ validates with Pydantic first) so the runtime is safe and testable on its own.
 from __future__ import annotations
 
 import hashlib
+import math
 import os
 import time
 from typing import Any, Callable
@@ -116,7 +117,7 @@ class Field:
             if k == "int" and int(value) != value:
                 raise InvalidParams("%s must be an integer" % name)
             number = int(value) if k == "int" else float(value)
-            if number != number or number in (float("inf"), float("-inf")):
+            if not math.isfinite(number):
                 raise InvalidParams("%s must be finite" % name)
             if self.minimum is not None and number < self.minimum:
                 raise InvalidParams("%s must be >= %s" % (name, self.minimum))

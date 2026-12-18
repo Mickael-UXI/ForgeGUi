@@ -19,10 +19,13 @@ from forge_studio.tools.registry import ToolCallContext, ToolHints, forge_tool
     data_model=JobData,
     hints=ToolHints(read_only=True, idempotent=True),
 )
-async def get_job_status(app: AppContext, params: GetJobInput, ctx: ToolCallContext) -> ToolOutput[JobData]:
+async def get_job_status(
+    app: AppContext, params: GetJobInput, ctx: ToolCallContext
+) -> ToolOutput[JobData]:
     job = app.jobs.get(params.job_id)
     return ToolOutput(
-        summary=f"Job {job.id} ({job.tool}) is {job.state.value} at {job.progress:.0%}" + (f": {job.stage}." if job.stage else "."),
+        summary=f"Job {job.id} ({job.tool}) is {job.state.value} at {job.progress:.0%}"
+        + (f": {job.stage}." if job.stage else "."),
         data=JobData(job=job),
         next_steps=["forge_cancel_job"] if not job.state.terminal else [],
     )
@@ -39,10 +42,13 @@ async def get_job_status(app: AppContext, params: GetJobInput, ctx: ToolCallCont
     data_model=JobListData,
     hints=ToolHints(read_only=True, idempotent=True),
 )
-async def list_jobs(app: AppContext, params: ListJobsInput, ctx: ToolCallContext) -> ToolOutput[JobListData]:
+async def list_jobs(
+    app: AppContext, params: ListJobsInput, ctx: ToolCallContext
+) -> ToolOutput[JobListData]:
     jobs = app.jobs.list(params.state, params.limit)
     return ToolOutput(
-        summary=f"{len(jobs)} job(s)" + (f" in state {params.state.value}." if params.state else "."),
+        summary=f"{len(jobs)} job(s)"
+        + (f" in state {params.state.value}." if params.state else "."),
         data=JobListData(jobs=jobs),
         next_steps=["forge_get_job_status"] if jobs else [],
     )
@@ -59,6 +65,8 @@ async def list_jobs(app: AppContext, params: ListJobsInput, ctx: ToolCallContext
     data_model=JobData,
     hints=ToolHints(destructive=True, idempotent=True),
 )
-async def cancel_job(app: AppContext, params: GetJobInput, ctx: ToolCallContext) -> ToolOutput[JobData]:
+async def cancel_job(
+    app: AppContext, params: GetJobInput, ctx: ToolCallContext
+) -> ToolOutput[JobData]:
     job = await app.jobs.cancel(params.job_id)
     return ToolOutput(summary=f"Job {job.id} is now {job.state.value}.", data=JobData(job=job))

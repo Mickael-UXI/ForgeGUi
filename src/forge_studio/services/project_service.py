@@ -89,7 +89,9 @@ class ProjectService:
 
     async def open(self, ref: str) -> ProjectData:
         record = self.manager.get(ref)
-        await self._leave_active()  # also when re-opening the active project: unsaved edits are backed up
+        await (
+            self._leave_active()
+        )  # also when re-opening the active project: unsaved edits are backed up
         blend = self.manager.current_blend(record)
         if blend is not None:
             result = await self.backend.execute("scene.open_blend", {"path": str(blend)})
@@ -122,9 +124,14 @@ class ProjectService:
         self.manager.prune_backups(record)
         self._dirty = False
         return self._summary(
-            self.active, active=True, blend=resolved, backup=backup,
+            self.active,
+            active=True,
+            blend=resolved,
+            backup=backup,
             note="An earlier file exists, so this was saved as a new version "
-            "(files are never overwritten unless overwrite=true)." if versioned else None,
+            "(files are never overwritten unless overwrite=true)."
+            if versioned
+            else None,
         )
 
     # --- autosave and backups --------------------------------------------------------------

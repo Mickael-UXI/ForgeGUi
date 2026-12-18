@@ -52,9 +52,13 @@ def build_parser() -> argparse.ArgumentParser:
         "install-config", parents=[common],
         help="Add this server to Claude Desktop's config (dry run unless --write).",
     )  # fmt: skip
-    install.add_argument("--config-path", type=Path, help="Config file to edit (default: Claude Desktop's).")
+    install.add_argument(
+        "--config-path", type=Path, help="Config file to edit (default: Claude Desktop's)."
+    )
     install.add_argument("--name", default="forge-studio", help="Server name in the client config.")
-    install.add_argument("--write", action="store_true", help="Apply the change (a backup is made first).")
+    install.add_argument(
+        "--write", action="store_true", help="Apply the change (a backup is made first)."
+    )
     install.add_argument("--yes", action="store_true", help="Do not ask for confirmation.")
 
     sub.add_parser("export-config", parents=[common], help="Print the mcpServers JSON snippet.")
@@ -129,7 +133,9 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
     loaded = _load(args)
     quiet = "WARNING" if not args.log_level else loaded.settings.logging.level
-    setup_logging(loaded.settings.logging.model_copy(update={"to_file": False, "level": quiet}), None)
+    setup_logging(
+        loaded.settings.logging.model_copy(update={"to_file": False, "level": quiet}), None
+    )
     checks = asyncio.run(run_doctor(loaded, start_worker=not args.no_worker))
     if args.json:
         print(json.dumps(to_json(checks), indent=2))
@@ -159,7 +165,9 @@ def cmd_install_config(args: argparse.Namespace) -> int:
         print(f"Preserved   : {', '.join(result.other_servers)}")
     print("\nResulting file:\n" + ic.render(result.config))
     if not args.write:
-        print("Dry run: nothing was written. Re-run with --write to apply (a backup is made first).")
+        print(
+            "Dry run: nothing was written. Re-run with --write to apply (a backup is made first)."
+        )
         return EXIT_OK
     if result.action == "unchanged":
         print("Already configured; nothing to do.")

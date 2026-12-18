@@ -27,16 +27,22 @@ from forge_studio.tools.registry import ToolCallContext, ToolHints, forge_tool
     units=True,
     example={"format": "glb", "name": "red_cube_and_sphere"},
 )
-async def export_asset(app: AppContext, params: ExportAssetInput, ctx: ToolCallContext) -> ToolOutput[ExportAssetData]:
+async def export_asset(
+    app: AppContext, params: ExportAssetInput, ctx: ToolCallContext
+) -> ToolOutput[ExportAssetData]:
     data, record, artifacts, warnings = await app.exports.export(params, ctx.report)
     if data.asset is not None and data.files:
         rt = data.roundtrip
-        verdict = "verified by re-import" if rt and rt.verified and rt.ok else (
-            "re-import MISMATCH" if rt and rt.verified else "not re-import verified"
+        verdict = (
+            "verified by re-import"
+            if rt and rt.verified and rt.ok
+            else ("re-import MISMATCH" if rt and rt.verified else "not re-import verified")
         )
         summary = f"Exported {len(data.files)} file(s) as {data.format} for asset '{data.asset.name}' ({data.exported.get('tris')} tris; {verdict})."
     else:
-        summary = f"Export job {record.id} is {record.state.value}; poll it with forge_get_job_status."
+        summary = (
+            f"Export job {record.id} is {record.state.value}; poll it with forge_get_job_status."
+        )
     return ToolOutput(
         summary=summary, data=data, warnings=warnings, artifacts=artifacts, job_id=record.id,
         next_steps=["forge_list_assets", "forge_get_asset"] if data.asset else ["forge_get_job_status", "forge_cancel_job"],

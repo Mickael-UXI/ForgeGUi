@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from forge_studio.models.common import Artifact
 
 
-class JobState(str, Enum):
+class JobState(StrEnum):
     queued = "queued"
     running = "running"
     succeeded = "succeeded"
@@ -44,7 +44,9 @@ ALLOWED_TRANSITIONS: dict[JobState, frozenset[JobState]] = {
 class JobRecord(BaseModel):
     id: str
     tool: str
-    params: dict[str, Any] = Field(default_factory=dict, description="Sanitised (secrets redacted).")
+    params: dict[str, Any] = Field(
+        default_factory=dict, description="Sanitised (secrets redacted)."
+    )
     project_id: str | None = None
     state: JobState
     progress: float = Field(0.0, ge=0.0, le=1.0)

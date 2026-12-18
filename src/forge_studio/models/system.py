@@ -50,17 +50,23 @@ class CheckBlenderData(BaseModel):
 
 
 class CreateProjectInput(ToolInput):
-    name: str = Field(min_length=1, max_length=60, description="Human name; the folder slug is derived from it.")
+    name: str = Field(
+        min_length=1, max_length=60, description="Human name; the folder slug is derived from it."
+    )
     description: str = Field("", max_length=500)
     activate: bool = Field(True, description="Make it the active project (starts an empty scene).")
 
 
 class OpenProjectInput(ToolInput):
-    project: str = Field(min_length=1, max_length=80, description="Project id or slug (see forge_list_projects).")
+    project: str = Field(
+        min_length=1, max_length=80, description="Project id or slug (see forge_list_projects)."
+    )
 
 
 class SaveProjectInput(ToolInput):
-    name: str | None = Field(None, max_length=60, description="Blend file name stem (default 'main').")
+    name: str | None = Field(
+        None, max_length=60, description="Blend file name stem (default 'main')."
+    )
     overwrite: bool = Field(
         False,
         description="false (default) writes a new versioned file (main_v002.blend). true replaces "
@@ -90,7 +96,9 @@ class ProjectListData(BaseModel):
 
 
 class ListAssetsInput(ToolInput):
-    project: str | None = Field(None, description="Project id or slug (default: the active project).")
+    project: str | None = Field(
+        None, description="Project id or slug (default: the active project)."
+    )
     include_deleted: bool = False
 
 

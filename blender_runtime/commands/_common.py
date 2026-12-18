@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import difflib
 import math
 from typing import Any
@@ -24,7 +25,11 @@ def get_object(name: str) -> bpy.types.Object:
         close = difflib.get_close_matches(name, list(bpy.data.objects.keys()), n=3)
         raise NotFound(
             "object not found: %s" % name,
-            {"name": name, "did_you_mean": close, "available": sorted(bpy.data.objects.keys())[:50]},
+            {
+                "name": name,
+                "did_you_mean": close,
+                "available": sorted(bpy.data.objects.keys())[:50],
+            },
         )
     return obj
 
@@ -33,7 +38,9 @@ def get_objects(names: list[str]) -> list[bpy.types.Object]:
     """Resolve all names or fail without partial effects."""
     missing = [n for n in names if n not in bpy.data.objects]
     if missing:
-        close = {m: difflib.get_close_matches(m, list(bpy.data.objects.keys()), n=2) for m in missing}
+        close = {
+            m: difflib.get_close_matches(m, list(bpy.data.objects.keys()), n=2) for m in missing
+        }
         raise NotFound(
             "object(s) not found: %s" % ", ".join(missing),
             {"missing": missing, "did_you_mean": close},
@@ -76,8 +83,12 @@ def scene_bounds(
     boxes = [world_bounds(o, depsgraph) for o in objects if o.type in MESH_LIKE]
     if not boxes:
         return None
-    lo = Vector((min(b[0].x for b in boxes), min(b[0].y for b in boxes), min(b[0].z for b in boxes)))
-    hi = Vector((max(b[1].x for b in boxes), max(b[1].y for b in boxes), max(b[1].z for b in boxes)))
+    lo = Vector(
+        (min(b[0].x for b in boxes), min(b[0].y for b in boxes), min(b[0].z for b in boxes))
+    )
+    hi = Vector(
+        (max(b[1].x for b in boxes), max(b[1].y for b in boxes), max(b[1].z for b in boxes))
+    )
     return lo, hi
 
 
@@ -121,7 +132,7 @@ def get_or_create_simple_material(
 ) -> bpy.types.Material:
     """A minimal Principled BSDF material. Colour arrives as sRGB (what humans type)."""
     r, g, b, a = (float(x) for x in rgba_srgb)
-    key = "Forge_%02X%02X%02X" % tuple(int(round(max(0.0, min(1.0, x)) * 255)) for x in (r, g, b))
+    key = "Forge_%02X%02X%02X" % tuple(round(max(0.0, min(1.0, x)) * 255) for x in (r, g, b))
     mat_name = name or "%s_r%d_m%d" % (key, int(roughness * 100), int(metallic * 100))
     existing = bpy.data.materials.get(mat_name)
     if existing is not None:
@@ -150,10 +161,8 @@ def get_or_create_collection(name: str | None) -> bpy.types.Collection:
         coll = bpy.data.collections.new(name)
         scene.collection.children.link(coll)
     elif coll.name not in scene.collection.children_recursive and coll is not scene.collection:
-        try:
+        with contextlib.suppress(RuntimeError):  # already linked deeper in the hierarchy
             scene.collection.children.link(coll)
-        except RuntimeError:
-            pass  # already linked deeper in the hierarchy
     return coll
 
 

@@ -81,7 +81,9 @@ def _runtime_info() -> dict[str, Any]:
     }
 
 
-def _reader(sock: socket.socket, work: "queue.Queue[dict[str, Any] | None]", max_frame: int) -> None:
+def _reader(
+    sock: socket.socket, work: "queue.Queue[dict[str, Any] | None]", max_frame: int
+) -> None:
     """Read frames; answer control messages immediately, queue commands for the main thread."""
     try:
         while True:
@@ -117,14 +119,18 @@ def _reader(sock: socket.socket, work: "queue.Queue[dict[str, Any] | None]", max
     except (FrameError, OSError) as exc:
         log("reader stopped: %s" % exc)
     # Connection gone: the server (or its supervisor) no longer wants this process.
-    os._exit(0)  # noqa: SLF001 - bypass Blender teardown; state is disposable
+    os._exit(0)
 
 
 def _execute(sock: socket.socket, message: dict[str, Any], max_frame: int) -> None:
     msg_id = message.get("id")
     method = message.get("method")
     if not isinstance(method, str) or msg_id is None:
-        send(sock, make_error(msg_id, ERR_INVALID_REQUEST, "invalid request", "VALIDATION_ERROR"), max_frame)
+        send(
+            sock,
+            make_error(msg_id, ERR_INVALID_REQUEST, "invalid request", "VALIDATION_ERROR"),
+            max_frame,
+        )
         return
     meta = message.get("meta") or {}
     _cancel.clear()
@@ -145,7 +151,7 @@ def _execute(sock: socket.socket, message: dict[str, Any], max_frame: int) -> No
         response = make_result(msg_id, result)
     except CommandError as exc:
         response = make_error(msg_id, exc.rpc_code, exc.message, exc.forge_code, exc.data)
-    except Exception as exc:  # noqa: BLE001 - report everything to the supervisor
+    except Exception as exc:
         log("unexpected error in %s: %s" % (method, exc))
         response = make_error(
             msg_id,
@@ -199,9 +205,9 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         code = main()
-    except Exception:  # noqa: BLE001
+    except Exception:
         traceback.print_exc()
         code = 3
     sys.stdout.flush()
     sys.stderr.flush()
-    os._exit(code)  # noqa: SLF001 - skip interpreter teardown inside Blender
+    os._exit(code)

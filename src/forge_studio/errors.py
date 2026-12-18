@@ -151,7 +151,9 @@ class UnsupportedFormat(ForgeError):
 
 class RoundtripFailed(ForgeError):
     code = "ROUNDTRIP_FAILED"
-    default_hint = "The exported file did not re-import with matching geometry; inspect the details."
+    default_hint = (
+        "The exported file did not re-import with matching geometry; inspect the details."
+    )
 
 
 class InternalError(ForgeError):

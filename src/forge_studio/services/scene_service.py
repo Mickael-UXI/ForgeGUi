@@ -27,7 +27,9 @@ def _info(raw: dict[str, Any]) -> ObjectInfo:
 
 
 class SceneService:
-    def __init__(self, backend: BlenderBackend, projects: ProjectService, limits: Limits, store: Store) -> None:
+    def __init__(
+        self, backend: BlenderBackend, projects: ProjectService, limits: Limits, store: Store
+    ) -> None:
         self.backend = backend
         self.projects = projects
         self.limits = limits
@@ -75,7 +77,9 @@ class SceneService:
             warnings.append(
                 f"No project was active, so the project '{project.slug}' was created automatically."
             )
-        data = CreateObjectData(object=_info(obj), manifest=result.data["manifest"], project=project.slug)
+        data = CreateObjectData(
+            object=_info(obj), manifest=result.data["manifest"], project=project.slug
+        )
         return data, warnings
 
     async def transform(self, params: TransformInput) -> TransformData:

@@ -38,7 +38,9 @@ CONVENTIONS = {
     data_model=ServerInfoData,
     hints=ToolHints(read_only=True, idempotent=True),
 )
-async def server_info(app: AppContext, params: ServerInfoInput, ctx: ToolCallContext) -> ToolOutput[ServerInfoData]:
+async def server_info(
+    app: AppContext, params: ServerInfoInput, ctx: ToolCallContext
+) -> ToolOutput[ServerInfoData]:
     active = app.projects.active
     data = ServerInfoData(
         name="forge-studio-mcp",
@@ -73,7 +75,9 @@ async def server_info(app: AppContext, params: ServerInfoInput, ctx: ToolCallCon
     hints=ToolHints(read_only=True, idempotent=True),
     requires_blender=True,
 )
-async def check_blender(app: AppContext, params: CheckBlenderInput, ctx: ToolCallContext) -> ToolOutput[CheckBlenderData]:
+async def check_blender(
+    app: AppContext, params: CheckBlenderInput, ctx: ToolCallContext
+) -> ToolOutput[CheckBlenderData]:
     data = await app.blender.check(params.start_worker)
     if not data.found:
         return ToolOutput(
@@ -86,6 +90,6 @@ async def check_blender(app: AppContext, params: CheckBlenderInput, ctx: ToolCal
     return ToolOutput(
         summary=summary,
         data=data,
-        warnings=[n for n in data.notes],
+        warnings=list(data.notes),
         next_steps=["forge_create_project", "forge_create_3d_object"],
     )

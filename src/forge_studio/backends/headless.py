@@ -19,6 +19,7 @@ import os
 import secrets
 import signal
 import subprocess
+import sys
 import time
 from collections.abc import Callable
 from typing import Any
@@ -51,7 +52,9 @@ _FORGE_CODE_TO_ERROR: dict[str, type[errors.ForgeError]] = {
 class _Pending:
     __slots__ = ("future", "on_progress")
 
-    def __init__(self, future: asyncio.Future[dict[str, Any]], on_progress: ProgressCallback | None):
+    def __init__(
+        self, future: asyncio.Future[dict[str, Any]], on_progress: ProgressCallback | None
+    ):
         self.future = future
         self.on_progress = on_progress
         # An abandoned request (cancelled/timed out) may fail later; never log that as a leak.
@@ -60,9 +63,7 @@ class _Pending:
 
 def _child_env(extra: dict[str, str]) -> dict[str, str]:
     """Pass the parent environment to the worker minus anything that looks like a secret."""
-    env = {
-        k: v for k, v in os.environ.items() if not any(m in k.upper() for m in _SECRET_ENV)
-    }
+    env = {k: v for k, v in os.environ.items() if not any(m in k.upper() for m in _SECRET_ENV)}
     env.update(extra)
     env.setdefault("PYTHONUNBUFFERED", "1")
     return env
@@ -115,7 +116,9 @@ class HeadlessBackend(BlenderBackend):
             python=self._worker_info.get("python"),
             commands=list(self._commands),
             restarts=max(0, self._generation - 1),
-            uptime_s=round(time.time() - self._started_at, 1) if self._started_at and self._alive() else None,
+            uptime_s=round(time.time() - self._started_at, 1)
+            if self._started_at and self._alive()
+            else None,
         )
 
     def launch_spec(self) -> LaunchSpec:
@@ -150,7 +153,12 @@ class HeadlessBackend(BlenderBackend):
         except (TimeoutError, errors.WorkerCrashed):
             return {"running": True, "responsive": False}
         body = result.get("result", {})
-        return {"running": True, "responsive": True, "rtt_ms": round((loop.time() - started) * 1000, 2), **body}
+        return {
+            "running": True,
+            "responsive": True,
+            "rtt_ms": round((loop.time() - started) * 1000, 2),
+            **body,
+        }
 
     async def execute(
         self,
@@ -161,7 +169,9 @@ class HeadlessBackend(BlenderBackend):
         on_progress: ProgressCallback | None = None,
     ) -> CommandResult:
         async with self._exec_lock:
-            return await self.execute_locked(command, params, timeout_s=timeout_s, on_progress=on_progress)
+            return await self.execute_locked(
+                command, params, timeout_s=timeout_s, on_progress=on_progress
+            )
 
     # ---- command execution ----------------------------------------------------------------
 
@@ -206,7 +216,9 @@ class HeadlessBackend(BlenderBackend):
             if trace:
                 log.error("blender command %s failed:\n%s", command, trace)
             cls = _FORGE_CODE_TO_ERROR.get(forge_code, errors.CommandFailed)
-            raise cls(str(err.get("message", "command failed")), details={"command": command, **data})
+            raise cls(
+                str(err.get("message", "command failed")), details={"command": command, **data}
+            )
         result = payload["result"]
         return CommandResult(
             command=command,
@@ -217,7 +229,9 @@ class HeadlessBackend(BlenderBackend):
             command_version=int(result.get("command_version", 1)),
         )
 
-    async def _abort_inflight(self, request_id: int, future: asyncio.Future[dict[str, Any]]) -> None:
+    async def _abort_inflight(
+        self, request_id: int, future: asyncio.Future[dict[str, Any]]
+    ) -> None:
         """Ask nicely (cooperative cancel); kill the worker if it does not stop in time."""
         grace = self._settings.worker.cancel_grace_s
         if self._alive() and self._writer is not None:
@@ -252,7 +266,8 @@ class HeadlessBackend(BlenderBackend):
         await self._terminate(grace=0.0)  # clean up any half-dead predecessor
         spec = self.launch_spec()
         self._token = secrets.token_urlsafe(32)
-        self._hello = asyncio.get_running_loop().create_future()
+        hello_future: asyncio.Future[dict[str, Any]] = asyncio.get_running_loop().create_future()
+        self._hello = hello_future
         self._stderr_tail.clear()
         self._server = await asyncio.start_server(self._on_connect, "127.0.0.1", 0)
         port = self._server.sockets[0].getsockname()[1]
@@ -265,7 +280,7 @@ class HeadlessBackend(BlenderBackend):
             }
         )
         popen_kwargs: dict[str, Any] = {}
-        if os.name == "nt":
+        if sys.platform == "win32":
             popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
         else:
             popen_kwargs["start_new_session"] = True  # own process group => clean tree kill
@@ -290,15 +305,16 @@ class HeadlessBackend(BlenderBackend):
         ]
         proc = self._proc
         exit_task = asyncio.create_task(proc.wait())
+        waiting: set[asyncio.Future[Any]] = {hello_future, exit_task}
         try:
             await asyncio.wait(
-                {self._hello, exit_task},
+                waiting,
                 timeout=self._settings.worker.startup_timeout_s,
                 return_when=asyncio.FIRST_COMPLETED,
             )
         finally:
             exit_task.cancel()
-        if not self._hello.done():
+        if not hello_future.done():
             tail = "\n".join(self._stderr_tail)
             exited = proc.returncode is not None
             await self._terminate(grace=0.0)
@@ -308,7 +324,7 @@ class HeadlessBackend(BlenderBackend):
                 else f"Blender worker did not become ready within {self._settings.worker.startup_timeout_s:.0f}s.",
                 details={"exit_code": proc.returncode, "stderr_tail": tail[-2000:]},
             )
-        hello = self._hello.result()
+        hello = hello_future.result()
         self._worker_info = dict(hello.get("info", {}))
         self._commands = [c["name"] for c in hello.get("commands", [])]
         self._started_at = time.time()
@@ -376,7 +392,9 @@ class HeadlessBackend(BlenderBackend):
         pending = self._pending.get(params.get("id", -1))
         if pending is not None and pending.on_progress is not None:
             try:
-                pending.on_progress(float(params.get("fraction", 0.0)), str(params.get("stage", "")))
+                pending.on_progress(
+                    float(params.get("fraction", 0.0)), str(params.get("stage", ""))
+                )
             except Exception:
                 log.exception("progress callback failed")
 
@@ -465,7 +483,9 @@ class HeadlessBackend(BlenderBackend):
         await self._close_listener()
         for pending in list(self._pending.values()):
             if not pending.future.done():
-                pending.future.set_exception(errors.WorkerCrashed("The Blender worker was stopped."))
+                pending.future.set_exception(
+                    errors.WorkerCrashed("The Blender worker was stopped.")
+                )
         self._pending.clear()
 
     def _kill_tree(self, *, force: bool) -> None:

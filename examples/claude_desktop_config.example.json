@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "forge-studio": {
+      "command": "/absolute/path/to/ForgeGUi/.venv/bin/python",
+      "args": ["-m", "forge_studio", "serve"],
+      "env": {
+        "FORGE_BLENDER_PATH": "/opt/blender/blender"
+      }
+    }
+  }
+}

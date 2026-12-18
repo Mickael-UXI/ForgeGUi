@@ -1,0 +1,111 @@
+# CI for Forge Studio MCP.
+# STATUS: written and syntax-checked locally; it has NOT been executed on GitHub yet. The first run
+# is the real test. Action versions are major tags; pin to commit SHAs before a release.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: lint, types, generated docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy
+      - run: python scripts/gen_tool_docs.py --check
+
+  unit:
+    name: unit + protocol (no Blender), ${{ matrix.os }} / py${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: pip install -e ".[dev]"
+      # No Blender here: Blender-marked tests are skipped; everything else must pass.
+      - run: pytest -q -m "not blender" -p no:cacheprovider
+      - run: forge-studio-mcp doctor --no-worker
+
+  blender-bpy:
+    name: Blender tests via the bpy module
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      # X11/GL client libraries the bpy module links against (derived from ldd, see Dockerfile).
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libice6 libsm6 libxext6 libxfixes3 libxi6 libxrender1 libxkbcommon0 libxxf86vm1
+      - run: pip install -e ".[dev,bpy]"
+      - run: forge-studio-mcp doctor
+      - run: pytest -q -p no:cacheprovider
+      - run: python scripts/smoke_test.py --mode bpy
+
+  blender-binary:
+    name: Blender tests via the distribution blender binary
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends blender python3-numpy
+      - run: pip install -e ".[dev]"
+      - run: blender --version | head -n 1
+      - run: pytest -q -p no:cacheprovider
+      - run: python scripts/smoke_test.py --mode binary
+
+  package:
+    name: build and install the wheel
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install build twine
+      - run: python -m build
+      - run: twine check dist/*
+      - name: install the built wheel in a clean environment and run doctor
+        run: |
+          python -m venv /tmp/whl
+          /tmp/whl/bin/pip install dist/*.whl
+          cd /tmp && /tmp/whl/bin/forge-studio-mcp doctor --no-worker
+
+  audit:
+    name: dependency audit (informational)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[dev]"
+      - run: pip-audit

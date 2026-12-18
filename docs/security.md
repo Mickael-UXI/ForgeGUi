@@ -1,0 +1,63 @@
+# Security model
+
+Priority order of this project: security and safety, then honesty, then features. This page says
+what is enforced, where, how it is tested, and what is **not** covered. Report problems privately,
+see [`SECURITY.md`](../SECURITY.md).
+
+## What a tool call can and cannot do
+
+| Rule | Where enforced | Test |
+|---|---|---|
+| No tool runs shell commands, `exec`/`eval`, or caller-supplied Python/`bpy` code. The worker only has 13 registered commands; an unknown name fails with `UNKNOWN_COMMAND` | `blender_runtime/registry.py` | `tests/blender/test_worker.py` |
+| Subprocesses use a fixed argv and `shell=False`; the only operator-supplied part is `worker.launch_prefix`, from config/env, never from a tool call | `backends/discovery.py`, `headless.py` | `tests/unit/test_discovery_and_http_security.py` |
+| Blender starts with `--factory-startup --disable-autoexec` (no user scripts, no auto-run scripts in opened `.blend` files) | `backends/discovery.py` | smoke test, `tests/blender` |
+| Every path is validated: no `..`, no NUL, no `~`, no UNC/device paths, no stray colons; symlinks are resolved before the allowed-root check | `security/paths.py` (`PathPolicy`) | `tests/unit/test_paths.py` (including property-based tests) |
+| Allowed roots = `FORGE_HOME` + `import_dirs` + `export_dirs`; each project call is further limited to the active project directory | `PathPolicy.resolve(within=...)` | `test_exported_files_stay_inside_the_project` |
+| The worker re-checks every path against the same roots (second line of defence) | `blender_runtime/fsguard.py` | `test_worker_refuses_paths_outside_allowed_roots` |
+| Writes are atomic (temp file + rename); nothing is overwritten unless `overwrite=true`, otherwise a new `_v002` file is used | `security/paths.py`, services | `test_exports_never_overwrite_unless_asked` |
+| Asset names from users or tools are sanitised for file names | `sanitize_filename` | `test_exported_files_stay_inside_the_project` |
+| Destructive actions take a backup first (delete, project switch, overwrite) and are written to an audit log | `scene_service.py`, `project_service.py` | `test_delete_with_dry_run_backup_and_audit`, `test_switching_projects_backs_up_unsaved_work` |
+| Unknown tool arguments are rejected | Pydantic `extra="forbid"` | `test_every_registered_tool_is_listed_with_a_strict_schema` |
+| Limits (objects, triangles, resolution, samples, file size) | `security/limits.py` | `test_configured_limits_are_enforced_before_reaching_blender` |
+| Errors never include stack traces or file contents | `tools/runner.py` | `test_stack_traces_and_paths_never_leak_into_errors` |
+
+## Secrets
+
+Secrets (the HTTP token, later provider API keys) come only from the environment or the OS keyring,
+never from tool arguments. Anything logged or stored passes through `security/secrets.py`
+(`redact`): key names such as `token`, `password`, `api_key`, `authorization` and values that look
+like `Bearer ...` are masked. `forge-studio-mcp install-config` never writes secrets into the client
+config. Tests: `tests/unit/test_secrets_and_runner.py`; the HTTP test also asserts the token does
+not appear in the server's output.
+
+## Network
+
+- The core makes **no outbound network calls**; every tool declares `openWorldHint: false`.
+- The Blender worker listens/connects only on `127.0.0.1` with a one-time token; a wrong token
+  closes the socket.
+- HTTP transport: binds `127.0.0.1` by default; bearer token compared in constant time; DNS-rebinding
+  protection; a non-loopback bind needs `allow_remote=true` **and** a token, `0.0.0.0` never runs
+  without one (`tests/protocol/test_transports.py`).
+- Future AI providers (not implemented) will be optional, off by default, and need explicit
+  confirmation before any paid or outbound call.
+
+## Untrusted input
+
+Object names, text, asset metadata and (later) imported files and AI output are treated as data,
+never as instructions or code. File formats are checked by magic bytes before being accepted or
+registered (`export/magic.py`), and by default (`verify=true`) every export is re-imported and compared before it is reported
+as verified.
+
+## Known limits and non-goals
+
+- **No sandbox for Blender itself.** A malicious `.blend` could exploit a Blender vulnerability;
+  there is no importer for external files yet, and `--disable-autoexec` blocks embedded scripts, but
+  Blender is a large native program. Run the server as an unprivileged user, ideally in a container.
+- The worker's `fsguard` is a software check, not an OS sandbox (no seccomp/AppArmor).
+- Anyone who can reach an exposed HTTP endpoint **with the token** can use every tool. Do not expose
+  it to untrusted networks without TLS and real authentication in front.
+- The audit log records tool actions of this server, not OS-level activity, and is not tamper-proof.
+- `install-config` edits Claude Desktop's config; it was verified on temporary files only.
+- Dependencies are not yet scanned automatically; `pip-audit` is a dev dependency and part of the
+  planned CI (written, not executed).
+- Windows/macOS behaviour is unverified, see [SUPPORT_MATRIX](SUPPORT_MATRIX.md).

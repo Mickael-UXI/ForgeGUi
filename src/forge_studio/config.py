@@ -73,13 +73,11 @@ class LimitsSettings(_Section):
     max_render_samples: int = Field(4096, ge=1)
     max_file_mb: int = Field(512, ge=1)
     tmp_cap_mb: int = Field(2048, ge=1)
-    max_batch_assets: int = Field(100, ge=1)
 
 
 class JobsSettings(_Section):
     max_concurrent: int = Field(4, ge=1, le=64)
     default_timeout_s: float = Field(600.0, gt=0)
-    default_wait_timeout_s: float = Field(120.0, gt=0)
 
 
 class ProjectsSettings(_Section):

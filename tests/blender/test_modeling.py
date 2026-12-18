@@ -249,3 +249,24 @@ async def test_triangle_limit_rejection_leaves_the_scene_untouched(
         assert scene.data.totals.tris == 12
     finally:
         await app.aclose()
+
+
+async def test_text_depth_is_exact_and_does_not_distort_the_letters(app: AppContext) -> None:
+    """Regression: a height limit used to shrink the depth (0.2 m asked, 0.143 m produced)."""
+    thin = await call(
+        app, "forge_create_3d_object", primitive="text", text="FORGE", dimensions=[0, 0.5, 0.2]
+    )
+    deep = await call(
+        app, "forge_create_3d_object", primitive="text", text="FORGE", dimensions=[0, 0.5, 1.0]
+    )
+    a, b = thin.data.object.dimensions_m, deep.data.object.dimensions_m
+    assert a[2] == pytest.approx(0.2, abs=1e-3) and b[2] == pytest.approx(1.0, abs=1e-3)
+    assert a[1] == pytest.approx(0.5, abs=1e-3), "height is fitted to the requested value"
+    assert a[0] == pytest.approx(b[0], abs=1e-4) and a[1] == pytest.approx(b[1], abs=1e-4), (
+        "changing the depth must not change the letter shapes"
+    )
+    capped = await call(
+        app, "forge_create_3d_object", primitive="text", text="FORGE", dimensions=[0.5, 2.0, 0.1]
+    )
+    assert capped.data.object.dimensions_m[0] <= 0.5 + 1e-4, "x is a maximum width"
+    assert capped.data.object.dimensions_m[2] == pytest.approx(0.1, abs=1e-3)

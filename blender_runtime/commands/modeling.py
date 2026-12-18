@@ -118,10 +118,15 @@ def create_primitive(ctx: CommandContext, params: dict[str, Any]) -> dict[str, A
         diameter = min(dims[0], dims[1])
         prim.fit_to_dimensions(bm, dims, uniform=False, axis_override=(dims[0], dims[1], diameter))
     elif kind == "text":
-        # Text width follows the glyphs; fit uniformly into (x?, height, depth) so letters stay
-        # undistorted. A zero x means "no width limit".
-        box = (dims[0] if dims[0] > 0 else 1e6, dims[1], dims[2])
+        # Width and height are fitted uniformly so the letter shapes stay undistorted (a zero x
+        # means "no width limit"). Depth does not change how letters look, so it is set exactly.
+        box = (dims[0] if dims[0] > 0 else 1e6, dims[1], 1e6)
         prim.fit_to_dimensions(bm, box, uniform=True)
+        lo, hi = prim.bm_bounds(bm)
+        if hi.z - lo.z > 1e-9:
+            prim.fit_to_dimensions(
+                bm, dims, uniform=False, axis_override=(1.0, 1.0, dims[2] / (hi.z - lo.z))
+            )
     elif kind == "plane":
         prim.fit_to_dimensions(bm, (dims[0], dims[1], 1.0), uniform=False)
     else:

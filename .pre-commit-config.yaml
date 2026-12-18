@@ -1,0 +1,27 @@
+# Local hooks: they run the same tools CI runs, from your dev environment (pip install -e ".[dev]"),
+# so there is nothing to download and no second version of ruff/mypy to keep in sync.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: ruff check --fix --exit-non-zero-on-fix
+        language: system
+        types_or: [python]
+      - id: ruff-format
+        name: ruff format
+        entry: ruff format
+        language: system
+        types_or: [python]
+      - id: mypy
+        name: mypy --strict
+        entry: mypy
+        language: system
+        pass_filenames: false
+        types_or: [python]
+      - id: tool-docs
+        name: generated tool docs are current
+        entry: python scripts/gen_tool_docs.py --check
+        language: system
+        pass_filenames: false
+        files: ^(src/forge_studio/(tools|models)/|scripts/gen_tool_docs\.py|docs/tools/)

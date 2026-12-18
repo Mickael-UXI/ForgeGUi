@@ -132,7 +132,7 @@
             }
           ],
           "default": null,
-          "description": "Final bounding-box size [x, y, z] in metres. Omit for the primitive's natural size (1 m cube/sphere/cylinder/cone; capsule 0.5x0.5x1; torus 1x1x0.25). For 'text' dimensions are a fitting box: y = glyph height, z = depth, x = max width (0 = any).",
+          "description": "Final bounding-box size [x, y, z] in metres. Omit for the primitive's natural size (1 m cube/sphere/cylinder/cone; capsule 0.5x0.5x1; torus 1x1x0.25). For 'text', x is a maximum width (0 = any), y the height of the text, both fitted without distorting the letters, and z the exact extrusion depth.",
           "title": "Dimensions"
         },
         "location": {

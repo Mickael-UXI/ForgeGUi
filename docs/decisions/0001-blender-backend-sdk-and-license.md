@@ -52,7 +52,7 @@ Details: ADR 0002.
 ## Decision 3: MCP SDK pin
 
 `mcp>=2.3,<3`. The 2.x SDK renamed `FastMCP` to `mcp.server.mcpserver.MCPServer` and changed the
-client/test API; this was verified against mcp 2.3.0 (not remembered from older versions). All SDK
+client/test API; this was checked against the installed mcp 2.3.0 package. All SDK
 imports live in `forge_studio/mcp_adapter/`; tools are plain async functions plus metadata
 (`forge_studio/tools/registry.py`). A future SDK change touches one package.
 

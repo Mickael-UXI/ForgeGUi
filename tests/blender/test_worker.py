@@ -64,7 +64,7 @@ async def test_start_is_idempotent_and_stop_releases_the_process(backend: Headle
 REVIEWED_COMMANDS = {
     "bake.run",
     "export.asset", "export.verify_roundtrip",
-    "inspect.objects", "inspect.scene",
+    "inspect.mesh", "inspect.objects", "inspect.scene",
     "materials.apply", "materials.assign_texture", "materials.create_pbr",
     "materials.create_procedural", "materials.export_graph", "materials.import_graph",
     "materials.inspect", "materials.preview", "materials.set_resolution",
@@ -73,6 +73,7 @@ REVIEWED_COMMANDS = {
     "modeling.edit_mesh", "modeling.join", "modeling.modifier", "modeling.object_counts",
     "modeling.separate", "modeling.set_pivot", "modeling.shading",
     "modeling.transform_objects",
+    "qc.collect",
     "render.preview",
     "scene.info", "scene.open_blend", "scene.reset", "scene.save_blend",
     "uv.generate", "uv.inspect", "uv.manage",

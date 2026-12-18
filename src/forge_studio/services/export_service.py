@@ -89,6 +89,33 @@ class ExportService:
         self.limits = limits
         self.store = store
 
+    def _link_qc_report(
+        self, project_id: str, asset_id: str, object_names: list[str], tris: int
+    ) -> tuple[str | None, list[str]]:
+        """Point the export at the asset's latest QC report when that report covers what was exported.
+
+        "Covers" means the same objects and the same triangle count: a cheap check that catches
+        the usual case (the model was edited after validation), not proof that nothing changed.
+        """
+        latest = self.store.latest_qc_report(project_id, asset_id=asset_id)
+        if latest is None:
+            return None, []
+        stats = latest.report.get("stats", {})
+        if set(latest.objects) != set(object_names) or stats.get("triangles") != tris:
+            return None, [
+                f"The latest QC report of this asset ({latest.id}, {latest.status}) covers "
+                "different objects or a different triangle count than this export; run "
+                "forge_validate_asset again to check what was exported."
+            ]
+        warnings: list[str] = []
+        if latest.status == "FAIL":
+            warnings.append(
+                f"The QC report {latest.id} for this asset is FAIL "
+                f"({latest.counts.get('error', 0) + latest.counts.get('blocker', 0)} error(s)); "
+                "the file was exported anyway. See forge_qc_report."
+            )
+        return latest.id, warnings
+
     async def export(
         self, params: ExportAssetInput, report: ReportFn | None
     ) -> tuple[ExportAssetData, JobRecord, list[Artifact], list[str]]:
@@ -194,10 +221,14 @@ class ExportService:
         main_artifact = next(
             (a for a in record.artifacts if a.path == str(path)), record.artifacts[0]
         )
+        qc_report_id, qc_warnings = self._link_qc_report(
+            project.id, asset.id, result["object_names"], int(stats["tris"])
+        )
+        warnings += qc_warnings
         self.store.add_export(
             asset_id=asset.id, project_id=project.id, path=main_artifact.path, fmt=fmt.value,
             size_bytes=main_artifact.size_bytes, sha256=main_artifact.sha256,
-            roundtrip=roundtrip.model_dump(),
+            roundtrip=roundtrip.model_dump(), qc_report_id=qc_report_id,
         )  # fmt: skip
         self.store.audit(
             "asset.export", project_id=project.id, target=asset.name, details={"format": fmt.value}

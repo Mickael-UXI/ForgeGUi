@@ -16,6 +16,13 @@ Blender). Then `python scripts/smoke_test.py --verbose` shows the server log whi
 | Scene has fewer objects after a cancel/crash | The worker was restarted from the last autosave (written after each edit, at most every `worker.autosave_min_interval_s`; flushed before every render/export). Anything after it is lost |
 | `PATH_NOT_ALLOWED` | The path is outside `FORGE_HOME`/`import_dirs`/`export_dirs`, has `..`, `~`, a UNC path or a symlink that leaves the roots. Use paths the tools returned |
 | `LIMIT_EXCEEDED` | See `[limits]` in [configuration.md](configuration.md); raise it only if you understand the cost |
+| `UV_MISSING` | The tool needs a UV map the object does not have (baking, texture assignment). Run `forge_generate_uv` first |
+| `MATERIAL_NOT_FOUND` / `MATERIAL_EXISTS` / `TEXTURE_NOT_FOUND` | Names are exact and case-sensitive; creating a material with an existing name needs `overwrite=true`; texture paths must be inside the allowed folders and exist |
+| `SNAPSHOT_NOT_FOUND` / `SNAPSHOT_CORRUPT` | Nothing to undo (automatic snapshots are limited in number and each is used once), or the stored scene no longer matches its recorded checksum. Nothing is restored in either case |
+| `LIBRARY_ENTRY_NOT_FOUND` / `LIBRARY_ENTRY_INVALID` | The material library has no entry of that name, or its `material.json` or textures are damaged. List entries with `forge_material_library_list` |
+| `UNSUPPORTED_FEATURE` | This Blender build cannot do it: no `numpy` (UV and bake measurements; on Debian/Ubuntu `sudo apt install python3-numpy`), no Cycles (baking), or a material with node types the library cannot store (script or group nodes). The message names which |
+| `QC_REPORT_NOT_FOUND` | No stored report for that id, asset or project. Create one with `forge_validate_asset` (not with `dry_run`); a report of another project is reported as missing |
+| QC says FAIL for a model that looks fine | Read the findings: each names the rule, the object and a fix tool. Profiles are strict on purpose (`game_mobile` limits triangles to 10 000); pick the profile that matches your target or fix what is reported. `forge_validate_asset(auto_fix=true)` applies only the safe repairs |
 | `NO_ACTIVE_PROJECT` | Call `forge_create_project` or `forge_open_project` (object tools create a `scratch` project automatically and tell you) |
 | `PROJECT_EXISTS` | Slugs are unique; pick another name or `forge_open_project` the existing one |
 | Client shows "Error executing tool ..." text instead of our JSON | The arguments broke the tool's input schema (for example an unknown field). The MCP SDK rejects those before our code runs, so you get its plain-text error with `isError: true`, not the envelope. Fix the arguments |
@@ -31,9 +38,11 @@ Failures return `ok: false` and `error: {code, message, hint, details, correlati
 `isError: true`. The `correlation_id` also appears on every log line of that call, so search the log
 with it. Stable codes: `CONFIG_INVALID`, `VALIDATION_ERROR`, `LIMIT_EXCEEDED`, `PATH_NOT_ALLOWED`,
 `FILE_EXISTS`, `NOT_FOUND`, `OBJECT_NOT_FOUND`, `PROJECT_NOT_FOUND`, `ASSET_NOT_FOUND`,
+`MATERIAL_NOT_FOUND`, `MATERIAL_EXISTS`, `TEXTURE_NOT_FOUND`, `UV_MISSING`, `QC_REPORT_NOT_FOUND`,
+`SNAPSHOT_NOT_FOUND`, `SNAPSHOT_CORRUPT`, `LIBRARY_ENTRY_NOT_FOUND`, `LIBRARY_ENTRY_INVALID`,
 `JOB_NOT_FOUND`, `PROJECT_EXISTS`, `NO_ACTIVE_PROJECT`, `BLENDER_NOT_FOUND`, `WORKER_START_FAILED`,
 `WORKER_CRASHED`, `WORKER_TIMEOUT`, `UNKNOWN_COMMAND`, `COMMAND_FAILED`, `JOB_CANCELLED`,
-`JOB_TIMED_OUT`, `UNSUPPORTED_FORMAT`, `ROUNDTRIP_FAILED`, `INTERNAL_ERROR` (a bug: please report it
+`JOB_TIMED_OUT`, `UNSUPPORTED_FORMAT`, `UNSUPPORTED_FEATURE`, `ROUNDTRIP_FAILED`, `INTERNAL_ERROR` (a bug: please report it
 with the correlation id).
 
 ## Reporting a bug

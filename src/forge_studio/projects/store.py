@@ -9,7 +9,12 @@ from typing import Any
 
 from forge_studio.ids import new_ulid
 from forge_studio.models.jobs import JobRecord, JobState
-from forge_studio.models.project import AssetRecord, ExportRecord, ProjectRecord
+from forge_studio.models.project import (
+    AssetRecord,
+    ExportRecord,
+    ProjectRecord,
+    QcReportRecord,
+)
 from forge_studio.projects.db import Database
 
 
@@ -36,6 +41,16 @@ def _asset(row: sqlite3.Row) -> AssetRecord:
     data["bbox_m"] = json.loads(data.pop("bbox"))
     data["deleted"] = bool(data["deleted"])
     return AssetRecord.model_validate(data)
+
+
+def _qc_report(row: sqlite3.Row) -> QcReportRecord:
+    data = dict(row)
+    for key in ("objects", "counts", "report"):
+        data[key] = json.loads(data[key])
+    return QcReportRecord.model_validate(data)
+
+
+QC_REPORTS_KEPT = 100  # per project; reports an export points at are never pruned
 
 
 def _job(row: sqlite3.Row) -> JobRecord:
@@ -171,12 +186,13 @@ class Store:
         sha256: str,
         roundtrip: dict[str, Any] | None,
         profile: str = "none",
+        qc_report_id: str | None = None,
     ) -> ExportRecord:
         eid = new_ulid()
         self.db.execute(
             "INSERT INTO exports(id, asset_id, project_id, path, format, profile, size_bytes, "
-            "sha256, roundtrip, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-            (eid, asset_id, project_id, path, fmt, profile, size_bytes, sha256,
+            "sha256, qc_report_id, roundtrip, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (eid, asset_id, project_id, path, fmt, profile, size_bytes, sha256, qc_report_id,
              json.dumps(roundtrip) if roundtrip is not None else None, now_iso()),
         )  # fmt: skip
         row = self.db.query_one("SELECT * FROM exports WHERE id = ?", (eid,))
@@ -188,6 +204,69 @@ class Store:
             "SELECT * FROM exports WHERE asset_id = ? ORDER BY created_at", (asset_id,)
         )
         return [_export(r) for r in rows]
+
+    # --- quality control ------------------------------------------------------------------
+
+    def add_qc_report(
+        self,
+        *,
+        report_id: str,
+        project_id: str,
+        asset_id: str | None,
+        profile: str,
+        status: str,
+        objects: list[str],
+        counts: dict[str, int],
+        report: dict[str, Any],
+        created_at: str,
+    ) -> None:
+        self.db.execute(
+            "INSERT INTO qc_reports(id, project_id, asset_id, profile, status, objects, counts, "
+            "report, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+            (report_id, project_id, asset_id, profile, status, json.dumps(objects),
+             json.dumps(counts), json.dumps(report), created_at),
+        )  # fmt: skip
+        if asset_id is not None:
+            self.db.execute(
+                "UPDATE assets SET qc_status = ?, modified_at = ? WHERE id = ?",
+                (status, now_iso(), asset_id),
+            )
+        self.db.execute(
+            "DELETE FROM qc_reports WHERE project_id = ? "
+            "AND id NOT IN (SELECT id FROM qc_reports WHERE project_id = ? "
+            "ORDER BY created_at DESC, id DESC LIMIT ?) "
+            "AND id NOT IN (SELECT qc_report_id FROM exports WHERE qc_report_id IS NOT NULL)",
+            (project_id, project_id, QC_REPORTS_KEPT),
+        )
+
+    def get_qc_report(self, report_id: str) -> QcReportRecord | None:
+        row = self.db.query_one("SELECT * FROM qc_reports WHERE id = ?", (report_id,))
+        return _qc_report(row) if row else None
+
+    def latest_qc_report(
+        self, project_id: str, *, asset_id: str | None = None
+    ) -> QcReportRecord | None:
+        if asset_id is None:
+            row = self.db.query_one(
+                "SELECT * FROM qc_reports WHERE project_id = ? "
+                "ORDER BY created_at DESC, id DESC LIMIT 1",
+                (project_id,),
+            )
+        else:
+            row = self.db.query_one(
+                "SELECT * FROM qc_reports WHERE project_id = ? AND asset_id = ? "
+                "ORDER BY created_at DESC, id DESC LIMIT 1",
+                (project_id, asset_id),
+            )
+        return _qc_report(row) if row else None
+
+    def list_qc_reports(self, project_id: str, limit: int = 20) -> list[QcReportRecord]:
+        rows = self.db.query(
+            "SELECT * FROM qc_reports WHERE project_id = ? "
+            "ORDER BY created_at DESC, id DESC LIMIT ?",
+            (project_id, limit),
+        )
+        return [_qc_report(r) for r in rows]
 
     # --- jobs -----------------------------------------------------------------------------
 

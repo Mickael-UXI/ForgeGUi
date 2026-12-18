@@ -107,6 +107,11 @@ class UvMissing(ForgeError):
     default_hint = "Create UVs first with forge_generate_uv, then try again."
 
 
+class QcReportNotFound(NotFound):
+    code = "QC_REPORT_NOT_FOUND"
+    default_hint = "Create one with forge_validate_asset (it is stored unless dry_run is set)."
+
+
 class SnapshotNotFound(NotFound):
     code = "SNAPSHOT_NOT_FOUND"
     default_hint = "List snapshots with forge_list_snapshots."

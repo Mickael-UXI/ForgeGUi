@@ -2,7 +2,7 @@
 
 # Tool reference
 
-48 tools. Names follow `forge_<verb>_<noun>`. Click a tool for parameters, an example and the result shape.
+52 tools. Names follow `forge_<verb>_<noun>`. Click a tool for parameters, an example and the result shape.
 
 ## System
 
@@ -75,7 +75,16 @@
 | Tool | What it does | Engine | Read-only |
 |---|---|---|---|
 | [`forge_inspect_asset`](forge_inspect_asset.md) | Detailed inspection of specific objects (by name) or of a registered asset (by id): world bounds, modifiers, vertex groups, UV layers and counts, plus the asset's export history. | none | yes |
+| [`forge_inspect_mesh`](forge_inspect_mesh.md) | Measures the geometry health of mesh objects without changing anything: vertex, edge, face, triangle, quad and n-gon counts, open (boundary) edges, non-manifold edges and vertices, loose vertices and edges, duplicate vertices, zero-area faces, faces with inconsistent or inverted normals, whether the mesh is closed, and (heuristic) faces that pass through each other. By default it measures the modifier result, which is what an exporter writes. Procedural measurement, no AI. | procedural | yes |
 | [`forge_inspect_scene`](forge_inspect_scene.md) | Lists every object in the live Blender scene with type, transform, dimensions, triangle counts, materials and UV layers, plus scene totals, collections and overall world bounds. | none | yes |
+
+## Quality control
+
+| Tool | What it does | Engine | Read-only |
+|---|---|---|---|
+| [`forge_qc_report`](forge_qc_report.md) | Returns a stored quality-control report as JSON, Markdown or both, and writes the full report to <project>/reports/qc_<id>.json and .md. An identical existing file is reused; a different file with the same name is kept and the new report gets a numbered name unless overwrite=true. The response lists up to max_findings findings; the files hold every stored finding. Reads the project database, no AI. | procedural | no |
+| [`forge_validate_asset`](forge_validate_asset.md) | Runs the quality-control rules over mesh objects and returns a PASS / WARN / FAIL verdict with severity counts and findings (blocker, error, warning, info). Rules cover geometry (non-manifold and open edges, loose and duplicate vertices, zero-area faces, flipped normals, n-gons, triangle budget, self-intersections, unapplied modifiers), scale and pivot, UVs (missing, overlap, stretch, texel density, margins), materials and textures (missing files, colour spaces, sizes), naming, and the recorded exports of the asset. A profile sets the thresholds: generic, game_mobile, game_desktop, web_gltf or print_3d; these are heuristic starting points, not engine limits. With auto_fix=true only safe repairs are applied (bake scale and rotation, merge duplicate vertices, delete loose and zero-area geometry, recalculate normals, unwrap objects without UVs) and the scene is validated again. The verdict is stored with the project (and as the asset's qc_status when `asset` is given). Procedural rules, no AI. | procedural | no |
+| [`forge_validate_scale`](forge_validate_scale.md) | Checks the real-world size of mesh objects against the usual range of an asset class (prop_small, furniture, character_humanoid, vehicle_car, building, tree, rock and more), in metres. It reports the combined size, flags likely unit mistakes (centimetres, millimetres or inches exported as metres, and the reverse) and checks unapplied scale or rotation, negative scale, tiny or huge dimensions, and optionally where the pivot sits. The class ranges are deliberately wide sanity ranges, not design targets. Nothing is stored and nothing is changed. Procedural, no AI. | procedural | yes |
 
 ## Rendering
 

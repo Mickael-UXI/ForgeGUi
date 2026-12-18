@@ -97,6 +97,25 @@ MIGRATIONS: list[tuple[int, str, str]] = [
         );
         """,
     ),
+    (
+        2,
+        "quality control: stored QC reports",
+        """
+        CREATE TABLE qc_reports (
+            id TEXT PRIMARY KEY,
+            project_id TEXT NOT NULL REFERENCES projects(id),
+            asset_id TEXT REFERENCES assets(id),
+            profile TEXT NOT NULL,
+            status TEXT NOT NULL,
+            objects TEXT NOT NULL DEFAULT '[]',
+            counts TEXT NOT NULL DEFAULT '{}',
+            report TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX idx_qc_reports_project ON qc_reports(project_id, created_at);
+        CREATE INDEX idx_qc_reports_asset ON qc_reports(asset_id, created_at);
+        """,
+    ),
 ]
 
 

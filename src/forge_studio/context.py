@@ -17,6 +17,7 @@ from forge_studio.services.export_service import ExportService
 from forge_studio.services.material_service import MaterialService
 from forge_studio.services.modeling_service import ModelingService
 from forge_studio.services.project_service import ProjectService
+from forge_studio.services.qc_service import QcService
 from forge_studio.services.render_service import RenderService
 from forge_studio.services.scene_service import SceneService
 from forge_studio.services.snapshot_service import SnapshotService
@@ -69,6 +70,9 @@ class AppContext:
             self.limits,
             self.policy,
             self.home,
+        )
+        self.qc = QcService(
+            self.backend, self.projects, self.modeling, self.uv, self.store, self.policy
         )
         self.baking = BakeService(self.backend, self.projects, self.jobs, self.limits, self.policy)
         self.render = RenderService(self.backend, self.projects, self.jobs, self.limits)

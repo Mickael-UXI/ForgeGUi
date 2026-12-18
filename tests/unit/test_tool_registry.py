@@ -39,6 +39,7 @@ EXPECTED_PHASE2_TOOLS = {
     "forge_assign_texture", "forge_inspect_material", "forge_set_texture_resolution",
     "forge_render_material_preview", "forge_material_library_save",
     "forge_material_library_list", "forge_material_library_load", "forge_bake_textures",
+    "forge_inspect_mesh", "forge_validate_asset", "forge_qc_report", "forge_validate_scale",
 }  # fmt: skip
 
 

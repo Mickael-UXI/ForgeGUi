@@ -245,7 +245,7 @@ def _feed(nt: Any, socket: Any, value: Any) -> None:
 # --- assign ----------------------------------------------------------------------------------
 
 
-def _slot_report(obj: bpy.types.Object) -> list[dict[str, Any]]:
+def slot_report(obj: bpy.types.Object) -> list[dict[str, Any]]:
     counts = [0] * max(len(obj.material_slots), 1)
     for poly in obj.data.polygons:
         if poly.material_index < len(counts):
@@ -286,7 +286,7 @@ def apply(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
                 raise InvalidParams(
                     "'%s' has %d material slot(s); slot_index %d is out of range"
                     % (obj.name, len(obj.material_slots), params["slot_index"]),
-                    {"object": obj.name, "slots": _slot_report(obj)},
+                    {"object": obj.name, "slots": slot_report(obj)},
                 )
     targeted = Counter(o.data.name for o in objects)
     for name, count in sorted(targeted.items()):
@@ -325,7 +325,7 @@ def apply(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
             finally:
                 bm.free()
         mesh.update()
-        entry: dict[str, Any] = {"object": obj.name, "slots": _slot_report(obj)}
+        entry: dict[str, Any] = {"object": obj.name, "slots": slot_report(obj)}
         if mode == "faces":
             entry["faces_assigned"] = len(faces)
         results.append(entry)
@@ -490,7 +490,7 @@ def inspect_materials(ctx: CommandContext, params: dict[str, Any]) -> dict[str, 
         objects.append(
             {
                 "object": obj.name,
-                "slots": _slot_report(obj),
+                "slots": slot_report(obj),
                 "uv_maps": [uv.name for uv in obj.data.uv_layers],
             }
         )

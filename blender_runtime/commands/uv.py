@@ -587,7 +587,7 @@ def analyze_layer(
     }
 
 
-def _map_list(mesh: bpy.types.Mesh) -> list[dict[str, Any]]:
+def map_list(mesh: bpy.types.Mesh) -> list[dict[str, Any]]:
     return [
         {"name": uv.name, "active": bool(uv.active), "active_render": bool(uv.active_render)}
         for uv in mesh.uv_layers
@@ -611,7 +611,7 @@ def inspect_uv(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
         ctx.check_cancelled()
         ctx.progress(index / len(objects), "measuring UVs of %s" % obj.name)
         mesh = obj.data
-        maps = _map_list(mesh)
+        maps = map_list(mesh)
         entry: dict[str, Any] = {"object": obj.name, "uv_maps": maps, "has_uvs": bool(maps)}
         if len(maps) > 1:
             entry["multiple_maps"] = True
@@ -1127,5 +1127,5 @@ def manage(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
     return {
         "object": obj.name,
         "action": action,
-        "uv_maps": _map_list(mesh),
+        "uv_maps": map_list(mesh),
     }

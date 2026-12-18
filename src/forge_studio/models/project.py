@@ -50,3 +50,17 @@ class AssetRecord(BaseModel):
     created_at: str
     modified_at: str
     exports: list[ExportRecord] = Field(default_factory=list)
+
+
+class QcReportRecord(BaseModel):
+    """A stored QC report; ``report`` holds the full JSON of ``forge_studio.qc.QcReport``."""
+
+    id: str
+    project_id: str
+    asset_id: str | None = None
+    profile: str
+    status: str
+    objects: list[str] = Field(default_factory=list)
+    counts: dict[str, int] = Field(default_factory=dict)
+    report: dict[str, Any]
+    created_at: str

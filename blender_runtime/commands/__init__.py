@@ -12,6 +12,7 @@ from blender_runtime.commands import (  # noqa: F401
     modeling,
     modifiers,
     objectops,
+    qc,
     render,
     scene,
     uv,

@@ -27,6 +27,7 @@ GROUP_TITLES = {
     "uv": "UV mapping",
     "materials": "Materials and textures",
     "inspection": "Inspection",
+    "qc": "Quality control",
     "rendering": "Rendering",
     "export": "Export",
     "jobs": "Jobs",

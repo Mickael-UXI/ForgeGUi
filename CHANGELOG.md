@@ -20,7 +20,24 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 - `scripts/smoke_test.py`, `scripts/gen_tool_docs.py`, generated `docs/tools/`.
 - Documentation, ADRs, support matrix, roadmap, CI workflows (written, not executed at release time).
 
+- Phase 2, 34 more tools (52 in total), all procedural:
+  - Undo: `forge_snapshot`, `forge_list_snapshots`, `forge_restore_snapshot`, `forge_undo`; edits that
+    rewrite geometry take an automatic snapshot first.
+  - Modeling: modifiers (bevel, subdivision, mirror, array, solidify, weld, decimate, triangulate, remesh),
+    booleans, bevel, subdivide, face-level mesh edits, cleanup, shading, pivots, apply transforms,
+    duplicate, join, separate.
+  - UV: generate (smart project, seam unwrap, box, cylinder, sphere), measure, manage maps.
+  - Materials: PBR and procedural materials, apply, texture assignment, inspection, resizing, previews,
+    a material library shared by all projects.
+  - Baking: diffuse, normal, AO, roughness, metallic, emission and curvature maps (Cycles, CPU).
+  - Quality control: `forge_inspect_mesh`, `forge_validate_asset` (44 rules, five profiles, safe
+    auto-fix), `forge_qc_report` (JSON and Markdown), `forge_validate_scale`; exports record the QC
+    report that matches them.
+- SQLite migration 2: stored QC reports.
+
 ### Known limitations
 - Verified on Linux with Blender 4.0.2 (binary) and `bpy` 5.3.1 only; macOS, Windows, Blender 4.2-4.5
   and official 5.x binaries are untested. See `docs/SUPPORT_MATRIX.md`.
 - Procedural generation only; no AI providers yet.
+- QC profiles are heuristic starting points, not engine limits; engine-specific profiles are Phase 3.
+- What Phase 2 leaves out is listed in `docs/ROADMAP.md`.

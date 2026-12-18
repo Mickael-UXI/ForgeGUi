@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import difflib
 import math
+import warnings
 from typing import Any
 
 import bpy
@@ -123,6 +124,24 @@ def object_summary(
     return summary
 
 
+def enable_nodes(datablock: Any) -> None:
+    """Turn on node shading for a material or world.
+
+    ``use_nodes`` is deprecated from Blender 5.0 (node trees become unconditional) but is still
+    required on 4.x, so set it where it exists and keep the deprecation noise out of the logs.
+    """
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        if not datablock.use_nodes:
+            datablock.use_nodes = True
+
+
+def nodes_enabled(datablock: Any) -> bool:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        return bool(datablock.use_nodes and datablock.node_tree)
+
+
 def srgb_to_linear(c: float) -> float:
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
@@ -138,7 +157,7 @@ def get_or_create_simple_material(
     if existing is not None:
         return existing
     mat = bpy.data.materials.new(mat_name)
-    mat.use_nodes = True
+    enable_nodes(mat)
     linear = (srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b), a)
     mat.diffuse_color = linear  # used by Workbench / solid viewport
     bsdf = mat.node_tree.nodes.get("Principled BSDF")

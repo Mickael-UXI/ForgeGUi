@@ -35,6 +35,10 @@ EXPECTED_PHASE2_TOOLS = {
     "forge_edit_mesh", "forge_cleanup_mesh", "forge_set_shading", "forge_set_pivot",
     "forge_apply_transforms", "forge_duplicate_object", "forge_join_objects",
     "forge_separate_objects", "forge_generate_uv", "forge_inspect_uv", "forge_manage_uv_textures",
+    "forge_create_pbr_material", "forge_create_procedural_material", "forge_apply_material",
+    "forge_assign_texture", "forge_inspect_material", "forge_set_texture_resolution",
+    "forge_render_material_preview", "forge_material_library_save",
+    "forge_material_library_list", "forge_material_library_load",
 }  # fmt: skip
 
 
@@ -115,6 +119,25 @@ def test_examples_validate_against_the_input_model() -> None:
     for tool in TOOLS:
         if tool.example:
             tool.input_model.model_validate(tool.example)
+
+
+def test_examples_satisfy_the_published_json_schema() -> None:
+    """MCP clients check arguments against the JSON Schema before the server sees them.
+
+    A field that a validator accepts (for example '#RRGGBB' colours) but the schema forbids would
+    work in tests and fail in every real client, so the examples are checked against the schema.
+    """
+    import jsonschema
+
+    for tool in TOOLS:
+        if tool.example:
+            schema = tool.input_model.model_json_schema()
+            try:
+                jsonschema.validate(tool.example, schema)
+            except jsonschema.ValidationError as exc:
+                raise AssertionError(
+                    f"{tool.name}: example violates its own schema: {exc.message}"
+                ) from exc
 
 
 def test_duplicate_registration_is_rejected() -> None:

@@ -73,6 +73,18 @@ class NotFound(CommandError):
     forge_code = "OBJECT_NOT_FOUND"
 
 
+class MaterialNotFound(NotFound):
+    forge_code = "MATERIAL_NOT_FOUND"
+
+
+class MaterialExists(CommandError):
+    forge_code = "MATERIAL_EXISTS"
+
+
+class TextureNotFound(NotFound):
+    forge_code = "TEXTURE_NOT_FOUND"
+
+
 # --- parameter schema ---------------------------------------------------------------------
 
 _MISSING = object()

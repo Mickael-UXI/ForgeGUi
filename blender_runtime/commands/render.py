@@ -19,6 +19,7 @@ from mathutils import Vector
 
 from blender_runtime.commands._common import (
     MESH_LIKE,
+    enable_nodes,
     get_objects,
     round_list,
     scene_bounds,
@@ -192,7 +193,7 @@ def preview(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
             scene.cycles.use_denoising = False
 
         world = bpy.data.worlds.new("_forge_preview_world")
-        world.use_nodes = True
+        enable_nodes(world)
         bg = world.node_tree.nodes.get("Background")
         if bg is not None:
             bg.inputs["Color"].default_value = (*params["background"], 1.0)

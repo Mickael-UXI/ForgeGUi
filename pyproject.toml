@@ -95,7 +95,7 @@ src = ["src", "tests"]
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "T20", "S", "C4", "PL", "RUF", "ASYNC"]
 ignore = [
-  "PLR0913",  # tool handlers legitimately take several arguments
+  "PLR0913", "PLR0917",  # tool handlers and node-graph builders legitimately take several arguments
   "PLR2004",  # magic values are fine in tests and obvious comparisons
   "PLR0912", "PLR0915", "PLR0911",
   "S101",     # asserts are fine in tests; the package does not rely on them

@@ -5,6 +5,8 @@ from __future__ import annotations
 from blender_runtime.commands import (  # noqa: F401
     export,
     inspection,
+    materials,
+    matgraph,
     meshops,
     modeling,
     modifiers,

@@ -59,15 +59,33 @@ async def test_start_is_idempotent_and_stop_releases_the_process(backend: Headle
     assert backend.info().pid != pid
 
 
+# Every command the worker may run. Each one takes validated data and does a fixed job; none takes
+# code, an expression or a command line. Adding one means reading it for that property first.
+REVIEWED_COMMANDS = {
+    "export.asset", "export.verify_roundtrip",
+    "inspect.objects", "inspect.scene",
+    "materials.apply", "materials.assign_texture", "materials.create_pbr",
+    "materials.create_procedural", "materials.export_graph", "materials.import_graph",
+    "materials.inspect", "materials.preview", "materials.set_resolution",
+    "modeling.apply_transforms", "modeling.boolean", "modeling.cleanup",
+    "modeling.create_primitive", "modeling.delete_objects", "modeling.duplicate",
+    "modeling.edit_mesh", "modeling.join", "modeling.modifier", "modeling.object_counts",
+    "modeling.separate", "modeling.set_pivot", "modeling.shading",
+    "modeling.transform_objects",
+    "render.preview",
+    "scene.info", "scene.open_blend", "scene.reset", "scene.save_blend",
+    "uv.generate", "uv.inspect", "uv.manage",
+}  # fmt: skip
+
+
 async def test_command_surface_has_no_code_execution(backend: HeadlessBackend) -> None:
     await backend.start()
     commands = set(backend.info().commands)
-    assert commands == {
-        "export.asset", "export.verify_roundtrip", "inspect.objects", "inspect.scene",
-        "modeling.create_primitive", "modeling.delete_objects", "modeling.object_counts",
-        "modeling.transform_objects", "render.preview",
-        "scene.info", "scene.open_blend", "scene.reset", "scene.save_blend",
-    }, "adding a worker command must be a conscious, reviewed change"  # fmt: skip
+    assert commands == REVIEWED_COMMANDS, (
+        "adding a worker command must be a conscious, reviewed change: "
+        f"unreviewed={sorted(commands - REVIEWED_COMMANDS)} "
+        f"missing={sorted(REVIEWED_COMMANDS - commands)}"
+    )
     for name in commands:
         assert not any(
             bad in name for bad in ("exec", "eval", "script", "shell", "python", "run_code")

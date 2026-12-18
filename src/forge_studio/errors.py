@@ -85,9 +85,39 @@ class AssetNotFound(NotFound):
     default_hint = "Call forge_list_assets to see the registered assets."
 
 
+class MaterialNotFound(NotFound):
+    code = "MATERIAL_NOT_FOUND"
+    default_hint = "Call forge_inspect_material with all_materials=true to list the materials."
+
+
+class MaterialExists(ForgeError):
+    code = "MATERIAL_EXISTS"
+    default_hint = "Pass overwrite=true to rebuild it, or choose another material name."
+
+
+class TextureNotFound(NotFound):
+    code = "TEXTURE_NOT_FOUND"
+    default_hint = (
+        "Check the file path. Textures must be inside FORGE_HOME or a configured import directory."
+    )
+
+
 class SnapshotNotFound(NotFound):
     code = "SNAPSHOT_NOT_FOUND"
     default_hint = "List snapshots with forge_list_snapshots."
+
+
+class LibraryEntryNotFound(NotFound):
+    code = "LIBRARY_ENTRY_NOT_FOUND"
+    default_hint = "List the stored materials with forge_material_library_list."
+
+
+class LibraryEntryInvalid(ForgeError):
+    code = "LIBRARY_ENTRY_INVALID"
+    default_hint = (
+        "The library entry is damaged or was edited by hand. Restore it from a backup or "
+        "re-save the material with forge_material_library_save (overwrite=true)."
+    )
 
 
 class JobNotFound(NotFound):

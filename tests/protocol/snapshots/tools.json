@@ -1,4 +1,193 @@
 {
+  "forge_apply_material": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Apply material"
+    },
+    "description": "Assigns an existing material to mesh objects: replace_all makes it the only material, append adds a slot, slot fills a given slot, faces gives selected faces the material (by direction, index list or box) so one object can carry several. Objects that share a mesh share the change; a warning says so. Edits material slots only, no geometry. Procedural.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: After creating a material, or to paint part of an object with a different one (for example the top faces with a metal and the rest with plastic).\nReturns: Per object: its material slots, which material is in each and how many faces use it.",
+    "input_schema": {
+      "$defs": {
+        "ApplyMode": {
+          "enum": [
+            "replace_all",
+            "slot",
+            "append",
+            "faces"
+          ],
+          "title": "ApplyMode",
+          "type": "string"
+        },
+        "FaceSelector": {
+          "additionalProperties": false,
+          "description": "Choose faces by exactly one rule.",
+          "properties": {
+            "all": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "true selects every face.",
+              "title": "All"
+            },
+            "box_max": {
+              "anyOf": [
+                {
+                  "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Upper corner of the selection box.",
+              "title": "Box Max"
+            },
+            "box_min": {
+              "anyOf": [
+                {
+                  "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "With box_max: faces whose centre lies in this world-space box.",
+              "title": "Box Min"
+            },
+            "indices": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "maxItems": 100000,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Face indices (from forge_inspect_mesh findings).",
+              "title": "Indices"
+            },
+            "normal": {
+              "anyOf": [
+                {
+                  "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "World direction; faces pointing this way (e.g. [0,0,1] = top faces).",
+              "title": "Normal"
+            },
+            "tolerance_deg": {
+              "default": 10.0,
+              "description": "Angle tolerance for 'normal'.",
+              "exclusiveMinimum": 0,
+              "maximum": 180,
+              "title": "Tolerance Deg",
+              "type": "number"
+            }
+          },
+          "title": "FaceSelector",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "material": {
+          "description": "Existing material to assign.",
+          "maxLength": 63,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Material",
+          "type": "string"
+        },
+        "mode": {
+          "$ref": "#/$defs/ApplyMode",
+          "default": "replace_all",
+          "description": "replace_all: this becomes the object's only material. append: add a new slot. slot: put it in slot_index. faces: give the selected faces this material, in a slot that is created if needed."
+        },
+        "objects": {
+          "description": "Exact object names (see forge_inspect_scene).",
+          "items": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "minItems": 1,
+          "title": "Objects",
+          "type": "array"
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FaceSelector"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Faces to cover when mode is 'faces' (exactly one rule)."
+        },
+        "slot_index": {
+          "default": 0,
+          "description": "Slot to fill when mode is 'slot'.",
+          "maximum": 1023,
+          "minimum": 0,
+          "title": "Slot Index",
+          "type": "integer"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "objects",
+        "material"
+      ],
+      "title": "ApplyMaterialInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "1e11a0128d4de25f6005a017d70f6c2e37f171a9d2a3c9a0cf4fa98cd77556eb"
+  },
   "forge_apply_modifier": {
     "annotations": {
       "destructive_hint": true,
@@ -650,6 +839,149 @@
     },
     "output_schema_sha256": "a9d48bd7949032cfd0ea7131667459ddb7ded000d36aed61835d7848d28aeca8"
   },
+  "forge_assign_texture": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Assign texture to material"
+    },
+    "description": "Connects an image file to one input of a PBR material: base_color, roughness, metallic, normal, height, ao, emission, alpha or orm (a packed map with ambient occlusion in red, roughness in green, metallic in blue). Picks the right colour space, can flip a DirectX normal map, tile the texture, invert glossiness maps and choose bump or displacement for height. Re-assigning a slot replaces its previous texture. Procedural node setup, no AI.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To add or swap a single texture on a material you already have, for example after downloading a texture set.\nReturns: What was connected (image, file path, colour space, size) and the material's facts after the change.",
+    "input_schema": {
+      "$defs": {
+        "ColorSpaceChoice": {
+          "enum": [
+            "auto",
+            "srgb",
+            "non_color"
+          ],
+          "title": "ColorSpaceChoice",
+          "type": "string"
+        },
+        "HeightMode": {
+          "enum": [
+            "bump",
+            "displacement"
+          ],
+          "title": "HeightMode",
+          "type": "string"
+        },
+        "NormalConvention": {
+          "enum": [
+            "opengl",
+            "directx"
+          ],
+          "title": "NormalConvention",
+          "type": "string"
+        },
+        "TextureSlot": {
+          "enum": [
+            "base_color",
+            "roughness",
+            "metallic",
+            "normal",
+            "height",
+            "ao",
+            "emission",
+            "alpha",
+            "orm"
+          ],
+          "title": "TextureSlot",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "color_space": {
+          "$ref": "#/$defs/ColorSpaceChoice",
+          "default": "auto",
+          "description": "auto picks sRGB for base_color and emission and Non-Color for data maps (roughness, metallic, normal, height, ao, alpha, orm). Overriding warns."
+        },
+        "height_mode": {
+          "$ref": "#/$defs/HeightMode",
+          "default": "bump",
+          "description": "Height slot only."
+        },
+        "invert": {
+          "default": false,
+          "description": "Invert roughness, metallic or alpha (for glossiness maps).",
+          "title": "Invert",
+          "type": "boolean"
+        },
+        "material": {
+          "description": "Material to change (must use a Principled BSDF).",
+          "maxLength": 63,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Material",
+          "type": "string"
+        },
+        "normal_convention": {
+          "$ref": "#/$defs/NormalConvention",
+          "default": "opengl",
+          "description": "Normal slot only: opengl or directx (flips green)."
+        },
+        "path": {
+          "description": "Absolute path of an image file inside FORGE_HOME or an import directory.",
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "slot": {
+          "$ref": "#/$defs/TextureSlot",
+          "description": "Which input the image drives."
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        },
+        "strength": {
+          "default": 1.0,
+          "description": "Normal strength, bump strength or displacement scale.",
+          "maximum": 10.0,
+          "minimum": 0.0,
+          "title": "Strength",
+          "type": "number"
+        },
+        "tiling": {
+          "description": "Texture repeats [u, v].",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "title": "Tiling",
+          "type": "array"
+        },
+        "uv_map": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "UV map to read.",
+          "title": "Uv Map"
+        }
+      },
+      "required": [
+        "material",
+        "slot",
+        "path"
+      ],
+      "title": "AssignTextureInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "85e0ce4a08a5d2df301b046239547950bf65f5aa9ca095c9239cde3101c2cd09"
+  },
   "forge_bevel_edges": {
     "annotations": {
       "destructive_hint": true,
@@ -1215,6 +1547,466 @@
       "type": "object"
     },
     "output_schema_sha256": "8ce296ce5d209f8d5486bdde7207d18f7f20cf45e5a796948fe3fab4d0bfc54f"
+  },
+  "forge_create_pbr_material": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Create PBR material"
+    },
+    "description": "Builds a physically based (Principled BSDF) material from base colour, metallic, roughness, IOR, alpha, emission and subsurface values, and optionally connects image textures (base_color, roughness, metallic, normal, height, ao, emission, alpha, orm). Colour spaces are set correctly (sRGB for colour and emission, Non-Color for data maps) and a DirectX normal map can be flipped to OpenGL. Textures are loaded and checked before anything is changed. Procedural node setup from your values, no AI.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To define a surface with exact values or with texture files you already have. For a built-in look without image files use forge_create_procedural_material.\nReturns: The material's facts (values, each texture's file, colour space, size and what it drives), what was wired, and whether an existing material was replaced.",
+    "input_schema": {
+      "$defs": {
+        "AlphaMode": {
+          "enum": [
+            "opaque",
+            "clip",
+            "hashed",
+            "blend"
+          ],
+          "title": "AlphaMode",
+          "type": "string"
+        },
+        "HeightMode": {
+          "enum": [
+            "bump",
+            "displacement"
+          ],
+          "title": "HeightMode",
+          "type": "string"
+        },
+        "NormalConvention": {
+          "enum": [
+            "opengl",
+            "directx"
+          ],
+          "title": "NormalConvention",
+          "type": "string"
+        },
+        "TextureSlot": {
+          "enum": [
+            "base_color",
+            "roughness",
+            "metallic",
+            "normal",
+            "height",
+            "ao",
+            "emission",
+            "alpha",
+            "orm"
+          ],
+          "title": "TextureSlot",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "alpha": {
+          "default": 1.0,
+          "description": "Opacity, 1 = opaque.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Alpha",
+          "type": "number"
+        },
+        "alpha_mode": {
+          "$ref": "#/$defs/AlphaMode",
+          "default": "opaque",
+          "description": "How alpha is used: opaque ignores it, clip is a cut-out at 0.5, hashed is stochastic transparency, blend is smooth transparency. Exporters read this."
+        },
+        "base_color": {
+          "anyOf": [
+            {
+              "items": {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              "maxItems": 4,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "pattern": "^#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+              "type": "string"
+            }
+          ],
+          "description": "sRGB colour [r, g, b] or [r, g, b, a], each 0..1, or '#RRGGBB'.",
+          "title": "Base Color"
+        },
+        "emission_color": {
+          "anyOf": [
+            {
+              "items": {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              "maxItems": 4,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "pattern": "^#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+              "type": "string"
+            }
+          ],
+          "description": "sRGB glow colour.",
+          "title": "Emission Color"
+        },
+        "emission_strength": {
+          "default": 0.0,
+          "description": "Glow strength (Blender emission units).",
+          "maximum": 1000.0,
+          "minimum": 0.0,
+          "title": "Emission Strength",
+          "type": "number"
+        },
+        "height_mode": {
+          "$ref": "#/$defs/HeightMode",
+          "default": "bump",
+          "description": "bump fakes relief in shading; displacement moves the surface (Cycles only)."
+        },
+        "height_strength": {
+          "default": 0.5,
+          "description": "Bump strength (0..1 used) or displacement scale in metres.",
+          "maximum": 10.0,
+          "minimum": 0.0,
+          "title": "Height Strength",
+          "type": "number"
+        },
+        "ior": {
+          "default": 1.5,
+          "description": "Index of refraction (glass 1.45-1.52).",
+          "maximum": 3.0,
+          "minimum": 1.0,
+          "title": "Ior",
+          "type": "number"
+        },
+        "metallic": {
+          "default": 0.0,
+          "description": "0 = dielectric, 1 = metal.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Metallic",
+          "type": "number"
+        },
+        "name": {
+          "description": "Name of the new material.",
+          "maxLength": 63,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "normal_convention": {
+          "$ref": "#/$defs/NormalConvention",
+          "default": "opengl",
+          "description": "Green-channel direction of the normal map: opengl (Blender, glTF, Unity) or directx (Unreal, 3ds Max); directx flips green."
+        },
+        "normal_strength": {
+          "default": 1.0,
+          "description": "Normal map strength.",
+          "maximum": 10.0,
+          "minimum": 0.0,
+          "title": "Normal Strength",
+          "type": "number"
+        },
+        "overwrite": {
+          "default": false,
+          "description": "Rebuild an existing material with this name from scratch (objects using it keep it). Without it, an existing name is an error.",
+          "title": "Overwrite",
+          "type": "boolean"
+        },
+        "roughness": {
+          "default": 0.5,
+          "description": "0 = mirror, 1 = fully diffuse.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Roughness",
+          "type": "number"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        },
+        "subsurface": {
+          "default": 0.0,
+          "description": "Subsurface scattering weight (skin, wax, marble).",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Subsurface",
+          "type": "number"
+        },
+        "textures": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              },
+              "propertyNames": {
+                "$ref": "#/$defs/TextureSlot"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Image files to connect, keyed by slot: base_color, roughness, metallic, normal, height, ao, emission, alpha, orm (R=AO, G=roughness, B=metallic). Colour spaces are set for you: sRGB for base_color and emission, Non-Color for everything else.",
+          "title": "Textures"
+        },
+        "tiling": {
+          "description": "Texture repeats [u, v].",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "title": "Tiling",
+          "type": "array"
+        },
+        "uv_map": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "UV map the textures read (default: the active one).",
+          "title": "Uv Map"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "CreatePBRMaterialInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "3a72e1a551e59cc1cb11cca226b8cd62cf8bcaef7453030ac8d765301d8888fe"
+  },
+  "forge_create_procedural_material": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Create procedural material"
+    },
+    "description": "Builds a material from one of 13 presets made of Blender's procedural texture nodes: metal, brushed_metal, painted_metal, wood, concrete, brick, stone, fabric, leather, glass, plastic, rust, scifi_panel. Colours, scale, roughness, relief, wear and a seed are adjustable; the same seed and settings always build the identical node graph. Patterns are mathematical, so they have no resolution and need no image files. Procedural, not AI-generated.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For a quick believable surface without textures, or as a base to bake later. Use coordinates='object' for seamless 3D patterns, 'uv' when the pattern must follow the UV map.\nReturns: The material's facts including a node-graph fingerprint, the parameter values actually used (defaults filled in) and a one-line description of the preset.",
+    "input_schema": {
+      "$defs": {
+        "Coordinates": {
+          "enum": [
+            "object",
+            "uv",
+            "generated"
+          ],
+          "title": "Coordinates",
+          "type": "string"
+        },
+        "ProceduralPreset": {
+          "enum": [
+            "metal",
+            "brushed_metal",
+            "painted_metal",
+            "wood",
+            "concrete",
+            "brick",
+            "stone",
+            "fabric",
+            "leather",
+            "glass",
+            "plastic",
+            "rust",
+            "scifi_panel"
+          ],
+          "title": "ProceduralPreset",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "bump": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Surface relief strength.",
+          "title": "Bump"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "items": {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "pattern": "^#?[0-9a-fA-F]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Main colour (sRGB, 0..1 or '#RRGGBB'). Default depends on the preset.",
+          "title": "Color"
+        },
+        "color2": {
+          "anyOf": [
+            {
+              "items": {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "pattern": "^#?[0-9a-fA-F]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Second colour: wood dark rings, bare metal under paint or rust, brick variation, emissive strips on scifi_panel.",
+          "title": "Color2"
+        },
+        "coordinates": {
+          "$ref": "#/$defs/Coordinates",
+          "default": "object",
+          "description": "Where the pattern is anchored: 'object' (3D, no UVs needed, seamless), 'uv' (follows the UV map, needed to bake) or 'generated' (bounding-box based)."
+        },
+        "emission_strength": {
+          "anyOf": [
+            {
+              "maximum": 1000.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Glow of the emissive parts (scifi_panel).",
+          "title": "Emission Strength"
+        },
+        "name": {
+          "description": "Name of the new material.",
+          "maxLength": 63,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Name",
+          "type": "string"
+        },
+        "overwrite": {
+          "default": false,
+          "description": "Rebuild an existing material with this name.",
+          "title": "Overwrite",
+          "type": "boolean"
+        },
+        "preset": {
+          "$ref": "#/$defs/ProceduralPreset",
+          "description": "metal, brushed_metal, painted_metal, wood, concrete, brick, stone, fabric, leather, glass, plastic, rust or scifi_panel. All are built from Blender's procedural texture nodes (no image files, no AI), so they are resolution independent."
+        },
+        "roughness": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Base roughness.",
+          "title": "Roughness"
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "maximum": 1000.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Pattern frequency (bigger = smaller features).",
+          "title": "Scale"
+        },
+        "seed": {
+          "default": 0,
+          "description": "Same seed + same settings builds the identical node graph; change it for a different variation of the pattern.",
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        },
+        "wear": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Dirt, chipping or rust coverage, 0 = pristine.",
+          "title": "Wear"
+        }
+      },
+      "required": [
+        "name",
+        "preset"
+      ],
+      "title": "CreateProceduralMaterialInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "3f0c781eb798e9c292c5e71e55eb472cf9decdf1378f111be7f4938a8e6421e8"
   },
   "forge_create_project": {
     "annotations": {
@@ -1997,6 +2789,66 @@
     },
     "output_schema_sha256": "c3091f8951fbf699595a487b079b2470260f0b59eceaa55ecbd8e6bbff420586"
   },
+  "forge_inspect_material": {
+    "annotations": {
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true,
+      "title": "Inspect materials"
+    },
+    "description": "Reports facts about materials without changing anything: Principled values, every image texture (file, whether the file exists, packed or generated, colour space, pixel size, power of two, what it drives, whether its output is connected), shader node types, alpha mode, a node-graph fingerprint, and for objects how faces map to material slots. Reports only; no judgement. Procedural analysis.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: Before export to find missing or unlinked textures and wrong colour spaces, or to understand a material you imported.\nReturns: Per material and per object the measured facts listed above.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "all_materials": {
+          "default": false,
+          "description": "Report every material in the scene.",
+          "title": "All Materials",
+          "type": "boolean"
+        },
+        "materials": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 63,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              "maxItems": 1000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Material names to report on.",
+          "title": "Materials"
+        },
+        "objects": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 1000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Mesh objects: reports their materials and how faces map to slots.",
+          "title": "Objects"
+        }
+      },
+      "title": "InspectMaterialInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "67418db12bede095fed9486d8c0faee6939ce48b38b6a3b744467b2e2797b803"
+  },
   "forge_inspect_scene": {
     "annotations": {
       "idempotent_hint": true,
@@ -2402,6 +3254,171 @@
     },
     "output_schema_sha256": "8619dd702ed7fb9018163900c79e4cae3f589f58a4261c948e1f035abff0129f"
   },
+  "forge_material_library_list": {
+    "annotations": {
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true,
+      "title": "List library materials"
+    },
+    "description": "Lists the material library: name, description, tags, creation time, Blender version, texture count and size. Entries whose files are missing or damaged are listed as invalid with the problem instead of being hidden. Reads the folder only. No 3D generation.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: To find a stored material before loading it, or to check what a shared library folder contains.\nReturns: The matching entries (up to the limit), the total count and the library folder.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 100,
+          "description": "Most entries to return.",
+          "maximum": 500,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Keep entries whose name, description or tags contain this.",
+          "title": "Query"
+        }
+      },
+      "title": "LibraryListInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "696ea7856111e70fc7ad49c0e846aa52451b24edee163caaf87536489bd2f9dd"
+  },
+  "forge_material_library_load": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Load library material"
+    },
+    "description": "Rebuilds a library material in the current scene. The entry is validated first: format version, only allowed node types, plain texture file names and a sha256 check of every texture. Textures are copied into the project (textures/<material name>/) so the project stays self-contained. A damaged entry is refused, nothing is loaded. Procedural rebuild, no AI.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To bring a stored material into a project, or to make a variant by loading under another name.\nReturns: The loaded material's facts, the project texture folder, how many textures were copied and whether their checksums were verified.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "library_name": {
+          "description": "Entry to load (see forge_material_library_list).",
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Library Name",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Material name to create in the scene (default: the library name).",
+          "title": "Name"
+        },
+        "overwrite": {
+          "default": false,
+          "description": "Rebuild an existing material with this name.",
+          "title": "Overwrite",
+          "type": "boolean"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "library_name"
+      ],
+      "title": "LibraryLoadInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "8ff24a7ed12c4727d58fd4ec958889a5660ef4b9b43005b49e6f0e09e8233bd3"
+  },
+  "forge_material_library_save": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Save material to library"
+    },
+    "description": "Stores a scene material in the library under FORGE_HOME/library/materials/<name>/ as a versioned material.json (node graph, values, links) plus a textures/ folder with a checksum for every image. Packed and generated images are written out as PNG. Only common shader, texture, vector and colour nodes are stored; materials with script or group nodes are refused. The entry is written to a staging folder and renamed into place. Procedural storage, no AI.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To reuse a material in other projects or share it as a folder. Pair with forge_material_library_load.\nReturns: The library name, folder path, node and texture counts, size and graph fingerprint.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "default": "",
+          "description": "Free text shown in the list.",
+          "maxLength": 500,
+          "title": "Description",
+          "type": "string"
+        },
+        "library_name": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name in the library (letters, digits, - and _). Default: the material name made safe.",
+          "title": "Library Name"
+        },
+        "material": {
+          "description": "Scene material to store.",
+          "maxLength": 63,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Material",
+          "type": "string"
+        },
+        "overwrite": {
+          "default": false,
+          "description": "Replace an existing library entry of this name.",
+          "title": "Overwrite",
+          "type": "boolean"
+        },
+        "tags": {
+          "description": "Search tags, for example ['metal', 'worn'].",
+          "items": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Tags",
+          "type": "array"
+        }
+      },
+      "required": [
+        "material"
+      ],
+      "title": "LibrarySaveInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "3dc41e7e56a198a6d0c451d12e3bbe91c5a3ec37b3c8d6db3354b429e9dd7703"
+  },
   "forge_open_project": {
     "annotations": {
       "destructive_hint": false,
@@ -2429,6 +3446,117 @@
       "type": "object"
     },
     "output_schema_sha256": "6c751e37316bee44aa1164fe22e6b5e1189b61b5e218e0c2b957dd196983fc4d"
+  },
+  "forge_render_material_preview": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Render material preview"
+    },
+    "description": "Renders a PNG of one material on a sphere, cube or plane in a temporary studio scene (your scene, camera, lights and render settings are not touched). Runs as a job. Default engine is Cycles on CPU, which works everywhere; Workbench and Eevee need OpenGL. Procedural rendering, no AI.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To see what a material looks like, compare presets or check texture and normal-map direction before applying it.\nReturns: The image path (versioned, never overwritten), the engine used and measured image statistics (size, mean colour, whether it is non-blank).",
+    "input_schema": {
+      "$defs": {
+        "PreviewShape": {
+          "enum": [
+            "sphere",
+            "cube",
+            "plane"
+          ],
+          "title": "PreviewShape",
+          "type": "string"
+        },
+        "RenderEngine": {
+          "enum": [
+            "cycles_cpu",
+            "workbench",
+            "eevee"
+          ],
+          "title": "RenderEngine",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "$ref": "#/$defs/RenderEngine",
+          "default": "cycles_cpu",
+          "description": "cycles_cpu works everywhere; others need OpenGL."
+        },
+        "height": {
+          "default": 512,
+          "description": "Pixels.",
+          "maximum": 4096,
+          "minimum": 16,
+          "title": "Height",
+          "type": "integer"
+        },
+        "material": {
+          "description": "Material to show.",
+          "maxLength": 63,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Material",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "File name stem. Versioned, never overwritten.",
+          "title": "Name"
+        },
+        "samples": {
+          "default": 24,
+          "description": "Path-tracing samples (cycles_cpu).",
+          "maximum": 4096,
+          "minimum": 1,
+          "title": "Samples",
+          "type": "integer"
+        },
+        "shape": {
+          "$ref": "#/$defs/PreviewShape",
+          "default": "sphere",
+          "description": "sphere (shading), cube (planar patterns, hard edges) or plane (flat tiling)."
+        },
+        "timeout_s": {
+          "default": 120.0,
+          "description": "How long to wait when wait=true.",
+          "exclusiveMinimum": 0,
+          "maximum": 3600,
+          "title": "Timeout S",
+          "type": "number"
+        },
+        "wait": {
+          "default": true,
+          "description": "Wait for the render. false returns a job_id.",
+          "title": "Wait",
+          "type": "boolean"
+        },
+        "width": {
+          "default": 512,
+          "description": "Pixels.",
+          "maximum": 4096,
+          "minimum": 16,
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "material"
+      ],
+      "title": "RenderMaterialPreviewInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "f50287eb4f31682043e45c66a2e30f8868ff5f0eec8850165a96bc47d56d7dca"
   },
   "forge_render_preview": {
     "annotations": {
@@ -2836,6 +3964,102 @@
       "type": "object"
     },
     "output_schema_sha256": "7f2f61d058084c1a722485ce201f8d27af2c06dc19851e6153dfbe4d70508e15"
+  },
+  "forge_set_texture_resolution": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Set texture resolution"
+    },
+    "description": "Shrinks the image textures of materials (or of the materials on given objects) so no side exceeds max_size pixels, optionally rounding each side down to a power of two. Resized copies are written as new files next to a directory you choose (default: the project's textures/resized); originals are never overwritten and the materials are re-pointed to the copies. It only makes images smaller. dry_run reports the plan. Procedural resampling, no AI.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To fit a texture budget (for example 2048 px for a game prop) or to make non-power-of-two images engine friendly.\nReturns: Per image: size before and after, colour space and the new file path.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "directory": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where resized copies are written (default: the project's textures/resized). Originals are never overwritten; materials are re-pointed to the new files.",
+          "title": "Directory"
+        },
+        "dry_run": {
+          "default": false,
+          "description": "Report the plan without resizing anything.",
+          "title": "Dry Run",
+          "type": "boolean"
+        },
+        "materials": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 63,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              "maxItems": 1000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Materials whose textures to resize.",
+          "title": "Materials"
+        },
+        "max_size": {
+          "description": "Longest side allowed, pixels. Smaller images are untouched.",
+          "maximum": 16384,
+          "minimum": 16,
+          "title": "Max Size",
+          "type": "integer"
+        },
+        "objects": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 1000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Or the materials used by these mesh objects.",
+          "title": "Objects"
+        },
+        "power_of_two": {
+          "default": true,
+          "description": "Round each side down to a power of two (game engines prefer 512, 1024, 2048).",
+          "title": "Power Of Two",
+          "type": "boolean"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "max_size"
+      ],
+      "title": "SetTextureResolutionInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "0f495799c97942fca51f84675f3bd1a3b32e599e9cd235ed3f290186c2699f05"
   },
   "forge_snapshot": {
     "annotations": {

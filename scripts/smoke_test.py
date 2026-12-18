@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""End-to-end smoke test: the Phase 1 gate scenario over a real MCP stdio connection.
+"""End-to-end smoke test: the Phase 1 and Phase 2 gate scenarios over a real MCP stdio connection.
 
-    "A red cube and a sphere, render a preview, export GLB."
+    Phase 1: "A red cube and a sphere, render a preview, export GLB."
+    Phase 2: a modeled prop with a boolean cutout, bevelled edges, UVs and a PBR material is
+             validated (a real, stored QC report) and exported with a verified round trip.
 
 It starts ``python -m forge_studio serve`` as a subprocess (exactly what Claude Desktop does),
 drives it with the official MCP client, and then checks the produced files *itself* (PNG header,
@@ -116,7 +118,7 @@ async def run(home: Path, mode: str, width: int, height: int, verbose: bool) -> 
     async with Client(params) as client:
         smoke = Smoke(client)
         tools = (await client.list_tools()).tools
-        smoke.steps.append(Step("list tools", len(tools) >= 18, f"{len(tools)} tools", 0.0))
+        smoke.steps.append(Step("list tools", len(tools) >= 52, f"{len(tools)} tools", 0.0))
 
         def blender_ok(data: dict[str, Any], _env: dict[str, Any]) -> str | None:
             return (
@@ -181,7 +183,99 @@ async def run(home: Path, mode: str, width: int, height: int, verbose: bool) -> 
             "job history", "forge_list_jobs",
             lambda d, e: None if {"forge_render_preview", "forge_export_asset"} <= {j["tool"] for j in d["jobs"]} else "jobs missing",
         )  # fmt: skip
+        await phase2_gate(smoke)
     return smoke.steps
+
+
+async def phase2_gate(smoke: Smoke) -> None:
+    """A modeled prop: boolean cutout, bevel, UVs, PBR material, QC verdict, verified export."""
+
+    def need(condition: bool, problem: str) -> str | None:
+        return None if condition else problem
+
+    await smoke.step(
+        "p2 create project", "forge_create_project", lambda d, e: None, name="Phase 2 Gate"
+    )
+    await smoke.step(
+        "p2 create body", "forge_create_3d_object",
+        lambda d, e: need(d["object"]["name"] == "Body", "wrong object name"),
+        primitive="cube", name="Body", dimensions=[0.8, 0.5, 0.4],
+    )  # fmt: skip
+    await smoke.step(
+        "p2 create cutter", "forge_create_3d_object", lambda d, e: None,
+        primitive="cylinder", name="Hole", dimensions=[0.2, 0.2, 1.0],
+    )  # fmt: skip
+    await smoke.step(
+        "p2 boolean cutout", "forge_boolean_operation",
+        lambda d, e: need(d["watertight"] is True, f"cutout is not watertight: {d}"),
+        target="Body", cutters=["Hole"], operation="difference",
+    )  # fmt: skip
+    await smoke.step(
+        "p2 bevel edges", "forge_bevel_edges",
+        lambda d, e: need(bool(d["objects"]), "no object came back"),
+        objects=["Body"], width=0.01, segments=2,
+    )  # fmt: skip
+    await smoke.step(
+        "p2 generate UVs", "forge_generate_uv",
+        lambda d, e: need(
+            all(r["metrics"]["islands"] >= 1 for r in d["reports"]), f"no UV islands: {d['reports']}"
+        ),
+        objects=["Body"], overwrite=True, texture_size=1024, margin_px=4,
+    )  # fmt: skip
+    await smoke.step(
+        "p2 PBR material", "forge_create_pbr_material", lambda d, e: None,
+        name="Painted", base_color="#CC3319", metallic=0.2, roughness=0.5,
+    )  # fmt: skip
+    await smoke.step(
+        "p2 apply material", "forge_apply_material", lambda d, e: None,
+        objects=["Body"], material="Painted",
+    )  # fmt: skip
+
+    verdict: dict[str, Any] = {}
+
+    def qc_check(data: dict[str, Any], _env: dict[str, Any]) -> str | None:
+        verdict.update(data)
+        if not (data["stored"] and data["report_id"]):
+            return "the verdict was not stored"
+        if data["status"] not in ("PASS", "WARN"):
+            return f"the finished prop fails QC: {[f['message'] for f in data['findings']]}"
+        if data["rules_run"] < 30 or data["stats"]["triangles"] <= 12:
+            return f"the report looks empty: {data['rules_run']} rules, {data['stats']}"
+        return None
+
+    await smoke.step(
+        "p2 QC validate", "forge_validate_asset", qc_check,
+        objects=["Body"], asset="Prop", asset_class="prop_medium", profile="generic",
+    )  # fmt: skip
+
+    def report_check(data: dict[str, Any], _env: dict[str, Any]) -> str | None:
+        if data["report_id"] != verdict.get("report_id"):
+            return "a different report came back"
+        saved = [Path(f) for f in data["files"]]
+        if len(saved) != 2 or not all(f.is_file() for f in saved):
+            return f"report files missing: {data['files']}"
+        document = json.loads(next(f for f in saved if f.suffix == ".json").read_text("utf-8"))
+        if document["id"] != data["report_id"] or document["status"] != verdict["status"]:
+            return "the saved JSON does not match the stored verdict"
+        if "# QC report" not in next(f for f in saved if f.suffix == ".md").read_text("utf-8"):
+            return "the saved Markdown is not a QC report"
+        return None
+
+    await smoke.step("p2 QC report", "forge_qc_report", report_check, asset="Prop")
+
+    def export_check(data: dict[str, Any], _env: dict[str, Any]) -> str | None:
+        if not data["roundtrip"]["ok"]:
+            return f"re-import verification failed: {data['roundtrip']}"
+        exports = data["asset"]["exports"]
+        if not exports or exports[-1]["qc_report_id"] != verdict.get("report_id"):
+            return f"the export does not record the QC report: {exports}"
+        main = data["files"][0]
+        return check_glb(Path(main["path"]), main["sha256"])
+
+    await smoke.step(
+        "p2 export GLB", "forge_export_asset", export_check,
+        format="glb", name="Prop", objects=["Body"],
+    )  # fmt: skip
 
 
 def _leaves(group: BaseException) -> list[BaseException]:

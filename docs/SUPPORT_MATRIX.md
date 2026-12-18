@@ -12,7 +12,7 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 
 | Feature | Status | Proof |
 |---|---|---|
-| Server on Python 3.11 / 3.12 / 3.13 | Verified | full suite: 332 passed on 3.11.18 (binary launcher only; 3.12.3 gave 331 one commit earlier), 413 passed on 3.13.18 (binary and bpy launchers) |
+| Server on Python 3.11 / 3.12 / 3.13 | Verified | full suite on 3.13.18 with both launchers: 1077 passed, 1 skipped (the legacy no-node-tree bake test, which only runs on Blender 4.0); on 3.11.18 with the binary launcher only (no `bpy` wheel there): 705 passed, 5 skipped (the five modules that need `bpy`); on 3.12.3 only the no-Blender run below was repeated for Phase 2 |
 | Blender 4.0.2 binary launcher | Verified | `tests/blender/*` parametrised `[binary]`, `scripts/smoke_test.py --mode binary` |
 | `bpy` 5.3.1 module launcher | Verified | `tests/blender/*` parametrised `[bpy]`, `scripts/smoke_test.py --mode bpy` |
 | Blender 4.2 - 4.5 and official 5.x binaries | Implemented, unverified | no such binary was available; range is the documented target |
@@ -22,7 +22,7 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 | Docker image / compose | Implemented, unverified | `Dockerfile`, `docker-compose.yml`: **never built** (no Docker daemon available). The compose server settings were checked against the real config loader |
 | Built wheel installs and runs outside the repo | Verified | wheel built with `python -m build`, installed into a clean 3.12 venv, `doctor` and `scripts/smoke_test.py --mode binary` passed from a different directory |
 | GitHub Actions workflows | Implemented, unverified | `.github/workflows/*.yml` parse as YAML and every command they run was run locally; the workflows themselves have never executed |
-| Test suite without any Blender (CI's no-Blender job) | Verified | `pytest -m "not blender"` with Blender hidden: 249 passed, 0 skipped |
+| Test suite without any Blender (CI's no-Blender job) | Verified | `pytest -m "not blender"` on Python 3.12 with `blender` off `PATH` and no `bpy`: 479 passed, 5 skipped (the modules that need `bpy` skip themselves) |
 | `pre-commit` hooks | Verified | `pre-commit run --all-files` (ruff, ruff format, mypy --strict, docs check) |
 
 ## MCP surface
@@ -34,7 +34,7 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 | Streamable HTTP on 127.0.0.1 with bearer token | Verified | `test_http_requires_the_bearer_token`, `test_http_full_session_with_the_sdk_client` |
 | Refuses `0.0.0.0` without opt-in and token | Verified | `test_http_refuses_to_listen_on_all_interfaces`, `tests/unit/test_discovery_and_http_security.py` |
 | DNS-rebinding protection (foreign Host header) | Verified | `test_http_requires_the_bearer_token` |
-| 18 tools: strict schemas, annotations, output schemas | Verified | `tests/protocol/test_inmemory.py` (including a committed schema snapshot) |
+| 52 tools: strict schemas, annotations, output schemas | Verified | `tests/protocol/test_inmemory.py` (including a committed schema snapshot); `tests/unit/test_tool_registry.py` pins the exact tool set |
 | Progress notifications | Verified | `test_tools_work_through_the_protocol_with_progress` |
 | Resources (2 + 2 templates) and prompts (2) | Verified | `test_resources_and_prompts_are_exposed`, `test_resources_reflect_real_state` |
 | JSON-string arguments tolerated (client quirk) | Verified | `test_json_string_arguments_are_tolerated` |
@@ -66,8 +66,41 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 | Example prompts' tool sequences (`examples/README.md`) | Verified (tool calls only; no language model was run) | `tests/blender/test_example_prompts.py` |
 | Phase 1 gate: red cube + sphere, render, export GLB | Verified | `tests/e2e/test_smoke_script.py`, `scripts/smoke_test.py` |
 
+## Phase 2: modeling, UV, materials, bake, quality control
+
+| Feature | Status | Proof |
+|---|---|---|
+| Snapshots, `forge_undo`, restore; a failed edit leaves no undo point; a damaged or foreign snapshot is refused | Verified | `tests/blender/test_snapshots.py` (`test_undo_walks_back_through_edits_and_failed_edits_leave_no_undo_point`, `test_damaged_snapshot_is_refused_and_live_scene_untouched`, `test_restore_never_loads_a_file_that_is_not_the_snapshots_own`) |
+| 9 modifier types (bevel, subdivision, mirror, array, solidify, weld, decimate, triangulate, remesh), live stack management, triangle limit enforced before the edit | Verified | `tests/blender/test_modeling_tools.py` (`test_every_modifier_type_bakes_into_the_mesh`, `test_live_modifier_stack_management`, `test_triangle_limit_refuses_before_changing_anything`) |
+| Boolean difference / union / intersect (exact and fast solvers): watertight result, undo, rollback when nothing is left | Verified | `test_boolean_difference_cuts_a_watertight_hole_and_undo_restores`, `test_boolean_union_and_intersect`, `test_boolean_that_leaves_nothing_is_rolled_back` |
+| Bevel, subdivide, extrude / inset / move / delete faces, bisect, multi-object edits rolled back on failure | Verified | `test_bevel_and_subdivide`, `test_extrude_inset_move_and_delete_faces`, `test_bisect_plane_cuts_and_caps`, `test_multi_object_edit_rolls_back_when_a_later_object_fails` |
+| Cleanup (merge duplicates, loose and degenerate geometry, fill holes, normals) with dry run | Verified | `test_cleanup_*` in `test_modeling_tools.py`; `tests/blender/test_meshstats_inprocess.py` |
+| Shading, pivots, apply transforms, duplicate / join / separate | Verified | `test_shading_modes`, `test_set_pivot_moves_origin_but_not_geometry`, `test_apply_transforms_bakes_scale_and_rotation`, `test_duplicate_join_and_separate_round_trip` |
+| UV generation (smart project, seam unwrap, box, cylinder, sphere), measurement, map management | Verified | `tests/blender/test_uv_tools.py`; `tests/blender/test_uv_inprocess.py` (expected numbers computed by hand from the construction) |
+| PBR and procedural materials (13 presets, deterministic seeds), apply modes, texture assignment, inspection, resizing | Verified | `tests/blender/test_material_tools.py`, `tests/blender/test_material_inprocess.py` |
+| Texture colour spaces: sRGB for colour, Non-Color for data maps | Verified | `test_uv_material_and_texture_facts_reflect_the_scene` (`tests/blender/test_qc_inprocess.py`) |
+| Material previews: non-blank, versioned, inside the project, scene unchanged | Verified | `test_previews_are_versioned_non_blank_files_inside_the_project`, `test_a_preview_does_not_change_the_scene` |
+| Material library shared by all projects; tampered entries refused; survives a restart | Verified | `test_a_material_round_trips_through_the_library_into_another_project`, `test_tampered_library_entries_are_refused_and_leave_no_trace`, `test_library_survives_a_new_server_instance` |
+| Bake diffuse, normal, AO, roughness, metallic, emission, curvature (Cycles, CPU), optionally from a high-poly source | Verified | `tests/blender/test_bake_tools.py`, `tests/blender/test_bake_inprocess.py` (map contents are measured on the written files) |
+| Bake of a legacy material without a node tree | Verified on Blender 4.0.2 only | the matching test skips itself on 5.x, which is the suite's one skip |
+| Bake `height` map | Not possible | Cycles has no height bake; the map is not offered ([ROADMAP](ROADMAP.md)) |
+| `forge_inspect_mesh`: topology health of the modifier result or of the raw mesh, sizes consistent with the choice | Verified | `test_inspect_mesh_reports_health_and_the_modifier_result` (`tests/blender/test_qc_tools.py`), `test_inspect_mesh_measures_the_modifier_result_or_the_raw_mesh`, `test_raw_size_includes_object_scale_and_placement` (`tests/blender/test_qc_inprocess.py`) |
+| QC engine: 44 rules in six categories, five profiles, PASS / WARN / FAIL, crash-isolated rules, deterministic output | Verified | `tests/unit/test_qc_rules.py` (115 tests on synthetic facts, no Blender needed) |
+| What the worker measures parses into what the rules read | Verified | `test_the_worker_payload_matches_the_server_fact_models` |
+| QC on real scenes: defects found on the right objects, a finished prop passes, the listing is capped but counts are complete | Verified | `test_real_defects_are_found_on_the_right_objects`, `test_a_finished_prop_passes_and_the_verdict_is_stored`, `test_the_listing_is_capped_but_the_counts_are_complete` |
+| `auto_fix`: safe repairs only, one snapshot that `forge_undo` reverts, unsafe repairs listed as skipped, then validated again | Verified | `test_auto_fix_bakes_the_scale_inside_one_snapshot_and_undo_reverts_it`, `test_auto_fix_unwraps_an_object_that_has_no_uv_map`, `test_auto_fix_cleans_geometry_in_a_single_call`, `test_a_repair_that_would_be_unsafe_is_reported_as_skipped` |
+| `dry_run` stores nothing, changes nothing and creates no project | Verified | `test_dry_run_stores_and_changes_nothing_even_without_a_project` |
+| Stored reports: SQLite migration 2 keeps v1 data, `qc_status` on the asset, pruning keeps reports an export references | Verified | `tests/unit/test_qc_store.py` |
+| Report files: identical files reused, a differing file is never overwritten without `overwrite=true`, a report of another project is not readable | Verified | `test_report_files_are_written_reused_and_never_clobbered`, `test_a_report_of_another_project_is_not_readable` |
+| An export records the QC report that matches it and warns when the latest report is stale; recorded exports are checked by the export rules | Verified | `test_an_export_records_the_matching_report_and_flags_a_stale_one` |
+| `forge_validate_scale`: class ranges in metres, unit-mistake hints, pivot, read-only | Verified | `test_validate_scale_catches_a_unit_mistake_and_stores_nothing`, `test_validate_scale_checks_the_pivot_and_sees_unapplied_scale` |
+| QC profile thresholds (`generic`, `game_mobile`, `game_desktop`, `web_gltf`, `print_3d`) | Heuristic starting values | not engine limits; engine-specific profiles are Phase 3 and must cite the engine documentation |
+| Self-intersection and UV-overlap checks | Heuristic | bounded by triangle caps and the measuring resolution; a skipped check is reported, never passed silently |
+| Mutation checks of the QC service (overwrite guard, path policy, dry run, project isolation, export link, snapshot) | Run by hand, not part of the suite | each deliberate breakage made a named test fail; the files were restored afterwards |
+| **Phase 2 gate**: a prop with a boolean cutout, bevelled edges, UVs and a PBR material; QC returns a stored report with saved JSON and Markdown; the GLB round trip passes and the export history records the report | Verified | `scripts/smoke_test.py` over real MCP stdio, run by `tests/e2e/test_smoke_script.py` on both launchers; also run from a wheel installed in a clean venv outside the repo (binary launcher) |
+
 ## Not implemented yet (deliberately absent from the tool list)
 
-Materials/textures beyond a base colour, modifiers, booleans, QC/validation reports, optimisation
-(decimate, LOD), UV unwrap, game-engine export profiles, import of external files, animation and
-rigging, AI generation providers, environments, dashboard. See [ROADMAP](ROADMAP.md).
+Optimisation (decimate chains, LOD, `forge_suggest_optimizations`), game-engine export profiles,
+import of external files, animation and rigging, AI generation providers, environments,
+dashboard, and the Phase 2 leftovers listed in [ROADMAP](ROADMAP.md).

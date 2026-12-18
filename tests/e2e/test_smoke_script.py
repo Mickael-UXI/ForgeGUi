@@ -1,4 +1,4 @@
-"""The shipped smoke script must pass: it is the Phase 1 gate and what users run after install."""
+"""The shipped smoke script must pass: it is the Phase 1 and 2 gates and what users run after install."""
 
 from __future__ import annotations
 
@@ -44,4 +44,15 @@ def test_gate_scenario_passes_over_real_stdio(launcher: str) -> None:
         "list assets",
         "save project",
         "job history",
+        "p2 create project",
+        "p2 create body",
+        "p2 create cutter",
+        "p2 boolean cutout",
+        "p2 bevel edges",
+        "p2 generate UVs",
+        "p2 PBR material",
+        "p2 apply material",
+        "p2 QC validate",
+        "p2 QC report",
+        "p2 export GLB",
     ]

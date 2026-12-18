@@ -1,0 +1,181 @@
+"""Active-project state, saves, autosave, backups and worker state recovery."""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+from forge_studio.backends.base import BlenderBackend
+from forge_studio.config import ForgeSettings
+from forge_studio.errors import ForgeError, NoActiveProject
+from forge_studio.logging_setup import correlation_id_var, get_logger
+from forge_studio.models.project import ProjectRecord
+from forge_studio.models.system import ProjectData
+from forge_studio.projects.manager import ProjectManager
+from forge_studio.security.paths import PathPolicy, sha256_file
+
+log = get_logger("services.project")
+SCRATCH_NAME = "scratch"
+
+
+class ProjectService:
+    def __init__(
+        self,
+        settings: ForgeSettings,
+        manager: ProjectManager,
+        backend: BlenderBackend,
+        policy: PathPolicy,
+    ) -> None:
+        self._settings = settings
+        self.manager = manager
+        self.backend = backend
+        self.policy = policy
+        self.active: ProjectRecord | None = None
+        self._last_autosave = 0.0
+        self._dirty = False
+        backend.add_restart_hook(self._on_worker_ready)
+
+    # --- state recovery ---------------------------------------------------------------------
+
+    async def _on_worker_ready(self, restarted: bool) -> None:
+        """A fresh worker starts with Blender's default cube scene; make it match our state.
+
+        Recovery order after a crash: autosave (newest work) -> last saved blend -> empty scene.
+        """
+        execute = getattr(self.backend, "execute_locked", None)
+        if execute is None:  # a backend without a restart-safe path cannot be restored
+            return
+        source: Path | None = None
+        if restarted and self.active is not None:
+            autosave = self.manager.autosave_path(self.active)
+            source = autosave if autosave.is_file() else self.manager.current_blend(self.active)
+        if source is not None:
+            log.warning("restoring scene after worker restart from %s", source.name)
+            await execute("scene.open_blend", {"path": str(source)}, during_start=True)
+        else:
+            await execute("scene.reset", {}, during_start=True)
+
+    # --- active project -----------------------------------------------------------------------
+
+    def require_active(self) -> ProjectRecord:
+        if self.active is None:
+            raise NoActiveProject("No project is active.")
+        return self.active
+
+    async def ensure_active(self) -> tuple[ProjectRecord, bool]:
+        """Return the active project, creating/opening a 'scratch' project if none is active."""
+        if self.active is not None:
+            return self.active, False
+        existing = self.manager.store.get_project(SCRATCH_NAME)
+        if existing is not None:
+            await self.open(existing.slug)
+            return self.require_active(), False
+        await self.create(SCRATCH_NAME, "Automatically created because no project was active.")
+        return self.require_active(), True
+
+    async def _leave_active(self) -> None:
+        """Never lose unsaved work when switching projects: back it up first."""
+        if self.active is not None and self._dirty:
+            await self.backup_live_scene("unsaved-on-switch")
+
+    async def create(self, name: str, description: str = "", activate: bool = True) -> ProjectData:
+        record = self.manager.create(name, description)
+        if activate:
+            await self._leave_active()
+            self.active = record
+            await self.backend.execute("scene.reset", {})
+            self._dirty = False
+        return self._summary(record, active=activate, objects=0 if activate else None)
+
+    async def open(self, ref: str) -> ProjectData:
+        record = self.manager.get(ref)
+        await self._leave_active()  # also when re-opening the active project: unsaved edits are backed up
+        blend = self.manager.current_blend(record)
+        if blend is not None:
+            result = await self.backend.execute("scene.open_blend", {"path": str(blend)})
+            objects = int(result.data.get("objects", 0))
+        else:
+            await self.backend.execute("scene.reset", {})
+            objects = 0
+        self.active = record
+        self._dirty = False
+        return self._summary(record, active=True, objects=objects, blend=blend)
+
+    async def save(self, name: str | None, overwrite: bool) -> ProjectData:
+        record = self.require_active()
+        target = self.manager.blend_path_for_save(record, name, overwrite)
+        versioned = target != self.manager.blend_path_for_save(record, name, True)
+        backup = None
+        if target.exists():  # only reachable with overwrite=True: keep the old file recoverable
+            backup_dir = self.manager.new_backup_dir(record, "pre-overwrite")
+            backup_path = backup_dir / target.name
+            backup_path.write_bytes(target.read_bytes())
+            backup = str(backup_path)
+            self.manager.store.audit(
+                "blend.overwrite", project_id=record.id, target=target.name,
+                details={"backup": backup}, correlation_id=correlation_id_var.get(),
+            )  # fmt: skip
+        resolved = self.policy.resolve(target, within=self.manager.directory(record))
+        await self.backend.execute("scene.save_blend", {"path": str(resolved)})
+        self.manager.record_blend(record, resolved)
+        self.active = self.manager.get(record.id)
+        self.manager.prune_backups(record)
+        self._dirty = False
+        return self._summary(
+            self.active, active=True, blend=resolved, backup=backup,
+            note="An earlier file exists, so this was saved as a new version "
+            "(files are never overwritten unless overwrite=true)." if versioned else None,
+        )
+
+    # --- autosave and backups --------------------------------------------------------------
+
+    def mark_dirty(self) -> None:
+        self._dirty = True
+
+    async def autosave(self, *, force: bool = False) -> None:
+        """Snapshot the live scene so a worker crash loses at most the last command."""
+        if self.active is None or not self._settings.worker.autosave:
+            return
+        interval = self._settings.worker.autosave_min_interval_s
+        if not force and time.monotonic() - self._last_autosave < interval:
+            return
+        path = self.manager.autosave_path(self.active)
+        try:
+            await self.backend.execute("scene.save_blend", {"path": str(path)})
+            self._last_autosave = time.monotonic()
+        except ForgeError as exc:  # autosave must never fail the user's real operation
+            log.warning("autosave failed: %s", exc.message)
+
+    async def backup_live_scene(self, reason: str) -> str:
+        """Write the current in-memory scene (including unsaved work) to backups/."""
+        record = self.require_active()
+        directory = self.manager.new_backup_dir(record, reason)
+        target = directory / "scene.blend"
+        await self.backend.execute("scene.save_blend", {"path": str(target)})
+        self.manager.prune_backups(record)
+        return str(target)
+
+    def _summary(
+        self,
+        record: ProjectRecord,
+        *,
+        active: bool,
+        objects: int | None = None,
+        blend: Path | None = None,
+        backup: str | None = None,
+        note: str | None = None,
+    ) -> ProjectData:
+        size = sha = None
+        if blend is not None and blend.is_file():
+            size, sha = blend.stat().st_size, sha256_file(blend)
+        return ProjectData(
+            project=record,
+            directory=str(self.manager.directory(record)),
+            active=active,
+            blend_file=str(blend) if blend else None,
+            objects_in_scene=objects,
+            size_bytes=size,
+            sha256=sha,
+            backup=backup,
+            note=note,
+        )

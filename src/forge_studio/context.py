@@ -1,0 +1,62 @@
+"""Application context: every long-lived object, created once per server process."""
+
+from __future__ import annotations
+
+import time
+
+from forge_studio.backends.base import BlenderBackend
+from forge_studio.backends.headless import HeadlessBackend
+from forge_studio.config import ForgeSettings
+from forge_studio.jobs import JobManager
+from forge_studio.logging_setup import get_logger
+from forge_studio.projects import Database, ProjectManager, Store
+from forge_studio.security import Limits, PathPolicy
+from forge_studio.services.blender_service import BlenderService
+from forge_studio.services.export_service import ExportService
+from forge_studio.services.project_service import ProjectService
+from forge_studio.services.render_service import RenderService
+from forge_studio.services.scene_service import SceneService
+
+log = get_logger("context")
+
+
+class AppContext:
+    """Wires settings, persistence, the Blender backend and the services together."""
+
+    def __init__(self, settings: ForgeSettings, backend: BlenderBackend | None = None) -> None:
+        self.settings = settings
+        self.home = settings.resolved_home
+        self.home.mkdir(parents=True, exist_ok=True)
+        self.started_at = time.time()
+        self.policy = PathPolicy([self.home, *settings.import_dirs, *settings.export_dirs])
+        self.limits = Limits(settings.limits)
+
+        self.db = Database(self.home / "forge.db")
+        self.db_version = self.db.migrate()
+        self.store = Store(self.db)
+        interrupted = self.store.fail_interrupted_jobs()
+        if interrupted:
+            log.warning("marked %d interrupted job(s) from a previous run as failed", interrupted)
+
+        self.projects_manager = ProjectManager(self.home, self.store, self.policy, settings.projects)
+        recovery = self.projects_manager.recover(settings.limits.tmp_cap_mb)
+        if recovery["orphans_removed"] or recovery["tmp_removed"]:
+            log.info("startup recovery: %s", recovery)
+
+        self.backend: BlenderBackend = backend or HeadlessBackend(
+            settings, allowed_roots=lambda: [str(r) for r in self.policy.roots]
+        )
+        self.jobs = JobManager(
+            self.store, settings.jobs.max_concurrent, settings.jobs.default_timeout_s
+        )
+        self.projects = ProjectService(settings, self.projects_manager, self.backend, self.policy)
+        self.scene = SceneService(self.backend, self.projects, self.limits, self.store)
+        self.render = RenderService(self.backend, self.projects, self.jobs, self.limits)
+        self.exports = ExportService(self.backend, self.projects, self.jobs, self.limits, self.store)
+        self.blender = BlenderService(settings, self.backend)
+
+    async def aclose(self) -> None:
+        """Stop jobs, then the Blender worker, then the database (reverse of startup)."""
+        await self.jobs.shutdown()
+        await self.backend.stop()
+        self.db.close()

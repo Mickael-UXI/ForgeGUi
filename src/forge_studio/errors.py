@@ -85,6 +85,11 @@ class AssetNotFound(NotFound):
     default_hint = "Call forge_list_assets to see the registered assets."
 
 
+class SnapshotNotFound(NotFound):
+    code = "SNAPSHOT_NOT_FOUND"
+    default_hint = "List snapshots with forge_list_snapshots."
+
+
 class JobNotFound(NotFound):
     code = "JOB_NOT_FOUND"
     default_hint = "Call forge_list_jobs to see recent jobs."

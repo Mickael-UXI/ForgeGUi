@@ -714,6 +714,53 @@
     },
     "output_schema_sha256": "f0fcaf1ce2d8cc5fe2a22d272838900be574672fe9286a951855875fb1224af2"
   },
+  "forge_list_snapshots": {
+    "annotations": {
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true,
+      "title": "List snapshots"
+    },
+    "description": "Lists the active project's snapshots, newest first: the named ones you made and the automatic pre-edit ones that tools take before rewriting geometry.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: To find a snapshot id or name to restore, or to see what forge_undo can still go back to.\nReturns: Snapshot records (id, name, kind, reason, counts, time) and the total count.",
+    "input_schema": {
+      "$defs": {
+        "SnapshotKind": {
+          "enum": [
+            "manual",
+            "auto"
+          ],
+          "title": "SnapshotKind",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SnapshotKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only manual or only automatic ones."
+        },
+        "limit": {
+          "default": 50,
+          "description": "Maximum snapshots returned, newest first.",
+          "maximum": 500,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "title": "ListSnapshotsInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "6960a38fc570f3ca1599163d11bb459afe43b5467d616e68f48085e2a93808c1"
+  },
   "forge_open_project": {
     "annotations": {
       "destructive_hint": false,
@@ -867,6 +914,40 @@
     },
     "output_schema_sha256": "73b0a9256d4f09ce70607f272c96c8593fb64ada121446d3b8e9581a9f59508e"
   },
+  "forge_restore_snapshot": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Restore snapshot"
+    },
+    "description": "Replaces the live scene with a stored snapshot. By default the current scene is snapshotted first, so the restore can itself be reverted (restore that bookmark to redo).\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: To go back to a known-good state after edits went wrong. Objects created since the snapshot are gone from the scene afterwards.\nReturns: The restored snapshot, the bookmark of the replaced scene, and the object and triangle counts now in the scene.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "keep_current": {
+          "default": true,
+          "description": "Save the current scene as an automatic snapshot first, so the restore itself can be reverted. Turn off only to avoid the extra file.",
+          "title": "Keep Current",
+          "type": "boolean"
+        },
+        "snapshot": {
+          "description": "A snapshot id, or the exact name of a manual snapshot.",
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Snapshot",
+          "type": "string"
+        }
+      },
+      "required": [
+        "snapshot"
+      ],
+      "title": "RestoreSnapshotInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "43b80a322597e7bf125fd9b1a2c8ec54c3d21e76041e683b91cd5eda37886191"
+  },
   "forge_save_project": {
     "annotations": {
       "destructive_hint": false,
@@ -920,6 +1001,53 @@
       "type": "object"
     },
     "output_schema_sha256": "419ecf417af8eed9bdc389b55295f608f1e7c1de766d7d7e0c689d3a1b6227eb"
+  },
+  "forge_snapshot": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Create snapshot"
+    },
+    "description": "Stores a named copy of the whole live scene inside the active project (unsaved work included). It does not change the scene and does not replace forge_save_project.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: Before a risky sequence of edits, or to bookmark a good state you may want to return to. Names must be unique within the project.\nReturns: The snapshot id and name, object and triangle counts, size and checksum.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Unique name, e.g. 'before-boolean'. Default: 'snapshot-<time>'.",
+          "title": "Name"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Free text kept with the snapshot.",
+          "title": "Note"
+        }
+      },
+      "title": "SnapshotInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "0b188fe4175f9b3fe0926db12de8b9fe82954611c132f471c833bfd1dbe6e084"
   },
   "forge_transform_object": {
     "annotations": {
@@ -1015,5 +1143,22 @@
       "type": "object"
     },
     "output_schema_sha256": "90dc04e66c8ce0856501fca8629500f7a94ca23167c7b5d0e422967a11a4622b"
+  },
+  "forge_undo": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Undo last destructive edit"
+    },
+    "description": "Returns the scene to just before the most recent edit that rewrote geometry (modifier apply, boolean, cleanup, ...), using the automatic snapshot that tool took. Anything changed after that edit is reverted too. Repeating it steps further back.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: After a modeling tool produced a bad result. Only edits made with snapshot=true (the default) can be undone, and only the newest few are retained.\nReturns: Which tool's edit was undone, the restored state, and a bookmark of the scene before the undo (restore it to redo).",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "UndoInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "b00cd6de715463d95947ea04d7594e3fc7a25422668a0f41a57638210b5761e5"
   }
 }

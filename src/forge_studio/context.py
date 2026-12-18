@@ -16,6 +16,7 @@ from forge_studio.services.export_service import ExportService
 from forge_studio.services.project_service import ProjectService
 from forge_studio.services.render_service import RenderService
 from forge_studio.services.scene_service import SceneService
+from forge_studio.services.snapshot_service import SnapshotService
 
 log = get_logger("context")
 
@@ -53,6 +54,7 @@ class AppContext:
         )
         self.projects = ProjectService(settings, self.projects_manager, self.backend, self.policy)
         self.scene = SceneService(self.backend, self.projects, self.limits, self.store)
+        self.snapshots = SnapshotService(settings.projects, self.backend, self.projects, self.store)
         self.render = RenderService(self.backend, self.projects, self.jobs, self.limits)
         self.exports = ExportService(
             self.backend, self.projects, self.jobs, self.limits, self.store

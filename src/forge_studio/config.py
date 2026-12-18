@@ -83,6 +83,12 @@ class JobsSettings(_Section):
 class ProjectsSettings(_Section):
     backup_retention: int = Field(10, ge=1, le=1000)
     tmp_ttl_s: int = Field(86_400, ge=60)
+    auto_snapshot_retention: int = Field(
+        10, ge=1, le=1000, description="Automatic pre-edit snapshots kept per project."
+    )
+    max_snapshots: int = Field(
+        50, ge=1, le=10_000, description="Named (manual) snapshots allowed per project."
+    )
 
 
 class HttpSettings(_Section):

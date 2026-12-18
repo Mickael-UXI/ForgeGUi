@@ -4,7 +4,7 @@ Layout (see docs/architecture.md)::
 
     <FORGE_HOME>/projects/<slug>/
         project.json   blend/   assets/<asset-id>/{exports,previews,reports,source,textures}
-        renders/       backups/<timestamp>_<reason>/       tmp/
+        renders/       backups/<timestamp>_<reason>/       snapshots/<id>/{scene.blend,meta.json}       tmp/
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from forge_studio.security.paths import (
 log = get_logger("projects.manager")
 
 PROJECT_SCHEMA_VERSION = 1
-SUBDIRS = ("blend", "assets", "renders", "backups", "tmp")
+SUBDIRS = ("blend", "assets", "renders", "backups", "snapshots", "tmp")
 
 
 class ProjectManager:

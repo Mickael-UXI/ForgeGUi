@@ -25,13 +25,23 @@ EXPECTED_PHASE1_TOOLS = {
 }  # fmt: skip
 
 
-def test_phase1_tool_set_is_exactly_what_the_docs_promise() -> None:
-    assert NAMES == EXPECTED_PHASE1_TOOLS
+# The spec's tool catalog names these two explicitly; every other tool is forge_<verb>_<noun>.
+SPEC_SINGLE_WORD_NAMES = {"forge_snapshot", "forge_undo"}
+
+# Extended slice by slice during Phase 2; docs/SUPPORT_MATRIX.md lists the same tools.
+EXPECTED_PHASE2_TOOLS = {
+    "forge_snapshot", "forge_list_snapshots", "forge_restore_snapshot", "forge_undo",
+}  # fmt: skip
+
+
+def test_tool_set_is_exactly_what_the_docs_promise() -> None:
+    assert NAMES == EXPECTED_PHASE1_TOOLS | EXPECTED_PHASE2_TOOLS
 
 
 @pytest.mark.parametrize("tool", TOOLS, ids=lambda t: t.name)
 def test_naming_and_description_convention(tool: ToolDefinition) -> None:
-    assert re.fullmatch(r"forge_[a-z]+(_[a-z0-9]+)+", tool.name), tool.name
+    if tool.name not in SPEC_SINGLE_WORD_NAMES:
+        assert re.fullmatch(r"forge_[a-z]+(_[a-z0-9]+)+", tool.name), tool.name
     for marker in ("Engine:", "When to use:", "Returns:"):
         assert marker in tool.description, f"{tool.name}: description lacks '{marker}'"
     assert len(tool.description) > 120

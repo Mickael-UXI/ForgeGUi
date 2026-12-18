@@ -21,6 +21,8 @@ per-user config directory (its exact path is printed by `forge-studio-mcp doctor
 | `worker.command_timeout_s` | 300 | `WORKER_TIMEOUT`; the worker is restarted |
 | `jobs.default_timeout_s` | 600 | the job ends as `timed_out` |
 | `projects.backup_retention` | 10 | oldest backups of a project are pruned |
+| `projects.auto_snapshot_retention` | 10 | automatic pre-edit snapshots kept per project (oldest pruned; powers `forge_undo`) |
+| `projects.max_snapshots` | 50 | named snapshots allowed per project; creating more is refused |
 
 ## Where files go
 

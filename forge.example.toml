@@ -49,6 +49,8 @@ default_timeout_s = 600.0
 [projects]
 backup_retention = 10         # backups kept per project (oldest pruned)
 tmp_ttl_s = 86400             # temporary files older than this are removed; autosave.blend is kept
+auto_snapshot_retention = 10  # automatic pre-edit snapshots kept per project (powers forge_undo)
+max_snapshots = 50            # named snapshots allowed per project
 
 [http]                        # only used with `serve --transport http`
 host = "127.0.0.1"

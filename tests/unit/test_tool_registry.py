@@ -130,9 +130,8 @@ def test_no_tool_exposes_shell_exec_or_scripting() -> None:
 
 
 def test_examples_validate_against_the_input_model() -> None:
-    for tool in TOOLS:
-        if tool.example:
-            tool.input_model.model_validate(tool.example)
+    for tool in TOOLS:  # no example means "call it with no arguments", which must work as well
+        tool.input_model.model_validate(tool.example)
 
 
 def test_examples_satisfy_the_published_json_schema() -> None:
@@ -144,14 +143,13 @@ def test_examples_satisfy_the_published_json_schema() -> None:
     import jsonschema
 
     for tool in TOOLS:
-        if tool.example:
-            schema = tool.input_model.model_json_schema()
-            try:
-                jsonschema.validate(tool.example, schema)
-            except jsonschema.ValidationError as exc:
-                raise AssertionError(
-                    f"{tool.name}: example violates its own schema: {exc.message}"
-                ) from exc
+        schema = tool.input_model.model_json_schema()
+        try:
+            jsonschema.validate(tool.example, schema)
+        except jsonschema.ValidationError as exc:
+            raise AssertionError(
+                f"{tool.name}: example violates its own schema: {exc.message}"
+            ) from exc
 
 
 def test_duplicate_registration_is_rejected() -> None:

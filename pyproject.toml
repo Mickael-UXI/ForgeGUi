@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "forge-studio-mcp"
 dynamic = ["version"]
-description = "Open-source MCP server that lets Claude create, inspect, render and export 3D assets with Blender."
+description = "Open-source MCP server that lets AI assistants create, inspect, render and export 3D assets with Blender."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -27,6 +27,8 @@ classifiers = [
 dependencies = [
   "mcp>=2.3,<3",
   "pydantic>=2.9,<3",
+  "starlette>=0.40",
+  "uvicorn>=0.30",
   "platformdirs>=4,<5",
   "typer>=0.20,<1",
   "rich>=13.7",
@@ -50,7 +52,11 @@ dev = [
   "pip-audit>=2.7",
   "pyyaml>=6",
   "syrupy>=4.6",
+  "jsonschema>=4.20",
+  "openapi-spec-validator>=0.7",
 ]
+# The vendors' own SDKs, only to check that the exported tool definitions fit their types.
+vendor-check = ["openai>=2", "anthropic>=0.80", "google-genai>=1.40"]
 
 [project.scripts]
 forge-studio-mcp = "forge_studio.cli:main"

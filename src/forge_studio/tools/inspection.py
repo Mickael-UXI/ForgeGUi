@@ -49,6 +49,7 @@ async def inspect_scene(
     hints=ToolHints(read_only=True, idempotent=True),
     requires_blender=True,
     units=True,
+    example={"names": ["Crate"]},
 )
 async def inspect_asset(
     app: AppContext, params: InspectAssetInput, ctx: ToolCallContext

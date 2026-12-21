@@ -27,6 +27,7 @@ forge doctor
 | `forge clients` | AI clients: found here, connected, and how well each format is known. `--verify` starts every connected entry |
 | `forge connect [CLIENT]...` | adds Forge to a client's configuration ([details](clients/README.md)): `--dry-run`, `--yes`, `--project`, `--print`, `--restore-backup`, `--profile`, `--allow-unverified`, `--no-verify`. `generic` prints snippets |
 | `forge disconnect CLIENT` | removes only Forge's entry |
+| `forge schema export` | the tools as definitions for APIs without MCP: `--format openai`, `openai-chat`, `gemini`, `anthropic`, `openapi` or `jsonschema`, `--profile`, `--output` ([details](schemas.md)) |
 | `forge serve` | runs the MCP server: `--transport stdio` (default) or `http`, `--host`, `--port`, `--profile` ([tool profiles](tool-profiles.md)) |
 | `forge tools list` | every tool with its category and risk; `--category modeling` filters |
 | `forge tools search WORDS` | finds tools by what they do |

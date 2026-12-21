@@ -5,7 +5,14 @@ from __future__ import annotations
 from difflib import get_close_matches
 
 from forge_studio import __version__
-from forge_studio.catalog import all_tools, describe, get_tool, risk_of, search_tools
+from forge_studio.catalog import (
+    NEEDS_CONFIRMATION,
+    all_tools,
+    describe,
+    get_tool,
+    risk_of,
+    search_tools,
+)
 from forge_studio.context import AppContext
 from forge_studio.errors import ConfirmationRequired, ForgeError, ToolNotFound, ValidationFailed
 from forge_studio.models.common import ToolOutput
@@ -33,7 +40,7 @@ from forge_studio.planner import recommend
 from forge_studio.profiles import DISPATCHER, PROFILES, profiles_with, tools_in
 from forge_studio.qc.profiles import PROFILE_IDS
 from forge_studio.tools.registry import ToolCallContext, ToolDefinition, ToolHints, forge_tool
-from forge_studio.tools.runner import run_tool
+from forge_studio.tools.runner import parse_arguments, run_tool
 
 STL_MIN_BLENDER = (4, 2)
 MAX_NAMES = 20
@@ -272,12 +279,12 @@ async def call_tool(
     definition = _find(params.name)
     if definition.name == DISPATCHER:
         raise ValidationFailed("forge_call_tool cannot call itself.")
-    if risk_of(definition) in ("destructive", "network", "costly") and not params.confirm:
+    if risk_of(definition) in NEEDS_CONFIRMATION and not params.confirm:
         raise ConfirmationRequired(
             f"{definition.name} is marked {risk_of(definition)}.",
             hint="Repeat the call with confirm=true if the user wants this.",
         )
-    arguments = definition.input_model.model_validate(params.arguments)
+    arguments = parse_arguments(definition, params.arguments)
     result = await run_tool(definition, app, arguments, ctx.report, ctx.client)
     if result.error is not None:
         error = result.error

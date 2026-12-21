@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import time
 from typing import TYPE_CHECKING, Any
@@ -28,6 +29,31 @@ if TYPE_CHECKING:
 
 log = get_logger("tools")
 MAX_TEXT_DATA_CHARS = 6000
+
+
+def parse_arguments(definition: ToolDefinition, raw: dict[str, Any]) -> BaseModel:
+    """Validate arguments that did not come through the MCP SDK.
+
+    Like the SDK, accept a list or object that a client sent as JSON text; some models do that,
+    and the Gemini export asks for it. Raises :class:`ValidationFailed` with one line per problem.
+    """
+    values = dict(raw)
+    for name, value in raw.items():
+        field = definition.input_model.model_fields.get(name)
+        if field is None or field.annotation is str or not isinstance(value, str):
+            continue
+        with contextlib.suppress(ValueError, RecursionError):
+            parsed = json.loads(value)
+            if isinstance(parsed, list | dict):
+                values[name] = parsed
+    try:
+        return definition.input_model.model_validate(values)
+    except ValidationError as exc:
+        problems = "; ".join(_pydantic_problems(exc))
+        raise ValidationFailed(
+            f"Invalid input for {definition.name}: {problems}",
+            hint="forge_explain_tool shows the arguments a tool takes.",
+        ) from exc
 
 
 async def run_tool(

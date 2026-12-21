@@ -14,6 +14,7 @@ from typing import Any, Literal
 from forge_studio.tools.registry import ToolDefinition, discover_tools
 
 Risk = Literal["read", "write", "destructive", "network", "costly"]
+NEEDS_CONFIRMATION: tuple[Risk, ...] = ("destructive", "network", "costly")
 _WORD = re.compile(r"[a-z0-9]+")
 _STOP_WORDS = frozenset(
     [

@@ -23,6 +23,14 @@ Returns: The project record and the number of objects loaded.
 
 Unknown parameters are rejected. Arrays may also be sent as JSON strings (a client quirk we tolerate).
 
+## Example arguments
+
+```json
+{
+  "project": "Sci-fi props"
+}
+```
+
 ## Result
 
 Every call returns the standard envelope `{ok, summary, data, warnings, artifacts, next_steps, job_id, timing_ms, correlation_id, error}`. `data` for this tool:

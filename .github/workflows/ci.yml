@@ -110,6 +110,18 @@ jobs:
       - run: pytest -q -p no:cacheprovider
       - run: python scripts/smoke_test.py --mode binary
 
+  vendor-sdks:
+    name: exported tool definitions against the vendors' SDKs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -e ".[dev,vendor-check]"
+      - run: pytest -q -p no:cacheprovider tests/nonmcp
+
   package:
     name: build and install the wheel
     runs-on: ubuntu-latest

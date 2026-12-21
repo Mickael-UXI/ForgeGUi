@@ -18,6 +18,7 @@ from forge_studio.tools.registry import ToolCallContext, ToolHints, forge_tool
     input_model=GetJobInput,
     data_model=JobData,
     hints=ToolHints(read_only=True, idempotent=True),
+    example={"job_id": "01JH8Z6V3Q4M5N6P7R8S9T0ABC"},
 )
 async def get_job_status(
     app: AppContext, params: GetJobInput, ctx: ToolCallContext
@@ -64,6 +65,7 @@ async def list_jobs(
     input_model=GetJobInput,
     data_model=JobData,
     hints=ToolHints(destructive=True, idempotent=True),
+    example={"job_id": "01JH8Z6V3Q4M5N6P7R8S9T0ABC"},
 )
 async def cancel_job(
     app: AppContext, params: GetJobInput, ctx: ToolCallContext

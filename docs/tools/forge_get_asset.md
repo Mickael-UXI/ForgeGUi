@@ -23,6 +23,14 @@ Returns: The asset record.
 
 Unknown parameters are rejected. Arrays may also be sent as JSON strings (a client quirk we tolerate).
 
+## Example arguments
+
+```json
+{
+  "asset_id": "01JH8Z6V3Q4M5N6P7R8S9T0ABC"
+}
+```
+
 ## Result
 
 Every call returns the standard envelope `{ok, summary, data, warnings, artifacts, next_steps, job_id, timing_ms, correlation_id, error}`. `data` for this tool:

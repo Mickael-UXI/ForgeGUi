@@ -26,6 +26,7 @@ report real results: triangle counts, quality findings, file hashes, a re-import
 | `forge connect` for Claude Code and Gemini CLI | Verified with the real programs on Linux |
 | `forge connect` for Claude Desktop, Codex CLI, VS Code | Format verified; not used from inside those applications |
 | `forge connect` for Cursor, Windsurf | Implemented, **unverified** format; asks for an extra flag |
+| Tool definitions for the OpenAI, Gemini and Anthropic APIs, and OpenAPI ([docs](docs/schemas.md)) | Fit the vendors' own SDK types; never sent to a vendor |
 | ChatGPT and other remote clients, remote gateway, skill pack, executables | Planned ([roadmap](docs/ROADMAP.md)) |
 | LODs, game-engine export profiles, animation, AI 3D generation providers | Planned. Everything today is **procedural**, deterministic geometry; no AI generation is involved |
 | Blender 4.0, 4.2, 4.5, 5.0 (Ubuntu package, no FBX) and `bpy` 5.3 on Linux | Verified |

@@ -1,0 +1,460 @@
+# serializer version: 1
+# name: test_a_sample_of_each_format[anthropic-forge_call_tool]
+  '''
+  {
+   "name": "forge_call_tool",
+   "description": "Runs any Forge tool by its name, also one that is not in your tool list. Arguments are checked by that tool exactly as in a direct call. It may run procedural modelling tools.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: Only for a tool that forge_search_tools or forge_recommend_pipeline reported with listed=false. Call listed tools directly.\nReturns: The summary, warnings, files and data of the tool that ran.",
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "description": "Tool name, for example forge_bevel_edges.",
+      "maxLength": 80,
+      "minLength": 1,
+      "type": "string"
+     },
+     "arguments": {
+      "additionalProperties": true,
+      "description": "The tool's own arguments; forge_explain_tool shows their schema.",
+      "type": "object"
+     },
+     "confirm": {
+      "default": false,
+      "description": "Must be true for a tool whose risk is destructive: it can overwrite or delete something. Ask the user first when that was not clearly requested.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   }
+  }
+  '''
+# ---
+# name: test_a_sample_of_each_format[anthropic-forge_transform_object]
+  '''
+  {
+   "name": "forge_transform_object",
+   "description": "Moves, rotates and/or scales existing objects, either to absolute values or relative to their current transform.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To position objects after creating them. Use exact names as returned by forge_create_3d_object. Not for editing geometry.\nReturns: The updated transform, dimensions and world bounds of every affected object.\nUnits: metres, Z-up (Blender); angles in degrees.",
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "names": {
+      "description": "Objects to transform (exact names).",
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 1000,
+      "minItems": 1,
+      "type": "array"
+     },
+     "location": {
+      "anyOf": [
+       {
+        "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+        "items": {
+         "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Metres. Absolute position, or an offset when mode='relative'."
+     },
+     "rotation_deg": {
+      "anyOf": [
+       {
+        "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+        "items": {
+         "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Degrees. Absolute, or added when relative."
+     },
+     "scale": {
+      "anyOf": [
+       {
+        "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+        "items": {
+         "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Absolute scale, or multiplied when relative."
+     },
+     "mode": {
+      "default": "absolute",
+      "description": "absolute: set the given values. relative: add to location/rotation, multiply scale.",
+      "pattern": "^(absolute|relative)$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "names"
+    ],
+    "type": "object"
+   }
+  }
+  '''
+# ---
+# name: test_a_sample_of_each_format[gemini-forge_call_tool]
+  '''
+  {
+   "name": "forge_call_tool",
+   "description": "Runs any Forge tool by its name, also one that is not in your tool list. Arguments are checked by that tool exactly as in a direct call. It may run procedural modelling tools.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: Only for a tool that forge_search_tools or forge_recommend_pipeline reported with listed=false. Call listed tools directly.\nReturns: The summary, warnings, files and data of the tool that ran.",
+   "parameters": {
+    "type": "OBJECT",
+    "properties": {
+     "name": {
+      "type": "STRING",
+      "description": "Tool name, for example forge_bevel_edges.",
+      "maxLength": 80,
+      "minLength": 1
+     },
+     "arguments": {
+      "type": "STRING",
+      "description": "The tool's own arguments; forge_explain_tool shows their schema. Write it as the text of one JSON object."
+     },
+     "confirm": {
+      "type": "BOOLEAN",
+      "description": "Must be true for a tool whose risk is destructive: it can overwrite or delete something. Ask the user first when that was not clearly requested. Default: false."
+     }
+    },
+    "required": [
+     "name"
+    ]
+   }
+  }
+  '''
+# ---
+# name: test_a_sample_of_each_format[gemini-forge_transform_object]
+  '''
+  {
+   "name": "forge_transform_object",
+   "description": "Moves, rotates and/or scales existing objects, either to absolute values or relative to their current transform.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To position objects after creating them. Use exact names as returned by forge_create_3d_object. Not for editing geometry.\nReturns: The updated transform, dimensions and world bounds of every affected object.\nUnits: metres, Z-up (Blender); angles in degrees.",
+   "parameters": {
+    "type": "OBJECT",
+    "properties": {
+     "names": {
+      "type": "ARRAY",
+      "description": "Objects to transform (exact names).",
+      "maxItems": 1000,
+      "minItems": 1,
+      "items": {
+       "type": "STRING"
+      }
+     },
+     "location": {
+      "type": "ARRAY",
+      "description": "Metres. Absolute position, or an offset when mode='relative'.",
+      "maxItems": 3,
+      "minItems": 3,
+      "items": {
+       "type": "NUMBER"
+      },
+      "nullable": true
+     },
+     "rotation_deg": {
+      "type": "ARRAY",
+      "description": "Degrees. Absolute, or added when relative.",
+      "maxItems": 3,
+      "minItems": 3,
+      "items": {
+       "type": "NUMBER"
+      },
+      "nullable": true
+     },
+     "scale": {
+      "type": "ARRAY",
+      "description": "Absolute scale, or multiplied when relative.",
+      "maxItems": 3,
+      "minItems": 3,
+      "items": {
+       "type": "NUMBER"
+      },
+      "nullable": true
+     },
+     "mode": {
+      "type": "STRING",
+      "description": "absolute: set the given values. relative: add to location/rotation, multiply scale. Default: \"absolute\".",
+      "pattern": "^(absolute|relative)$"
+     }
+    },
+    "required": [
+     "names"
+    ]
+   }
+  }
+  '''
+# ---
+# name: test_a_sample_of_each_format[openai-chat-forge_call_tool]
+  '''
+  {
+   "type": "function",
+   "function": {
+    "name": "forge_call_tool",
+    "description": "Runs any Forge tool by its name, also one that is not in your tool list. Arguments are checked by that tool exactly as in a direct call. It may run procedural modelling tools.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: Only for a tool that forge_search_tools or forge_recommend_pipeline reported with listed=false. Call listed tools directly.\nReturns: The summary, warnings, files and data of the tool that ran.",
+    "parameters": {
+     "additionalProperties": false,
+     "properties": {
+      "name": {
+       "description": "Tool name, for example forge_bevel_edges.",
+       "maxLength": 80,
+       "minLength": 1,
+       "type": "string"
+      },
+      "arguments": {
+       "additionalProperties": true,
+       "description": "The tool's own arguments; forge_explain_tool shows their schema.",
+       "type": "object"
+      },
+      "confirm": {
+       "default": false,
+       "description": "Must be true for a tool whose risk is destructive: it can overwrite or delete something. Ask the user first when that was not clearly requested.",
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "name"
+     ],
+     "type": "object"
+    },
+    "strict": false
+   }
+  }
+  '''
+# ---
+# name: test_a_sample_of_each_format[openai-chat-forge_transform_object]
+  '''
+  {
+   "type": "function",
+   "function": {
+    "name": "forge_transform_object",
+    "description": "Moves, rotates and/or scales existing objects, either to absolute values or relative to their current transform.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To position objects after creating them. Use exact names as returned by forge_create_3d_object. Not for editing geometry.\nReturns: The updated transform, dimensions and world bounds of every affected object.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "parameters": {
+     "additionalProperties": false,
+     "properties": {
+      "names": {
+       "description": "Objects to transform (exact names).",
+       "items": {
+        "type": "string"
+       },
+       "maxItems": 1000,
+       "minItems": 1,
+       "type": "array"
+      },
+      "location": {
+       "anyOf": [
+        {
+         "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+         "items": {
+          "type": "number"
+         },
+         "maxItems": 3,
+         "minItems": 3,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "Metres. Absolute position, or an offset when mode='relative'."
+      },
+      "rotation_deg": {
+       "anyOf": [
+        {
+         "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+         "items": {
+          "type": "number"
+         },
+         "maxItems": 3,
+         "minItems": 3,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "Degrees. Absolute, or added when relative."
+      },
+      "scale": {
+       "anyOf": [
+        {
+         "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+         "items": {
+          "type": "number"
+         },
+         "maxItems": 3,
+         "minItems": 3,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "Absolute scale, or multiplied when relative."
+      },
+      "mode": {
+       "default": "absolute",
+       "description": "absolute: set the given values. relative: add to location/rotation, multiply scale.",
+       "pattern": "^(absolute|relative)$",
+       "type": "string"
+      }
+     },
+     "required": [
+      "names"
+     ],
+     "type": "object"
+    },
+    "strict": false
+   }
+  }
+  '''
+# ---
+# name: test_a_sample_of_each_format[openai-forge_call_tool]
+  '''
+  {
+   "type": "function",
+   "name": "forge_call_tool",
+   "description": "Runs any Forge tool by its name, also one that is not in your tool list. Arguments are checked by that tool exactly as in a direct call. It may run procedural modelling tools.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: Only for a tool that forge_search_tools or forge_recommend_pipeline reported with listed=false. Call listed tools directly.\nReturns: The summary, warnings, files and data of the tool that ran.",
+   "parameters": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "description": "Tool name, for example forge_bevel_edges.",
+      "maxLength": 80,
+      "minLength": 1,
+      "type": "string"
+     },
+     "arguments": {
+      "additionalProperties": true,
+      "description": "The tool's own arguments; forge_explain_tool shows their schema.",
+      "type": "object"
+     },
+     "confirm": {
+      "default": false,
+      "description": "Must be true for a tool whose risk is destructive: it can overwrite or delete something. Ask the user first when that was not clearly requested.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   },
+   "strict": false
+  }
+  '''
+# ---
+# name: test_a_sample_of_each_format[openai-forge_transform_object]
+  '''
+  {
+   "type": "function",
+   "name": "forge_transform_object",
+   "description": "Moves, rotates and/or scales existing objects, either to absolute values or relative to their current transform.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To position objects after creating them. Use exact names as returned by forge_create_3d_object. Not for editing geometry.\nReturns: The updated transform, dimensions and world bounds of every affected object.\nUnits: metres, Z-up (Blender); angles in degrees.",
+   "parameters": {
+    "additionalProperties": false,
+    "properties": {
+     "names": {
+      "description": "Objects to transform (exact names).",
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 1000,
+      "minItems": 1,
+      "type": "array"
+     },
+     "location": {
+      "anyOf": [
+       {
+        "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+        "items": {
+         "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Metres. Absolute position, or an offset when mode='relative'."
+     },
+     "rotation_deg": {
+      "anyOf": [
+       {
+        "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+        "items": {
+         "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Degrees. Absolute, or added when relative."
+     },
+     "scale": {
+      "anyOf": [
+       {
+        "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+        "items": {
+         "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Absolute scale, or multiplied when relative."
+     },
+     "mode": {
+      "default": "absolute",
+      "description": "absolute: set the given values. relative: add to location/rotation, multiply scale.",
+      "pattern": "^(absolute|relative)$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "names"
+    ],
+    "type": "object"
+   },
+   "strict": false
+  }
+  '''
+# ---

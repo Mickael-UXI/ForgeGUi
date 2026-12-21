@@ -312,12 +312,12 @@ def register(app: typer.Typer) -> None:
         json_out: JsonOption = False,
     ) -> Outcome:
         """Run one tool. Tools that can overwrite or delete things ask first (--yes skips it)."""
-        from forge_studio.catalog import risk_of
+        from forge_studio.catalog import NEEDS_CONFIRMATION, risk_of
 
         state: CliState = ctx.obj
         definition = find_tool(tool)
         arguments = parse_arguments(args_json, arg or [])
-        if risk_of(definition) in ("destructive", "network", "costly"):
+        if risk_of(definition) in NEEDS_CONFIRMATION:
             require_consent(
                 state,
                 f"{definition.name} is marked {risk_of(definition)}. Run it?",

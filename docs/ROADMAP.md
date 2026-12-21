@@ -16,7 +16,7 @@ The `forge` command and the client adapters exist; still to come, in this order:
 
 | Hub phase | Planned |
 |---|---|
-| 3 | Remote gateway with revocable tokens, ChatGPT steps, schema and OpenAPI export |
+| 3 | Remote gateway with revocable tokens, ChatGPT steps, REST access |
 | 4 | Pipelines, import, texture conversion, scene helpers, engine bundles, observability tools |
 | 5 | Skill pack with validator, exporters and evaluations; `forge_list_skills` and `forge_get_skill`; a `character` tool profile once rigging tools exist |
 | 6 | Full-screen terminal dashboard, optional agent loop |

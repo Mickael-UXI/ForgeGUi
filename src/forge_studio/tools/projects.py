@@ -56,6 +56,7 @@ async def create_project(
     data_model=ProjectData,
     hints=ToolHints(idempotent=True),
     requires_blender=True,
+    example={"project": "Sci-fi props"},
 )
 async def open_project(
     app: AppContext, params: OpenProjectInput, ctx: ToolCallContext
@@ -158,6 +159,7 @@ async def list_assets(
     input_model=GetAssetInput,
     data_model=AssetRecord,
     hints=ToolHints(read_only=True, idempotent=True),
+    example={"asset_id": "01JH8Z6V3Q4M5N6P7R8S9T0ABC"},
 )
 async def get_asset(
     app: AppContext, params: GetAssetInput, ctx: ToolCallContext

@@ -47,6 +47,8 @@ while the version is 0.x the tool contract may still change (breaking changes ar
   `FORGE_TOOL_PROFILE`. New connections show `core`; everything else keeps showing all tools.
 - 6 discovery tools (58 in total): `forge_describe_capabilities`, `forge_search_tools`, `forge_explain_tool`,
   `forge_recommend_pipeline`, `forge_get_workspace_state` and `forge_call_tool`, which runs a tool the profile hides.
+- `forge schema export`: the tools as function definitions for OpenAI, Gemini, Anthropic and OpenAI-compatible local
+  servers, as OpenAPI 3.1 and as plain JSON Schema.
 - New dependencies: `typer`, `rich`, `tomlkit`. New `[cli]` configuration section.
 
 ### Known limitations
@@ -57,6 +59,8 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 - What Phase 2 leaves out is listed in `docs/ROADMAP.md`.
 
 ### Fixed
+- Five tools (`forge_open_project`, `forge_get_asset`, `forge_inspect_asset`, `forge_get_job_status`,
+  `forge_cancel_job`) had no usable example in the reference and in `forge tools show`.
 - Exporting to a format whose Blender add-on is missing or incomplete (Ubuntu's Blender 5.0.1 package ships
   FBX without its options) is refused with `UNSUPPORTED_FORMAT` instead of a Python `TypeError`.
 - `forge connect codex-cli` keeps CRLF line endings; it used to mix them with LF.

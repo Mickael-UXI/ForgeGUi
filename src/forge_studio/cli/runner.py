@@ -60,6 +60,7 @@ class Outcome:
     exit_code: int = Exit.OK
     warnings: list[str] = field(default_factory=list)
     error: CliError | None = None
+    keep_secrets: bool = False  # only for commands whose purpose is to show a new token once
 
 
 def json_document(command: str, outcome: Outcome) -> dict[str, Any]:
@@ -81,9 +82,10 @@ def json_document(command: str, outcome: Outcome) -> dict[str, Any]:
     }
 
 
-def write_json(document: dict[str, Any]) -> None:
+def write_json(document: dict[str, Any], *, keep_secrets: bool = False) -> None:
     """Machine output: no colour, no wrapping, ASCII-safe (any code page), secrets redacted."""
-    sys.stdout.write(json.dumps(redact(document), indent=2, ensure_ascii=True, default=str) + "\n")
+    shown = document if keep_secrets else redact(document)
+    sys.stdout.write(json.dumps(shown, indent=2, ensure_ascii=True, default=str) + "\n")
     sys.stdout.flush()
 
 
@@ -99,7 +101,7 @@ def render_error(state: CliState, error: CliError) -> None:
 
 def emit(state: CliState, command_name: str, outcome: Outcome) -> int:
     if state.json_mode:
-        write_json(json_document(command_name, outcome))
+        write_json(json_document(command_name, outcome), keep_secrets=outcome.keep_secrets)
         return int(outcome.exit_code)
     if outcome.human is not None and not state.quiet:
         outcome.human(state)

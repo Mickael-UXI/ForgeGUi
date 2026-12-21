@@ -147,6 +147,24 @@ class ConfirmationRequired(ForgeError):
     code = "CONFIRMATION_REQUIRED"
 
 
+class GatewayError(ForgeError):
+    """The remote gateway cannot do what was asked."""
+
+    code = "GATEWAY_ERROR"
+
+
+class TunnelNotFound(NotFound):
+    code = "TUNNEL_NOT_FOUND"
+
+
+class GatewayClientNotFound(NotFound):
+    code = "GATEWAY_CLIENT_NOT_FOUND"
+
+
+class GatewayClientExists(ForgeError):
+    code = "GATEWAY_CLIENT_EXISTS"
+
+
 class JobNotFound(NotFound):
     code = "JOB_NOT_FOUND"
     default_hint = "Call forge_list_jobs to see recent jobs."

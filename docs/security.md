@@ -38,6 +38,8 @@ not appear in the server's output.
 - HTTP transport: binds `127.0.0.1` by default; bearer token compared in constant time; DNS-rebinding
   protection; a non-loopback bind needs `allow_remote=true` **and** a token, `0.0.0.0` never runs
   without one (`tests/protocol/test_transports.py`).
+- The remote gateway has its own, stricter gate: [gateway.md](gateway.md#what-protects-it)
+  (`tests/gateway/test_security.py`).
 - Future AI providers (not implemented) will be optional, off by default, and need explicit
   confirmation before any paid or outbound call.
 
@@ -54,8 +56,8 @@ as verified.
   there is no importer for external files yet, and `--disable-autoexec` blocks embedded scripts, but
   Blender is a large native program. Run the server as an unprivileged user, ideally in a container.
 - The worker's `fsguard` is a software check, not an OS sandbox (no seccomp/AppArmor).
-- Anyone who can reach an exposed HTTP endpoint **with the token** can use every tool. Do not expose
-  it to untrusted networks without TLS and real authentication in front.
+- Anyone who can reach an exposed HTTP endpoint or gateway **with a token** can use every tool. For other
+  machines use `forge gateway` with a tunnel or a TLS proxy, not `serve --transport http`.
 - The audit log records tool actions of this server, not OS-level activity, and is not tamper-proof.
 - `forge connect` and `install-config` edit other programs' configs. Backups next to those files can hold the same
   secrets as the originals; they keep the original's permissions and are not deleted for you.

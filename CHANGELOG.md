@@ -35,6 +35,10 @@ while the version is 0.x the tool contract may still change (breaking changes ar
     report that matches them.
 - SQLite migration 2: stored QC reports.
 
+- `forge gateway`: MCP and REST over HTTP for clients that need a URL. Loopback by default; `--expose` with a
+  tunnel program, a proxy address or a network address. Revocable tokens stored as digests, Host and Origin
+  checks, rate and size limits, an audit log, and a warning in `forge doctor` while it is exposed.
+
 - The `forge` command (alias `forgegui`): status, `init`, `doctor --fix`, `version`, `config`, `tools`,
   `call`, `serve`, `theme` and `completion`, with a stable `--json` envelope, documented exit codes,
   five contrast-checked themes and plain/no-colour/ASCII fallbacks. `forge-studio-mcp` is unchanged.

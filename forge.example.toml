@@ -58,6 +58,16 @@ port = 8765
 # token = ""                  # prefer FORGE_HTTP_TOKEN
 allow_remote = false          # non-loopback bind needs this AND a token
 
+[gateway]                     # `forge gateway start`; always needs a token
+host = "127.0.0.1"
+port = 8766
+profile = "core"              # tools that remote clients are shown
+requests_per_minute = 120     # for each client
+burst = 40
+max_body_mb = 4
+allowed_origins = []          # accepted Origin headers, for example ["https://example.com"]
+audit_max_mb = 5              # size of one audit file; 4 are kept
+
 [cli]                         # look of the `forge` command; the server ignores it
 theme = "forge-dark"          # see `forge theme list`
 banner = true

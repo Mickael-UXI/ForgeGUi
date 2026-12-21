@@ -91,8 +91,11 @@ class ProjectsSettings(_Section):
     )
 
 
+ProfileName = Literal["core", "modeling", "game", "scene", "full"]
+
+
 class ToolsSettings(_Section):
-    profile: Literal["core", "modeling", "game", "scene", "full"] = Field(
+    profile: ProfileName = Field(
         "full",
         description="Which tools clients are shown (see docs/tool-profiles.md). Hidden tools stay "
         "reachable through forge_search_tools and forge_call_tool.",
@@ -106,6 +109,23 @@ class HttpSettings(_Section):
     allow_remote: bool = Field(
         False, description="Permit binding to a non-loopback address (requires a token)."
     )
+
+
+class GatewaySettings(_Section):
+    """The remote gateway (``forge gateway start``). It always needs a token, even on loopback."""
+
+    host: str = "127.0.0.1"
+    port: int = Field(8766, ge=1, le=65535)
+    profile: ProfileName = Field("core", description="Which tools remote clients are shown.")
+    requests_per_minute: int = Field(120, ge=1, le=100_000, description="Average for one client.")
+    burst: int = Field(40, ge=1, le=10_000, description="Requests one client may send at once.")
+    max_body_mb: int = Field(4, ge=1, le=64)
+    allowed_origins: list[str] = Field(
+        default_factory=list,
+        description="Values of the Origin header that are accepted, for example https://example.com. "
+        "Requests with any other origin are refused. Web pages still cannot read the answers.",
+    )
+    audit_max_mb: int = Field(5, ge=1, le=1024, description="Size of one audit file; 4 are kept.")
 
 
 class LoggingSettings(_Section):
@@ -139,6 +159,7 @@ class ForgeSettings(_Section):
     projects: ProjectsSettings = Field(default_factory=ProjectsSettings)
     tools: ToolsSettings = Field(default_factory=ToolsSettings)
     http: HttpSettings = Field(default_factory=HttpSettings)
+    gateway: GatewaySettings = Field(default_factory=GatewaySettings)
     logging: LoggingSettings = Field(default_factory=LoggingSettings)
     cli: CliSettings = Field(default_factory=CliSettings)
 
@@ -191,7 +212,12 @@ ENV_ALIASES: dict[str, _EnvAlias] = {
     "FORGE_WORKER_LAUNCH_PREFIX": _EnvAlias(("worker", "launch_prefix"), _split_argv),
 }
 
-_LIST_VALUED = {("worker", "launch_prefix"), ("import_dirs",), ("export_dirs",)}
+_LIST_VALUED = {
+    ("worker", "launch_prefix"),
+    ("import_dirs",),
+    ("export_dirs",),
+    ("gateway", "allowed_origins"),
+}
 
 
 def _set_path(target: dict[str, Any], path: tuple[str, ...], value: Any) -> None:

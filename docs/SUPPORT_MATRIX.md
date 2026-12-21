@@ -118,7 +118,7 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 | VS Code | Format verified: real program 1.151.1 writes the same file; starting the server in the editor was not tried | manual run of `code --add-mcp` in an empty profile |
 | Claude Desktop | Format verified from documents and programs; **the application was never run** | `docs/clients/README.md`, `test_user_paths_per_system` |
 | Cursor, Windsurf | Implemented, **UNVERIFIED**; needs `--allow-unverified` | only a third party's reader was seen |
-| ChatGPT | Planned (needs the remote gateway) | |
+| ChatGPT | Planned: it accepts only OAuth or no login, and the gateway has only tokens so far | |
 | All of them on macOS and Windows | Implemented, unverified | our side (paths, editing, handshake) is tested on GitHub's macOS and Windows runners; the clients themselves ran only on Linux |
 
 | Feature | Status | Proof |
@@ -128,6 +128,19 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 | Real `initialize` + `tools/list` before anything is written | Verified | `tests/clients/test_handshake.py`, `test_nothing_is_written_when_the_server_does_not_answer` |
 | Other programs' secrets hidden in the difference | Verified for common names and token shapes | `test_the_diff_never_shows_other_programs_secrets` |
 | Third-party adapters through entry points | Verified | `test_plugins_can_add_clients_but_not_replace_or_break_ours` |
+
+## Remote gateway
+
+| Feature | Status | Proof |
+|---|---|---|
+| Every path except `/healthz` needs a token; other credentials and tokens in the address are refused | Verified | `tests/gateway/test_security.py` |
+| Host and Origin checks, body limit, rate limits, wrong tokens never lock out the right one, invented `X-Forwarded-For` ignored | Verified | same file |
+| Tokens stored as digests; a replaced token stops at once; sessions cannot be shared between clients | Verified | same file, `tests/gateway/test_parts.py` |
+| Audit log: who, what, outcome; no arguments or tokens; cannot be forged; rotates | Verified | same files |
+| MCP through the official SDK client; REST door; served OpenAPI document is valid | Verified | `tests/gateway/test_rest_and_mcp.py` |
+| `forge gateway` commands, opt-in for exposure, clean stop by command and signal | Verified on Linux | `tests/cli/test_gateway.py` |
+| Tunnels with `cloudflared`, `tailscale`, `ngrok` | Implemented, **UNVERIFIED** | written from source code (for ngrok: pyngrok's), tested with stand-ins; no real tunnel was opened |
+| Behind a real reverse proxy with TLS | **UNVERIFIED** | only the Host header of one was tested |
 
 ## The `forge` command
 

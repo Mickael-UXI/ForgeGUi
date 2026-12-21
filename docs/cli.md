@@ -29,6 +29,13 @@ forge doctor
 | `forge disconnect CLIENT` | removes only Forge's entry |
 | `forge schema export` | the tools as definitions for APIs without MCP: `--format openai`, `openai-chat`, `gemini`, `anthropic`, `openapi` or `jsonschema`, `--profile`, `--output` ([details](schemas.md)) |
 | `forge serve` | runs the MCP server: `--transport stdio` (default) or `http`, `--host`, `--port`, `--profile` ([tool profiles](tool-profiles.md)) |
+| `forge gateway start` | a URL for clients that need one ([details](gateway.md)): `--expose`, `--tunnel`, `--public-url`, `--host`, `--port`, `--profile`, `--yes` |
+| `forge gateway stop` | stops it and its tunnel |
+| `forge gateway status` | whether it runs, where, and which tunnel programs are installed |
+| `forge gateway list-clients` | who has a token, and their last call |
+| `forge gateway add-client NAME` | a token for one more client |
+| `forge gateway rotate-token [NAME]` | a new token; the old one stops working at once |
+| `forge gateway remove-client NAME` | takes a client's access away |
 | `forge tools list` | every tool with its category and risk; `--category modeling` filters |
 | `forge tools search WORDS` | finds tools by what they do |
 | `forge tools show TOOL` | description, arguments, defaults and an example |
@@ -82,7 +89,7 @@ forge call create_3d_object -a primitive=cube -a name=Crate --project Demo
 
 `error` is `null` or `{"code", "message", "hint", "details"}`. `schema` changes only when a field
 is removed or changes meaning. Nothing else is written to stdout; logs go to stderr. Values that look
-like secrets are replaced by `***redacted***`.
+like secrets are replaced by `***redacted***`, except in the three `forge gateway` commands that show a new token once.
 
 ## Exit codes
 

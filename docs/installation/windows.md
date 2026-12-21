@@ -3,8 +3,7 @@
 > **Not verified with a real Blender.** CI runs the tests that do not need Blender on Windows; no Windows machine with
 > Blender was available. Windows-specific code
 > exists (process-group creation for clean worker shutdown, `%APPDATA%` and `Program Files`
-> discovery, UNC/device path rejection) and the path rules are unit-tested, but nothing was run on
-> Windows. SIGTERM-style graceful shutdown is a POSIX behaviour; on Windows the worker relies on
+> discovery, UNC/device path rejection) and the path rules are unit-tested. SIGTERM-style graceful shutdown is a POSIX behaviour; on Windows the worker relies on
 > the server's connection dropping. Please report problems with the output of
 > `forge-studio-mcp doctor`.
 

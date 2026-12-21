@@ -7,10 +7,24 @@ import ipaddress
 import json
 from typing import Any
 
+from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser
+from mcp.server.auth.provider import AccessToken
+from mcp.server.transport_security import RequestBodyLimitMiddleware
+
 from forge_studio.config import HttpSettings
 from forge_studio.errors import ConfigError
 
 Scope = dict[str, Any]
+CLIENT_SCOPE_KEY = "forge.client"  # set by the gateway's guard, never taken from a request
+
+__all__ = ["BearerAuthMiddleware", "RequestBodyLimitMiddleware", "identify", "is_loopback",
+           "validate_bind"]  # fmt: skip
+
+
+def identify(scope: Scope, client: str) -> None:
+    """Record who is calling: for the audit log, and so the SDK ties MCP sessions to this client."""
+    scope[CLIENT_SCOPE_KEY] = client
+    scope["user"] = AuthenticatedUser(AccessToken(token="", client_id=client, scopes=[]))
 
 
 def is_loopback(host: str) -> bool:

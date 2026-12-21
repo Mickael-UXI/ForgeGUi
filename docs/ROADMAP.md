@@ -16,14 +16,12 @@ The `forge` command and the client adapters exist; still to come, in this order:
 
 | Hub phase | Planned |
 |---|---|
-| 3 | Remote gateway with revocable tokens, ChatGPT steps, REST access |
+| 3 | OAuth for the gateway and the ChatGPT steps |
 | 4 | Pipelines, import, texture conversion, scene helpers, engine bundles, observability tools |
 | 5 | Skill pack with validator, exporters and evaluations; `forge_list_skills` and `forge_get_skill`; a `character` tool profile once rigging tools exist |
 | 6 | Full-screen terminal dashboard, optional agent loop |
 | 7 | Executables, installers, checksums, updater |
 | 8 | Hardening and full documentation |
-
-Not planned until client requirements can be read from official documents: OAuth for the gateway (ADR 0007).
 
 Phase 2 (modeling, UV, materials, bake, QC) is implemented; what it deliberately leaves out:
 

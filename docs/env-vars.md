@@ -17,6 +17,7 @@ resolved result (secrets masked) with `forge-studio-mcp doctor`.
 | `FORGE_HTTP_HOST` | `http.host` | HTTP bind address, default `127.0.0.1` |
 | `FORGE_HTTP_PORT` | `http.port` | HTTP port, default `8765` |
 | `FORGE_HTTP_TOKEN` | `http.token` | Bearer token for HTTP; masked in `doctor` and never logged |
+| `FORGE_GATEWAY__HOST`, `FORGE_GATEWAY__PORT`, ... | `gateway.*` | The [remote gateway](gateway.md); every key of `[gateway]` works this way |
 | `FORGE_WORKER_LAUNCH_PREFIX` | `worker.launch_prefix` | Command prefix for the worker, split like a shell would, e.g. `xvfb-run -a` |
 
 Any setting can also be set as `FORGE_<SECTION>__<KEY>` (double underscore), for example

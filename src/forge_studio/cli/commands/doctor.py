@@ -55,6 +55,29 @@ def _check_port(host: str, port: int) -> Check:
     return Check("http-port", OK, f"{host}:{port} is free for the HTTP transport")
 
 
+def _check_gateway(home: Path) -> Check:
+    from forge_studio.doctor import OK, WARN, Check
+    from forge_studio.errors import GatewayError
+    from forge_studio.gateway.state import RunState
+
+    if not (home / "gateway").is_dir():  # looking must not create anything
+        return Check("gateway", OK, "the remote gateway is not running")
+    try:
+        info = RunState(home).current()
+    except GatewayError as exc:
+        return Check("gateway", WARN, exc.message, exc.hint or "")
+    if info is None:
+        return Check("gateway", OK, "the remote gateway is not running")
+    if not info.exposed:
+        return Check("gateway", OK, f"running at {info.url}, for this machine only")
+    return Check(
+        "gateway",
+        WARN,
+        f"Other machines can reach Forge at {info.public_url or info.url}.",
+        "Stop it when you do not need it: forge gateway stop",
+    )
+
+
 def _check_theme(loaded: LoadedConfig) -> Check:
     from forge_studio.cli.ui.theme import all_themes
     from forge_studio.doctor import OK, WARN, Check
@@ -148,6 +171,7 @@ def register(app: typer.Typer) -> None:
         checks = asyncio.run(run_doctor(loaded, start_worker=worker))
         http = loaded.settings.http
         checks += [_check_path(), _check_port(http.host, http.port), _check_theme(loaded)]
+        checks.append(_check_gateway(loaded.settings.resolved_home))
         checks += _check_clients()
         counts = {s: sum(c.status == s for c in checks) for s in (OK, WARN, FAIL)}
         data: dict[str, Any] = {"checks": to_json(checks), "counts": counts, "fixed": fixed}

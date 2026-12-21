@@ -9,6 +9,8 @@ from typing import Any
 import anyio
 import uvicorn
 from mcp.server.mcpserver import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
+from starlette.applications import Starlette
 
 from forge_studio import __version__
 from forge_studio.backends.base import BlenderBackend
@@ -40,10 +42,12 @@ def build_server(
     settings: ForgeSettings,
     backend: BlenderBackend | None = None,
     on_stopped: Callable[[], None] | None = None,
+    on_started: Callable[[AppContext], None] | None = None,
 ) -> MCPServer[AppContext]:
     """Create the MCP server. The :class:`AppContext` lives exactly as long as the server.
 
-    ``on_stopped`` runs after all cleanup (jobs, worker, database) has finished.
+    ``on_started`` gets that context before the first request; ``on_stopped`` runs after all cleanup
+    (jobs, worker, database) has finished.
     """
 
     profile = settings.tools.profile
@@ -63,6 +67,8 @@ def build_server(
     async def lifespan(_server: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
         app = AppContext(settings, backend)
         live.append(app)
+        if on_started is not None:
+            on_started(app)
         log.info("server ready", extra={"tools": len(listed), "home": str(app.home)})
         try:
             yield app
@@ -91,6 +97,22 @@ def build_server(
 def run_stdio(settings: ForgeSettings, on_stopped: Callable[[], None] | None = None) -> None:
     """Serve over stdio. stdout carries only protocol messages; logs go to stderr/files."""
     build_server(settings, on_stopped=on_stopped).run(transport="stdio")
+
+
+def build_gateway_app(
+    settings: ForgeSettings, on_started: Callable[[AppContext], None], max_body_bytes: int
+) -> Starlette:
+    """The MCP endpoint of the remote gateway, without any protection: wrap it in the guard.
+
+    Answers are plain JSON instead of event streams, because tunnels and proxies often hold
+    streams back. The cost is that a client sees no progress messages.
+    """
+    return build_server(settings, on_started=on_started).streamable_http_app(
+        json_response=True,
+        max_request_body_size=max_body_bytes,
+        # The guard checks Host and Origin for every path, not only for this endpoint.
+        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+    )
 
 
 def run_http(settings: ForgeSettings) -> None:

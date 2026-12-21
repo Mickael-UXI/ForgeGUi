@@ -16,7 +16,8 @@ from mcp.server.mcpserver.utilities.func_metadata import ArgModelBase, FuncMetad
 from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, create_model
 
-from forge_studio.tools.registry import ToolDefinition
+from forge_studio.mcp_adapter.http_security import CLIENT_SCOPE_KEY
+from forge_studio.tools.registry import LOCAL_CLIENT, ToolDefinition
 from forge_studio.tools.runner import result_to_text, run_tool
 
 if TYPE_CHECKING:
@@ -26,6 +27,13 @@ if TYPE_CHECKING:
 def app_from(ctx: Context[Any, Any]) -> AppContext:
     """The :class:`AppContext` created by the server lifespan."""
     return cast("AppContext", ctx.request_context.lifespan_context)
+
+
+def client_of(ctx: Context[Any, Any]) -> str:
+    """The gateway's name for the caller, or "local" when the call did not come through it."""
+    request = ctx.request_context.request
+    scope = getattr(request, "scope", None) or {}
+    return str(scope.get(CLIENT_SCOPE_KEY, LOCAL_CLIENT))
 
 
 def annotations_for(definition: ToolDefinition) -> ToolAnnotations:
@@ -57,7 +65,7 @@ def build_tool(definition: ToolDefinition) -> Tool:
             except Exception:  # progress is best-effort and must never fail a tool
                 return
 
-        result = await run_tool(definition, app, params, report)
+        result = await run_tool(definition, app, params, report, client_of(ctx))
         return CallToolResult(
             content=[TextContent(type="text", text=result_to_text(result))],
             structured_content=result.model_dump(mode="json", exclude_none=False),

@@ -16,6 +16,7 @@ from forge_studio.cli.commands import (
     completion,
     config,
     doctor,
+    gateway,
     init,
     schema,
     serve,
@@ -97,7 +98,19 @@ def build_app() -> typer.Typer:
         if ctx.invoked_subcommand is None:
             raise typer.Exit(emit(ctx.obj, "status", status.overview(ctx.obj)))
 
-    for module in (init, doctor, status, clients, config, tools, schema, serve, theme, completion):
+    for module in (
+        init,
+        doctor,
+        status,
+        clients,
+        config,
+        tools,
+        schema,
+        serve,
+        gateway,
+        theme,
+        completion,
+    ):
         module.register(app)
     return app
 

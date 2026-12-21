@@ -68,6 +68,7 @@ class JobManager:
         self._done: dict[str, asyncio.Event] = {}
         self._live: dict[str, JobRecord] = {}
         self._listeners: dict[str, list[JobListener]] = collections.defaultdict(list)
+        self._watchers: list[JobListener] = []  # hear about every job
         self._tails: dict[str, collections.deque[str]] = collections.defaultdict(
             lambda: collections.deque(maxlen=50)
         )
@@ -99,6 +100,7 @@ class JobManager:
         self._done[job_id] = asyncio.Event()
         timeout = timeout_s if timeout_s is not None else self._default_timeout
         self._tasks[job_id] = asyncio.create_task(self._run(job_id, runner, timeout))
+        self._notify(record)
         return record
 
     def _forget_finished(self, job_id: str) -> None:
@@ -151,6 +153,16 @@ class JobManager:
 
         return remove
 
+    def watch(self, listener: JobListener) -> Callable[[], None]:
+        """Call ``listener`` for each change of any job, until the returned function is called."""
+        self._watchers.append(listener)
+
+        def remove() -> None:
+            with contextlib.suppress(ValueError):
+                self._watchers.remove(listener)
+
+        return remove
+
     async def shutdown(self) -> None:
         """Cancel everything still running (server is stopping)."""
         tasks = [t for t in self._tasks.values() if not t.done()]
@@ -179,7 +191,7 @@ class JobManager:
         return updated
 
     def _notify(self, record: JobRecord) -> None:
-        for listener in list(self._listeners.get(record.id, ())):
+        for listener in [*self._listeners.get(record.id, ()), *self._watchers]:
             try:
                 listener(record)
             except Exception:

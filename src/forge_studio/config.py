@@ -125,6 +125,10 @@ class GatewaySettings(_Section):
         description="Values of the Origin header that are accepted, for example https://example.com. "
         "Requests with any other origin are refused. Web pages still cannot read the answers.",
     )
+    oauth_redirect_hosts: list[str] = Field(
+        default_factory=lambda: ["chatgpt.com"],
+        description="Sites an OAuth login may send the user back to. This computer always may.",
+    )
     audit_max_mb: int = Field(5, ge=1, le=1024, description="Size of one audit file; 4 are kept.")
 
 
@@ -217,6 +221,7 @@ _LIST_VALUED = {
     ("import_dirs",),
     ("export_dirs",),
     ("gateway", "allowed_origins"),
+    ("gateway", "oauth_redirect_hosts"),
 }
 
 

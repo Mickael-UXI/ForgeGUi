@@ -66,6 +66,7 @@ requests_per_minute = 120     # for each client
 burst = 40
 max_body_mb = 4
 allowed_origins = []          # accepted Origin headers, for example ["https://example.com"]
+oauth_redirect_hosts = ["chatgpt.com"]  # where an OAuth login may send you back to
 audit_max_mb = 5              # size of one audit file; 4 are kept
 
 [cli]                         # look of the `forge` command; the server ignores it

@@ -46,3 +46,34 @@ def read_private_json(path: Path) -> dict[str, Any] | None:
     if not isinstance(data, dict):
         raise GatewayError(f"{path} does not hold a JSON object.")
     return data
+
+
+class WatchedFile:
+    """A private JSON file that several processes use. Subclasses keep its content in memory and
+    call ``_refresh`` first, so a change made by another ``forge`` command counts at once."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self._stamp: tuple[int, int, int] | None = None
+
+    def _load(self, data: dict[str, Any]) -> None:
+        raise NotImplementedError
+
+    def _dump(self) -> dict[str, Any]:
+        raise NotImplementedError
+
+    def _refresh(self) -> None:
+        try:
+            info = self.path.stat()
+        except FileNotFoundError:
+            self._stamp = None
+            self._load({})
+            return
+        stamp = (info.st_mtime_ns, info.st_size, info.st_ino)
+        if stamp != self._stamp:
+            self._load(read_private_json(self.path) or {})
+            self._stamp = stamp
+
+    def _save(self) -> None:
+        write_private_json(self.path, {"version": 1, **self._dump()})
+        self._stamp = None  # what counts is the file, so read it back

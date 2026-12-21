@@ -28,6 +28,7 @@ class RunInfo:
     tunnel: str | None
     exposed: bool
     profile: str
+    oauth: bool = False
 
 
 class RunState:

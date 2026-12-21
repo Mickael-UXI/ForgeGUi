@@ -8,13 +8,15 @@ import re
 import secrets
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 
 from forge_studio.errors import GatewayClientExists, GatewayClientNotFound, ValidationFailed
-from forge_studio.gateway.files import gateway_dir, read_private_json, write_private_json
+from forge_studio.gateway.files import WatchedFile, gateway_dir
 from forge_studio.projects.store import now_iso
 
 TOKEN_PREFIX = "fgw_"  # noqa: S105 - lets secret scanners and people recognise a leaked token
 TOKEN_BYTES = 32
+OAUTH_PREFIX = "oauth-"
 _LABEL = re.compile(r"[a-z0-9][a-z0-9_.-]{0,39}")
 
 
@@ -30,13 +32,11 @@ def digest_of(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8", "surrogateescape")).hexdigest()
 
 
-class TokenStore:
-    """Reads the file again whenever it changed, so a revoked token stops working at once even
-    when another process (``forge gateway rotate-token``) changed it."""
+class TokenStore(WatchedFile):
+    """The clients that have a fixed token (``tokens.json``)."""
 
     def __init__(self, home: Path) -> None:
-        self.path = gateway_dir(home) / "tokens.json"
-        self._stamp: tuple[int, int, int] | None = None
+        super().__init__(gateway_dir(home) / "tokens.json")
         self._clients: dict[str, Client] = {}
 
     def clients(self) -> list[Client]:
@@ -58,6 +58,10 @@ class TokenStore:
             raise ValidationFailed(
                 f"{label!r} is not a usable name for a client.",
                 hint="Use up to 40 lower-case letters, digits, dots, dashes and underscores.",
+            )
+        if label.startswith(OAUTH_PREFIX):
+            raise ValidationFailed(
+                f"Names that start with {OAUTH_PREFIX} are kept for OAuth logins."
             )
         self._refresh()
         if label in self._clients:
@@ -88,24 +92,11 @@ class TokenStore:
         self._save()
         return token
 
-    def _save(self) -> None:
-        write_private_json(
-            self.path, {"version": 1, "clients": [asdict(c) for c in self._clients.values()]}
-        )
-        self._stamp = None  # what counts is the file, so read it back
-
-    def _refresh(self) -> None:
-        try:
-            info = self.path.stat()
-        except FileNotFoundError:
-            self._stamp, self._clients = None, {}
-            return
-        stamp = (info.st_mtime_ns, info.st_size, info.st_ino)
-        if stamp == self._stamp:
-            return
-        data = read_private_json(self.path) or {}
+    def _load(self, data: dict[str, Any]) -> None:
         self._clients = {
             str(c["label"]): Client(str(c["label"]), str(c["digest"]), str(c["created_at"]))
             for c in data.get("clients", [])
         }
-        self._stamp = stamp
+
+    def _dump(self) -> dict[str, Any]:
+        return {"clients": [asdict(c) for c in self._clients.values()]}

@@ -37,7 +37,8 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 
 - `forge gateway`: MCP and REST over HTTP for clients that need a URL. Loopback by default; `--expose` with a
   tunnel program, a proxy address or a network address. Revocable tokens stored as digests, Host and Origin
-  checks, rate and size limits, an audit log, and a warning in `forge doctor` while it is exposed.
+  checks, rate and size limits, an audit log, and a warning in `forge doctor` while it is exposed. `--oauth`
+  adds an OAuth 2.1 login for clients that accept no fixed token, approved with a one-time code.
 
 - The `forge` command (alias `forgegui`): status, `init`, `doctor --fix`, `version`, `config`, `tools`,
   `call`, `serve`, `theme` and `completion`, with a stable `--json` envelope, documented exit codes,

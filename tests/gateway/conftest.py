@@ -13,7 +13,7 @@ from typing import Any
 import httpx2
 import pytest
 
-from forge_studio.gateway.server import Exposure, serve
+from forge_studio.gateway.server import Exposure, Started, serve
 from forge_studio.gateway.state import RunInfo, RunState
 from forge_studio.gateway.tokens import TokenStore
 from tests.conftest import make_settings
@@ -24,6 +24,7 @@ from tests.protocol.test_transports import free_port
 class Running:
     info: RunInfo
     token: str
+    login_code: str
     home: Path
     http: httpx2.AsyncClient  # sends no token by itself
     task: asyncio.Task[None]
@@ -49,20 +50,21 @@ def gateway(forge_home: Path) -> Gateway:
     @asynccontextmanager
     async def start(exposure: Exposure | None = None, **options: Any) -> AsyncIterator[Running]:
         settings = make_settings(forge_home, gateway={"port": free_port(), **options})
-        ready: asyncio.Future[tuple[RunInfo, str | None]] = asyncio.Future()
-        task = asyncio.create_task(
-            serve(settings, exposure or Exposure(), lambda *news: ready.set_result(news))
-        )
+        ready: asyncio.Future[Started] = asyncio.Future()
+        task = asyncio.create_task(serve(settings, exposure or Exposure(), ready.set_result))
         await asyncio.wait({task, ready}, return_when=asyncio.FIRST_COMPLETED)
         if not ready.done():
             await task  # raises what went wrong
-        info, token = ready.result()
+        started = ready.result()
+        info = started.info
         async with httpx2.AsyncClient(base_url=info.url, trust_env=False, timeout=30) as http:
             try:
-                yield Running(info, token or "", forge_home, http, task)
+                yield Running(
+                    info, started.new_token or "", started.login_code or "", forge_home, http, task
+                )
             finally:
                 if not task.done():
                     await asyncio.to_thread(RunState(forge_home).request_stop, info)
-                    await task
+                    await asyncio.wait_for(task, 20)
 
     return start

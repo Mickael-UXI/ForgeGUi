@@ -17,7 +17,9 @@ from forge_studio.config import ForgeSettings
 from forge_studio.context import AppContext
 from forge_studio.errors import GatewayError, InternalError, ValidationFailed
 from forge_studio.gateway.audit import AuditLog
+from forge_studio.gateway.grants import GrantStore, LoginCodes
 from forge_studio.gateway.guard import Guard
+from forge_studio.gateway.oauth import OAuthDoor, check_issuer
 from forge_studio.gateway.ratelimit import RateLimiter
 from forge_studio.gateway.rest import RestDoor
 from forge_studio.gateway.state import RunInfo, RunState
@@ -43,10 +45,23 @@ class Exposure:
     host: str = "127.0.0.1"
     tunnel: str | None = None
     public_url: str | None = None
+    oauth: bool = False
 
     @property
     def is_exposed(self) -> bool:
         return not is_loopback(self.host) or bool(self.tunnel or self.public_url)
+
+
+@dataclass(frozen=True)
+class Started:
+    """What the person who started the gateway must be told. The secrets are shown only now."""
+
+    info: RunInfo
+    new_token: str | None = None  # of the first client, when this start created it
+    login_code: str | None = None  # with OAuth
+
+
+Announce = Callable[[Started], None]
 
 
 def check_public_url(url: str) -> str:
@@ -132,20 +147,15 @@ def _listen(host: str, port: int) -> socket.socket:
     return listener
 
 
-def run_gateway(
-    settings: ForgeSettings, exposure: Exposure, announce: Callable[[RunInfo, str | None], None]
-) -> None:
+def run_gateway(settings: ForgeSettings, exposure: Exposure, announce: Announce) -> None:
     """Serve until Ctrl-C, SIGTERM or ``forge gateway stop``.
 
-    ``announce`` is called once, when the gateway can be reached. Its second argument is the token
-    of the first client, only when that client was created by this start.
+    ``announce`` is called once, when the gateway can be reached.
     """
     asyncio.run(serve(settings, exposure, announce))
 
 
-async def serve(
-    settings: ForgeSettings, exposure: Exposure, announce: Callable[[RunInfo, str | None], None]
-) -> None:
+async def serve(settings: ForgeSettings, exposure: Exposure, announce: Announce) -> None:
     home = settings.resolved_home
     state = RunState(home)
     other = state.current()
@@ -154,9 +164,11 @@ async def serve(
             f"A gateway is already running at {other.url} (process {other.pid}).",
             hint="Stop it first: forge gateway stop",
         )
+    if exposure.oauth and not exposure.tunnel:  # tunnels always give an https address
+        check_issuer(exposure.public_url or f"http://{exposure.host}")
     listener = _listen(exposure.host, settings.gateway.port)
     port = int(listener.getsockname()[1])
-    tokens = TokenStore(home)
+    tokens, codes = TokenStore(home), LoginCodes(home)
     audit = AuditLog(home, settings.gateway.audit_max_mb * 1_000_000)
     app, announce_address = build_guarded_app(settings, tokens, audit, port, exposure.host)
     server = _Server(
@@ -183,7 +195,8 @@ async def serve(
                 await serving
                 raise GatewayError("The gateway could not start; see the log.")
             await asyncio.sleep(0.02)
-        new_token = None if tokens.clients() else tokens.add(FIRST_CLIENT)
+        needs_token = not exposure.oauth and not tokens.clients()
+        new_token = tokens.add(FIRST_CLIENT) if needs_token else None
         public = exposure.public_url
         if exposure.tunnel:  # only now, when a token exists and the guard answers
             tunnel = Tunnel(exposure.tunnel, port)
@@ -191,15 +204,21 @@ async def serve(
         if public:
             announce_address(public)
         shown = "127.0.0.1" if is_loopback(exposure.host) else exposure.host
+        local_url = f"http://{shown}:{port}"
+        login_code = None
+        if exposure.oauth:
+            hosts = settings.gateway.oauth_redirect_hosts
+            app.open_login(OAuthDoor(public or local_url, GrantStore(home), codes, audit, hosts))
+            login_code = codes.create()
         info = RunInfo(
-            run_id=new_ulid(), pid=os.getpid(), started_at=now_iso(), url=f"http://{shown}:{port}",
+            run_id=new_ulid(), pid=os.getpid(), started_at=now_iso(), url=local_url,
             public_url=public, tunnel=exposure.tunnel, exposed=exposure.is_exposed,
-            profile=settings.gateway.profile,
+            profile=settings.gateway.profile, oauth=exposure.oauth,
         )  # fmt: skip
         state.publish(info)
         published = True
         audit.write("started", url=info.url, public_url=public, tunnel=exposure.tunnel)
-        announce(info, new_token)
+        announce(Started(info, new_token, login_code))
         while not (stop.is_set() or serving.done() or state.stop_requested(info.run_id)):
             if tunnel is not None and not tunnel.running:
                 raise GatewayError(f"{tunnel.kind.name} stopped, so the gateway stopped too.")
@@ -216,6 +235,7 @@ async def serve(
         if published:
             audit.write("stopped")
             state.clear()
+        codes.clear()
 
 
 def _stop_on_signals(stop: asyncio.Event) -> None:

@@ -33,11 +33,36 @@ Over REST, tools marked `destructive`, `network` or `costly` answer 409 until th
 
 | Command | What it does |
 |---|---|
-| `forge gateway list-clients` | who has a token, and their last call |
+| `forge gateway list-clients` | who has access, and their last call |
 | `forge gateway add-client NAME` | a separate token, so one client can be removed without the others |
 | `forge gateway rotate-token NAME` | a new token; the old one stops working at once |
 | `forge gateway remove-client NAME` | no more access, at once |
 | `forge gateway status` | is it running, where, and can other machines reach it |
+
+## Clients that must log in (OAuth)
+
+Some hosted clients accept no fixed token, only an OAuth login. `--oauth` adds that. It needs an `https`
+address (a tunnel or `--public-url`), or this machine for a test:
+
+```bash
+forge gateway start --expose --oauth --public-url https://forge.example.com
+```
+
+1. Give the client the address that ends in `/mcp`. It finds everything else itself and registers.
+2. Your browser opens Forge's own page. It names the client and the site you go back to.
+3. Type the **login code** from the terminal and choose Allow. A code works once, for ten minutes;
+   `forge gateway login-code` makes a new one. Nobody gets in without it.
+
+- A login may only send you back to `chatgpt.com` or this computer. Add other sites to
+  `gateway.oauth_redirect_hosts`.
+- Access lasts one hour and renews itself for up to 30 days without use. OAuth tokens open `/mcp` only, not `/v1`.
+- They belong to one address. With a new address (cloudflared's quick tunnels get one at every start) the
+  client has to be connected again; a fixed name avoids that.
+- `forge gateway list-clients` shows logins as `oauth`; `forge gateway remove-client NAME` ends one at once.
+
+Supported: OAuth 2.1 authorization code with PKCE (S256), dynamic client registration, rotating refresh
+tokens, revocation, resource indicators and the `iss` parameter. Not supported: client ID metadata documents,
+because the gateway would have to fetch addresses that strangers choose.
 
 ## Reaching it from other machines
 
@@ -73,7 +98,7 @@ one of the other two.
 
 ## What protects it
 
-- Every request needs a token, on loopback too. Tokens in the address are ignored.
+- Every request needs a token, on loopback too (with `--oauth`, the login pages do not). Tokens in the address are ignored.
 - The `Host` header must be one of the gateway's own names (protects against DNS rebinding), and requests
   with an unknown `Origin` are refused. There are no CORS headers, so no web page can read an answer.
 - 120 requests a minute for each client, 40 at once; larger bodies than 4 MB are refused. Refused requests

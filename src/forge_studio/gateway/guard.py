@@ -9,6 +9,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from forge_studio.gateway.audit import AuditLog
+from forge_studio.gateway.oauth import LOGIN_PATH, OAuthDoor
 from forge_studio.gateway.ratelimit import RateLimiter
 from forge_studio.gateway.tokens import TokenStore
 from forge_studio.mcp_adapter.http_security import identify
@@ -18,6 +19,7 @@ Send = Callable[[MutableMapping[str, Any]], Awaitable[None]]
 App = Callable[..., Awaitable[None]]
 
 OPEN_PATHS = frozenset({"/healthz"})
+MCP_PATH = "/mcp"
 LOOPBACK_NAMES = ("127.0.0.1", "localhost", "[::1]")
 # Refused requests are cheap to send, so each address may cause only a few audit lines a minute.
 REFUSALS_PER_MINUTE = 20
@@ -66,7 +68,12 @@ class Guard:
         self._refusals = RateLimiter(REFUSALS_PER_MINUTE, REFUSALS_PER_MINUTE)
         self._hosts = {f"{name}:{port}" for name in LOOPBACK_NAMES}
         self._any_ip = any_ip
+        self._door: OAuthDoor | None = None
         self._origins = {origin_of(origin) for origin in allowed_origins}
+
+    def open_login(self, door: OAuthDoor) -> None:
+        """Let clients log in with OAuth as well. Its pages need no token, the rest still does."""
+        self._door = door
 
     def allow_url(self, url: str) -> None:
         """Answer under a public address too (a tunnel's, or the one of a reverse proxy)."""
@@ -91,27 +98,43 @@ class Guard:
             await self._refuse(send, address, 421, "WRONG_HOST", "Unknown Host header.")
             return
         origin = headers.get("origin")
-        if origin is not None and origin.lower() not in self._origins:
+        door = self._door if self._door and scope["path"] in self._door.paths else None
+        # The login page sends its form to itself; browsers name the page's own address then.
+        own_page = door is not None and scope["path"] == LOGIN_PATH and origin == door.origin
+        if origin is not None and origin.lower() not in self._origins and not own_page:
             await self._refuse(
                 send, address, 403, "ORIGIN_NOT_ALLOWED", "This web page may not call the gateway."
             )
             return
-        if scope["path"] in OPEN_PATHS:
+        if door is not None or scope["path"] in OPEN_PATHS:
             if not await self._limited(send, f"open:{address}"):
-                await self._app(scope, receive, send)
+                await (door.app if door else self._app)(scope, receive, send)
             return
         scheme, _, credential = headers.get("authorization", "").partition(" ")
-        client = self._tokens.verify(credential.strip()) if scheme.lower() == "bearer" else None
-        if client is None:
+        label = self._identify(scope["path"], scheme.lower(), credential.strip())
+        if label is None:
             await self._refuse(
                 send, address, 401, "UNAUTHORIZED", "Missing or invalid bearer token.",
-                {"www-authenticate": 'Bearer realm="forge-gateway"'},
+                {"www-authenticate": self._challenge()},
             )  # fmt: skip
             return
-        if await self._limited(send, f"client:{client.label}"):
+        if await self._limited(send, f"client:{label}"):
             return
-        identify(scope, client.label)  # type: ignore[arg-type]
+        identify(scope, label)  # type: ignore[arg-type]
         await self._app(scope, receive, send)
+
+    def _identify(self, path: str, scheme: str, credential: str) -> str | None:
+        if scheme != "bearer":
+            return None
+        client = self._tokens.verify(credential)
+        if client is not None:
+            return client.label
+        if self._door is not None and path == MCP_PATH:  # OAuth tokens are for this address only
+            return self._door.verify(credential)
+        return None
+
+    def _challenge(self) -> str:
+        return self._door.challenge if self._door else 'Bearer realm="forge-gateway"'
 
     async def _limited(self, send: Send, key: str) -> bool:
         wait = self._limiter.take(key)

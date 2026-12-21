@@ -16,7 +16,7 @@ The `forge` command and the client adapters exist; still to come, in this order:
 
 | Hub phase | Planned |
 |---|---|
-| 3 | OAuth for the gateway and the ChatGPT steps |
+| 3 | Guided steps for ChatGPT |
 | 4 | Pipelines, import, texture conversion, scene helpers, engine bundles, observability tools |
 | 5 | Skill pack with validator, exporters and evaluations; `forge_list_skills` and `forge_get_skill`; a `character` tool profile once rigging tools exist |
 | 6 | Full-screen terminal dashboard, optional agent loop |

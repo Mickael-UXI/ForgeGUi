@@ -118,7 +118,7 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 | VS Code | Format verified: real program 1.151.1 writes the same file; starting the server in the editor was not tried | manual run of `code --add-mcp` in an empty profile |
 | Claude Desktop | Format verified from documents and programs; **the application was never run** | `docs/clients/README.md`, `test_user_paths_per_system` |
 | Cursor, Windsurf | Implemented, **UNVERIFIED**; needs `--allow-unverified` | only a third party's reader was seen |
-| ChatGPT | Planned: it accepts only OAuth or no login, and the gateway has only tokens so far | |
+| ChatGPT | The gateway has the OAuth login it needs; guided steps are planned; **never tried with ChatGPT** | |
 | All of them on macOS and Windows | Implemented, unverified | our side (paths, editing, handshake) is tested on GitHub's macOS and Windows runners; the clients themselves ran only on Linux |
 
 | Feature | Status | Proof |
@@ -139,6 +139,9 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 | Audit log: who, what, outcome; no arguments or tokens; cannot be forged; rotates | Verified | same files |
 | MCP through the official SDK client; REST door; served OpenAPI document is valid | Verified | `tests/gateway/test_rest_and_mcp.py` |
 | `forge gateway` commands, opt-in for exposure, clean stop by command and signal | Verified on Linux | `tests/cli/test_gateway.py` |
+| OAuth login: discovery, registration, PKCE, login page, tokens | Verified with the official MCP SDK client on this machine | `test_the_official_client_finds_its_way_and_logs_in` |
+| OAuth abuse: foreign redirects, guessed or reused codes, replayed refresh tokens, other addresses, scripts in names, floods of registrations | Verified | `tests/gateway/test_oauth.py` |
+| The login page in a real browser: wrong code, right code, way back to the client | Verified by hand in Chromium on Linux, 2026-12-21 | headers and form also in `tests/gateway/test_oauth.py` |
 | Tunnels with `cloudflared`, `tailscale`, `ngrok` | Implemented, **UNVERIFIED** | written from source code (for ngrok: pyngrok's), tested with stand-ins; no real tunnel was opened |
 | Behind a real reverse proxy with TLS | **UNVERIFIED** | only the Host header of one was tested |
 

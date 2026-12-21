@@ -28,11 +28,19 @@ class RateLimiter:
 
     def take(self, key: str) -> int:
         """Use one request. Returns 0 when it is allowed, else the seconds to wait."""
-        now = self._clock()
-        level, seen = self._buckets.pop(key, (self._burst, now))
-        level = min(self._burst, level + (now - seen) * self._rate)
-        allowed = level >= 1
-        self._buckets[key] = (level - 1 if allowed else level, now)
+        level, wait = self._level(key)
+        self._buckets.pop(key, None)  # so it becomes the most recent
+        self._buckets[key] = (level if wait else level - 1, self._clock())
         while len(self._buckets) > self._max_keys:
             self._buckets.popitem(last=False)
-        return 0 if allowed else max(1, math.ceil((1 - level) / self._rate))
+        return wait
+
+    def wait(self, key: str) -> int:
+        """The seconds to wait, without using a request."""
+        return self._level(key)[1]
+
+    def _level(self, key: str) -> tuple[float, int]:
+        now = self._clock()
+        level, seen = self._buckets.get(key, (self._burst, now))
+        level = min(self._burst, level + (now - seen) * self._rate)
+        return level, 0 if level >= 1 else max(1, math.ceil((1 - level) / self._rate))

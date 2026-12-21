@@ -13,7 +13,9 @@ from forge_studio.cli.runner import CliError, Outcome, command, json_document, w
 from forge_studio.cli.runtime import CliState
 
 if TYPE_CHECKING:
+    from forge_studio.gateway.grants import GrantStore
     from forge_studio.gateway.state import RunInfo
+    from forge_studio.gateway.tokens import TokenStore
 
 ClientArgument = Annotated[str, typer.Argument(help="The client's name, see list-clients.")]
 
@@ -39,6 +41,13 @@ def _show_token(state: CliState, label: str, token: str) -> None:
     state.console.print(f"  {token}", markup=False, soft_wrap=True)
 
 
+def _show_login_code(state: CliState, code: str) -> None:
+    state.console.print(
+        "Login code for the page your AI client opens (works once, for 10 minutes):", markup=False
+    )
+    state.console.print(f"  {code}", markup=False)
+
+
 def _describe(info: RunInfo) -> dict[str, Any]:
     base = info.public_url or info.url
     return {
@@ -50,6 +59,7 @@ def _describe(info: RunInfo) -> dict[str, Any]:
         "tunnel": info.tunnel,
         "exposed": info.exposed,
         "profile": info.profile,
+        "oauth": info.oauth,
         "pid": info.pid,
         "started_at": info.started_at,
     }
@@ -57,7 +67,7 @@ def _describe(info: RunInfo) -> dict[str, Any]:
 
 def _print_info(state: CliState, data: dict[str, Any]) -> None:
     rows = [("MCP", data["mcp_url"]), ("REST", data["rest_url"]), ("OpenAPI", data["openapi_url"]),
-            ("Tools shown", data["profile"]),
+            ("Tools shown", data["profile"]), ("OAuth login", "on" if data["oauth"] else "off"),
             ("Reachable from", "OTHER MACHINES" if data["exposed"] else "this machine only")]  # fmt: skip
     for name, value in rows:
         state.console.print(f"{name + ':':<16}{value}", markup=False, soft_wrap=True)
@@ -87,6 +97,10 @@ def _register_run(group: typer.Typer) -> None:
         public_url: Annotated[
             str | None, typer.Option(help="The https address of your own proxy or tunnel.")
         ] = None,
+        oauth: Annotated[
+            bool,
+            typer.Option("--oauth", help="Let clients log in with OAuth, as ChatGPT needs."),
+        ] = False,
         host: Annotated[str | None, typer.Option(help="Address to listen on (127.0.0.1).")] = None,
         port: Annotated[int | None, typer.Option(min=1, max=65535, help="Port (8766).")] = None,
         profile: Annotated[
@@ -96,7 +110,13 @@ def _register_run(group: typer.Typer) -> None:
         json_out: JsonOption = False,
     ) -> Outcome:
         """Start the gateway and keep it running until Ctrl-C or `forge gateway stop`."""
-        from forge_studio.gateway.server import Exposure, check_public_url, run_gateway
+        from forge_studio.gateway.server import (
+            FIRST_CLIENT,
+            Exposure,
+            Started,
+            check_public_url,
+            run_gateway,
+        )
         from forge_studio.logging_setup import setup_logging
         from forge_studio.mcp_adapter.http_security import is_loopback
 
@@ -108,6 +128,7 @@ def _register_run(group: typer.Typer) -> None:
             settings.gateway.host,
             tunnel.value if tunnel else None,
             check_public_url(public_url) if public_url else None,
+            oauth,
         )
         _check_exposure(state, exposure.is_exposed, expose, yes)
         if exposure.is_exposed and not is_loopback(exposure.host):
@@ -117,15 +138,18 @@ def _register_run(group: typer.Typer) -> None:
         chosen = settings.logging if "logging" in state.overrides else quiet
         setup_logging(chosen, settings.resolved_home / "logs")
 
-        def announce(info: RunInfo, token: str | None) -> None:
-            data = _describe(info) | {"new_token": token}
+        def announce(started: Started) -> None:
+            token, code = started.new_token, started.login_code
+            data = _describe(started.info) | {"new_token": token, "login_code": code}
             if state.json_mode:
                 document = json_document("gateway start", Outcome(data=data))
                 write_json(document, keep_secrets=True)  # the one time the token is shown
                 return
             _print_info(state, data)
             if token:
-                _show_token(state, "default", token)
+                _show_token(state, FIRST_CLIENT, token)
+            if code:
+                _show_login_code(state, code)
             state.console.print("Stop with Ctrl-C or `forge gateway stop`.", markup=False)
 
         run_gateway(settings, exposure, announce)
@@ -150,6 +174,28 @@ def _register_run(group: typer.Typer) -> None:
         return Outcome(
             data={"stopped": True, "url": info.url},
             human=lambda st: st.console.print("The gateway has stopped."),
+        )
+
+    @group.command("login-code")
+    @command("gateway login-code")
+    def login_code(ctx: typer.Context, json_out: JsonOption = False) -> Outcome:
+        """Make a new one-time code for the OAuth login page. The previous code ends."""
+        from forge_studio.errors import GatewayError
+        from forge_studio.gateway.grants import LoginCodes
+        from forge_studio.gateway.state import RunState
+
+        home = ctx.obj.load_config().settings.resolved_home
+        info = RunState(home).current()
+        if info is None or not info.oauth:
+            raise GatewayError(
+                "No gateway with OAuth is running.",
+                hint="Start it with --oauth: forge gateway start --expose --oauth --tunnel NAME",
+            )
+        code = LoginCodes(home).create()
+        return Outcome(
+            data={"login_code": code},
+            human=lambda st: _show_login_code(st, code),
+            keep_secrets=True,
         )
 
     @group.command("status")
@@ -202,10 +248,15 @@ def _check_exposure(state: CliState, exposed: bool, expose: bool, yes: bool) -> 
 
 
 def _register_clients(group: typer.Typer) -> None:
-    def store(ctx: typer.Context) -> Any:
+    def store(ctx: typer.Context) -> TokenStore:
         from forge_studio.gateway.tokens import TokenStore
 
         return TokenStore(ctx.obj.load_config().settings.resolved_home)
+
+    def grants(ctx: typer.Context) -> GrantStore:
+        from forge_studio.gateway.grants import GrantStore
+
+        return GrantStore(ctx.obj.load_config().settings.resolved_home)
 
     def with_token(label: str, token: str) -> Outcome:
         return Outcome(
@@ -217,29 +268,34 @@ def _register_clients(group: typer.Typer) -> None:
     @group.command("list-clients")
     @command("gateway list-clients")
     def list_clients(ctx: typer.Context, json_out: JsonOption = False) -> Outcome:
-        """Show who has a token and when they last ran a tool. Tokens cannot be shown again."""
+        """Show who may use the gateway and when they last ran a tool."""
         from forge_studio.gateway.audit import AuditLog
 
-        clients = store(ctx).clients()
+        logins = grants(ctx).all()
+        access = [(c.label, "token", c.created_at) for c in store(ctx).clients()]
+        access += [(g.label, "oauth", g.created_at) for g in logins]
         last = AuditLog(ctx.obj.load_config().settings.resolved_home).last_calls()
         rows = [
             {
-                "client": c.label,
-                "created_at": c.created_at,
-                "last_call_at": last.get(c.label, {}).get("time"),
-                "last_tool": last.get(c.label, {}).get("tool"),
+                "client": label,
+                "access": how,
+                "created_at": created_at,
+                "last_call_at": last.get(label, {}).get("time"),
+                "last_tool": last.get(label, {}).get("tool"),
             }
-            for c in clients
+            for label, how, created_at in access
         ]
 
         def human(state: CliState) -> None:
             from forge_studio.cli.ui.widgets import make_table
 
             if not rows:
-                state.console.print("No client has a token yet. `forge gateway start` makes one.")
+                state.console.print(
+                    "No client has access yet. `forge gateway start` makes a token."
+                )
                 return
             cells = [[str(value or "-") for value in row.values()] for row in rows]
-            columns = ("Client", "Token created", "Last call", "Last tool")
+            columns = ("Client", "Access", "Since", "Last call", "Last tool")
             state.console.print(make_table(state, columns, cells))
 
         return Outcome(data={"clients": rows}, human=human)
@@ -262,7 +318,8 @@ def _register_clients(group: typer.Typer) -> None:
     @command("gateway remove-client")
     def remove_client(ctx: typer.Context, client: ClientArgument, json_out: JsonOption = False) -> Outcome:  # fmt: skip
         """Take a client's access away at once."""
-        store(ctx).remove(client)
+        if not grants(ctx).remove(client):
+            store(ctx).remove(client)
         return Outcome(
             data={"client": client, "removed": True},
             human=lambda st: st.console.print(f"{client} has no access any more.", markup=False),

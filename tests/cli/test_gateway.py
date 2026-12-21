@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import signal
 import subprocess
 import sys
@@ -131,6 +132,24 @@ def test_a_real_run_from_start_to_stop(forge: Forge, cli_env: Path) -> None:
     assert token.startswith("fgw_") and token not in err
     log = home / "logs" / "forge-studio.log"
     assert not log.exists() or token not in log.read_text(encoding="utf-8")
+
+
+def test_a_login_code_needs_a_gateway_with_oauth(forge: Forge, cli_env: Path) -> None:
+    refused = forge("gateway", "login-code")
+    assert refused.code == 1 and "--oauth" in refused.err
+    info = RunInfo("r1", 1, "now", "http://127.0.0.1:1", None, None, False, "core", oauth=True)
+    RunState(cli_env / "home").publish(info)
+    first = forge("gateway", "login-code", "--json").json["data"]["login_code"]
+    second = forge("gateway", "login-code")
+    assert re.search(r"\b[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}\b", second.out)
+    assert first not in second.out
+
+
+def test_oauth_without_https_is_refused_before_anything_starts(forge: Forge) -> None:
+    result = forge(
+        "gateway", "start", "--expose", "--yes", "--oauth", "--public-url", "http://10.0.0.5"
+    )
+    assert result.code == 2 and "https" in result.err
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="signals")

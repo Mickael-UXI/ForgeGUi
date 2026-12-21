@@ -19,7 +19,7 @@ from forge_studio.logging_setup import get_logger
 from forge_studio.mcp_adapter.http_security import BearerAuthMiddleware, validate_bind
 from forge_studio.mcp_adapter.resources import register_prompts, register_resources
 from forge_studio.mcp_adapter.tool_binding import build_tool
-from forge_studio.tools.registry import discover_tools
+from forge_studio.profiles import tools_in
 
 log = get_logger("server")
 
@@ -29,6 +29,10 @@ INSTRUCTIONS = (
     "All geometry is procedural (no AI generation yet). Units are metres, Z-up. "
     "Start with forge_server_info and forge_check_blender if unsure what is available; "
     "read forge://docs/tool-guide for the workflow. Always use object names that tools return."
+)
+HIDDEN_TOOLS = (
+    " You see the {profile!r} part of the tools. When none fits, call forge_search_tools; it also "
+    "finds tools that are not listed, and forge_call_tool runs them."
 )
 
 
@@ -42,6 +46,12 @@ def build_server(
     ``on_stopped`` runs after all cleanup (jobs, worker, database) has finished.
     """
 
+    profile = settings.tools.profile
+    listed = tools_in(profile)
+    instructions = INSTRUCTIONS
+    if profile != "full":
+        instructions += HIDDEN_TOOLS.format(profile=profile)
+
     live: list[AppContext] = []  # filled by the lifespan; resources read it (no module globals)
 
     def get_app() -> AppContext:
@@ -53,7 +63,7 @@ def build_server(
     async def lifespan(_server: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
         app = AppContext(settings, backend)
         live.append(app)
-        log.info("server ready", extra={"tools": len(discover_tools()), "home": str(app.home)})
+        log.info("server ready", extra={"tools": len(listed), "home": str(app.home)})
         try:
             yield app
         finally:
@@ -66,10 +76,10 @@ def build_server(
     server: MCPServer[AppContext] = MCPServer(
         SERVER_NAME,
         title="Forge Studio MCP",
-        description="Open-source 3D creation toolkit for Claude, backed by headless Blender.",
-        instructions=INSTRUCTIONS,
+        description="Open-source 3D creation toolkit for AI assistants, backed by headless Blender.",
+        instructions=instructions,
         version=__version__,
-        tools=[build_tool(definition) for definition in discover_tools()],
+        tools=[build_tool(definition) for definition in listed],
         lifespan=lifespan,
         log_level=settings.logging.level,
     )

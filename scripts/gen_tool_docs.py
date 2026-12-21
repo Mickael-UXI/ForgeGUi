@@ -21,6 +21,7 @@ from forge_studio.tools.registry import ToolDefinition, discover_tools
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "tools"
 GROUP_TITLES = {
+    "meta": "Discovery",
     "system": "System",
     "project": "Projects and assets",
     "modeling": "Modeling",

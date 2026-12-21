@@ -11,6 +11,9 @@ forge connect claude-desktop
 `forge connect` starts the server once to see that it answers, shows the exact difference, asks, makes
 a backup and then writes. Run it again at any time: when nothing has to change, nothing is written.
 
+A new connection shows the short `core` list of tools; `--profile game` or `--profile full` shows more, and the AI can
+reach the hidden ones either way ([tool profiles](../tool-profiles.md)).
+
 ## Clients
 
 | Client | Name to use | File it uses | `--project` | Format |

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 
 from forge_studio.backends.base import BlenderBackend
 from forge_studio.backends.headless import HeadlessBackend
@@ -22,6 +23,7 @@ from forge_studio.services.render_service import RenderService
 from forge_studio.services.scene_service import SceneService
 from forge_studio.services.snapshot_service import SnapshotService
 from forge_studio.services.uv_service import UVService
+from forge_studio.tools.registry import ToolCallEvent
 
 log = get_logger("context")
 
@@ -34,6 +36,7 @@ class AppContext:
         self.home = settings.resolved_home
         self.home.mkdir(parents=True, exist_ok=True)
         self.started_at = time.time()
+        self.on_tool_call: Callable[[ToolCallEvent], None] | None = None  # set by the gateway
         self.policy = PathPolicy([self.home, *settings.import_dirs, *settings.export_dirs])
         self.limits = Limits(settings.limits)
 

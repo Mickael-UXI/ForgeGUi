@@ -110,12 +110,17 @@ def test_a_real_terminal_gets_the_banner_colour_and_prompts(
     assert "mono" in next((tmp_path / "cfg").rglob("forge.toml")).read_text()
 
 
-async def test_forge_serve_speaks_mcp_on_stdio(env: dict[str, str], tmp_path: Path) -> None:
+@pytest.mark.parametrize("profile", ["full", "core"])
+async def test_forge_serve_speaks_mcp_on_stdio(
+    env: dict[str, str], tmp_path: Path, profile: str
+) -> None:
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
 
+    from forge_studio.profiles import tools_in
+
     params = StdioServerParameters(
-        command=ENTRY[0], args=[*ENTRY[1:], "serve"], env=env, cwd=tmp_path
+        command=ENTRY[0], args=[*ENTRY[1:], "serve", "--profile", profile], env=env, cwd=tmp_path
     )
     # errlog is explicit: its default is whatever sys.stderr was when `mcp` was first imported.
     with (tmp_path / "server.log").open("w") as errlog:
@@ -124,8 +129,13 @@ async def test_forge_serve_speaks_mcp_on_stdio(env: dict[str, str], tmp_path: Pa
             ClientSession(read, write) as session,
         ):
             await session.initialize()
-            tools = await session.list_tools()
-            assert len(tools.tools) >= 52
+            shown = {t.name for t in (await session.list_tools()).tools}
+            assert shown == {t.name for t in tools_in(profile)}
+            if profile == "core":
+                assert "forge_material_library_list" not in shown
+                hidden = {"name": "forge_material_library_list", "arguments": {}}
+                result = await session.call_tool("forge_call_tool", hidden)
+                assert not result.is_error, result.content
 
 
 @pytest.mark.skipif(

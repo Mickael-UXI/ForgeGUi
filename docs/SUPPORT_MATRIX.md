@@ -15,13 +15,16 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 | Server on Python 3.11 / 3.12 / 3.13 | Verified | full suite on 3.13.18 with both launchers: 1077 passed, 1 skipped (the legacy no-node-tree bake test, which only runs on Blender 4.0); on 3.11.18 with the binary launcher only (no `bpy` wheel there): 705 passed, 5 skipped (the five modules that need `bpy`); on 3.12.3 only the no-Blender run below was repeated for Phase 2 |
 | Blender 4.0.2 binary launcher | Verified | `tests/blender/*` parametrised `[binary]`, `scripts/smoke_test.py --mode binary` |
 | `bpy` 5.3.1 module launcher | Verified | `tests/blender/*` parametrised `[bpy]`, `scripts/smoke_test.py --mode bpy` |
-| Blender 4.2 - 4.5 and official 5.x binaries | Implemented, unverified | no such binary was available; range is the documented target |
+| Official Blender 4.2.0 and 4.5.0 binaries (Linux) | Verified | [CI run](https://github.com/Mickael-UXI/ForgeGUi/actions/runs/50910232653) of commit `a1559bf`: full suite with the archives from blender.org, 893 passed, 11 skipped on each; `scripts/smoke_test.py --mode binary` passed on each |
+| Ubuntu's Blender 5.0.1 package | Verified, except FBX | same run: 891 passed, 13 skipped. That package's FBX add-on is incomplete, so FBX export is refused with `UNSUPPORTED_FORMAT` |
+| Blender 4.3, 4.4 and official 5.x binaries | Implemented, unverified | not run |
 | Worker on Blender's bundled Python 3.10 / 3.11 | Implemented, unverified | code avoids newer syntax; not run on those interpreters |
 | Linux | Verified | everything above |
-| macOS, Windows | Implemented, unverified | path/launcher code and docs exist; no machine available. CI matrix is written, not executed |
+| macOS, Windows without Blender | Verified on GitHub's runners, Python 3.11 - 3.13 | [CI run](https://github.com/Mickael-UXI/ForgeGUi/actions/runs/50910232653) of commit `a1559bf`: `pytest -m "not blender"`, macOS 664 passed, 11 skipped; Windows 656 passed, 19 skipped |
+| macOS, Windows with a real Blender | Implemented, unverified | no machine or CI job with Blender for them |
 | Docker image / compose | Implemented, unverified | `Dockerfile`, `docker-compose.yml`: **never built** (no Docker daemon available). The compose server settings were checked against the real config loader |
 | Built wheel installs and runs outside the repo | Verified | wheel built with `python -m build`, installed into a clean 3.12 venv, `doctor` and `scripts/smoke_test.py --mode binary` passed from a different directory |
-| GitHub Actions workflows | Implemented, unverified | `.github/workflows/*.yml` parse as YAML and every command they run was run locally; the workflows themselves have never executed |
+| GitHub Actions workflows | `ci.yml` verified; others not | [CI run](https://github.com/Mickael-UXI/ForgeGUi/actions/runs/50910232653) of commit `a1559bf`: all 16 jobs succeeded |
 | Test suite without any Blender (CI's no-Blender job) | Verified | `pytest -m "not blender"` on Python 3.12 with `blender` off `PATH` and no `bpy`: 479 passed, 5 skipped (the modules that need `bpy` skip themselves) |
 | `pre-commit` hooks | Verified | `pre-commit run --all-files` (ruff, ruff format, mypy --strict, docs check) |
 
@@ -34,7 +37,9 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 | Streamable HTTP on 127.0.0.1 with bearer token | Verified | `test_http_requires_the_bearer_token`, `test_http_full_session_with_the_sdk_client` |
 | Refuses `0.0.0.0` without opt-in and token | Verified | `test_http_refuses_to_listen_on_all_interfaces`, `tests/unit/test_discovery_and_http_security.py` |
 | DNS-rebinding protection (foreign Host header) | Verified | `test_http_requires_the_bearer_token` |
-| 52 tools: strict schemas, annotations, output schemas | Verified | `tests/protocol/test_inmemory.py` (including a committed schema snapshot); `tests/unit/test_tool_registry.py` pins the exact tool set |
+| 58 tools: strict schemas, annotations, output schemas | Verified | `tests/protocol/test_inmemory.py` (including a committed schema snapshot); `tests/unit/test_tool_registry.py` pins the exact tool set |
+| Tool profiles; hidden tools are found, explained and run with the same checks | Verified | `tests/unit/test_profiles_and_planner.py`, `test_forge_serve_speaks_mcp_on_stdio[core]`; that a short list makes a model choose better was not measured |
+| Rule-based pipeline planner recommends only real tools | Verified | `test_the_planner_only_recommends_real_tools` |
 | Progress notifications | Verified | `test_tools_work_through_the_protocol_with_progress` |
 | Resources (2 + 2 templates) and prompts (2) | Verified | `test_resources_and_prompts_are_exposed`, `test_resources_reflect_real_state` |
 | JSON-string arguments tolerated (client quirk) | Verified | `test_json_string_arguments_are_tolerated` |
@@ -112,12 +117,12 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 | Claude Desktop | Format verified from documents and programs; **the application was never run** | `docs/clients/README.md`, `test_user_paths_per_system` |
 | Cursor, Windsurf | Implemented, **UNVERIFIED**; needs `--allow-unverified` | only a third party's reader was seen |
 | ChatGPT | Planned (needs the remote gateway) | |
-| All of them on macOS and Windows | Implemented, unverified | paths are tested for all three systems, programs only on Linux |
+| All of them on macOS and Windows | Implemented, unverified | our side (paths, editing, handshake) is tested on GitHub's macOS and Windows runners; the clients themselves ran only on Linux |
 
 | Feature | Status | Proof |
 |---|---|---|
 | Only our entry changes; comments, layout, line ends, byte-order mark kept; idempotent | Verified | property tests in `tests/clients/test_editors.py`, `test_the_whole_life_of_a_connection` |
-| Backup with the same permissions, symlinks kept, restore, refusal of broken files | Verified on Linux | `test_permissions_and_symlinks_are_kept_and_backups_are_private`, `test_a_file_that_cannot_be_read_is_never_touched` |
+| Backup with the same permissions, symlinks kept, restore, refusal of broken files | Verified on Linux and macOS | `test_permissions_and_symlinks_are_kept_and_backups_are_private`, `test_a_file_that_cannot_be_read_is_never_touched` |
 | Real `initialize` + `tools/list` before anything is written | Verified | `tests/clients/test_handshake.py`, `test_nothing_is_written_when_the_server_does_not_answer` |
 | Other programs' secrets hidden in the difference | Verified for common names and token shapes | `test_the_diff_never_shows_other_programs_secrets` |
 | Third-party adapters through entry points | Verified | `test_plugins_can_add_clients_but_not_replace_or_break_ours` |
@@ -126,7 +131,7 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 
 | Feature | Status | Proof |
 |---|---|---|
-| `init`, `doctor`, `version`, `config`, `tools`, `call`, `theme`, `completion`, bare `forge` | Verified on Linux | `tests/cli/test_commands.py`; with real Blender on both launchers: `test_calls_build_one_scene_across_processes`, `test_doctor_starts_a_real_worker` |
+| `init`, `doctor`, `version`, `config`, `tools`, `call`, `theme`, `completion`, bare `forge` | Verified on Linux; without Blender also on macOS and Windows runners | `tests/cli/test_commands.py`; with real Blender on both launchers: `test_calls_build_one_scene_across_processes`, `test_doctor_starts_a_real_worker` |
 | `forge serve` answers a real MCP client over stdio | Verified | `test_forge_serve_speaks_mcp_on_stdio` |
 | `--json`: one document, stable envelope, on every command; documented exit codes | Verified | `test_json_is_one_document_with_the_stable_envelope`, `test_errors_have_a_code_a_hint_and_an_exit_code`, `test_exit_code_table_is_documented` |
 | Colour, `NO_COLOR`, `FORCE_COLOR`, dumb terminals, pipes, ASCII fallback, `--plain` | Verified by rule tests and in a Linux pseudo-terminal | `tests/cli/test_terminal.py`, `test_a_real_terminal_gets_the_banner_colour_and_prompts` |

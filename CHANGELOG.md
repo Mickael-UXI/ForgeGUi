@@ -43,11 +43,15 @@ while the version is 0.x the tool contract may still change (breaking changes ar
   only Forge's entry changes. More clients can be added by plugins.
 - Backups of other programs' files now keep the original's permissions, and symlinked files stay symlinks.
 - `forge_open_project` also accepts the project's display name, not only its id or slug.
+- Tool profiles (`core`, `modeling`, `game`, `scene`, `full`): `forge connect --profile`, `forge serve --profile`,
+  `FORGE_TOOL_PROFILE`. New connections show `core`; everything else keeps showing all tools.
+- 6 discovery tools (58 in total): `forge_describe_capabilities`, `forge_search_tools`, `forge_explain_tool`,
+  `forge_recommend_pipeline`, `forge_get_workspace_state` and `forge_call_tool`, which runs a tool the profile hides.
 - New dependencies: `typer`, `rich`, `tomlkit`. New `[cli]` configuration section.
 
 ### Known limitations
-- Verified on Linux with Blender 4.0.2 (binary) and `bpy` 5.3.1 only; macOS, Windows, Blender 4.2-4.5
-  and official 5.x binaries are untested. See `docs/SUPPORT_MATRIX.md`.
+- With Blender, verified on Linux only (4.0.2, 4.2.0, 4.5.0, Ubuntu's 5.0.1 and `bpy` 5.3.1). On macOS and Windows only
+  the parts that do not need Blender are tested. See `docs/SUPPORT_MATRIX.md`.
 - Procedural generation only; no AI providers yet.
 - QC profiles are heuristic starting points, not engine limits; engine-specific profiles are Phase 3.
 - What Phase 2 leaves out is listed in `docs/ROADMAP.md`.

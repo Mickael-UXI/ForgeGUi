@@ -1,6 +1,7 @@
 # Installation on macOS
 
-> **Not verified.** No macOS machine was available while this was written. The steps follow the
+> **Not verified with a real Blender.** CI runs the tests that do not need Blender on macOS; no macOS machine with
+> Blender was available. The steps follow the
 > same code paths as Linux (path discovery for `/Applications/Blender.app` is implemented and
 > unit-tested with a fake home directory, but nothing was run on a Mac). If something here is wrong,
 > please open an issue with the output of `forge-studio-mcp doctor`.

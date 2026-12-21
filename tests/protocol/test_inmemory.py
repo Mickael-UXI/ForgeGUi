@@ -18,7 +18,7 @@ import pytest
 from mcp.client import Client
 
 from forge_studio.mcp_adapter import build_server
-from forge_studio.tools.registry import discover_tools
+from forge_studio.profiles import tools_in
 from tests.conftest import make_settings
 
 SNAPSHOT = Path(__file__).parent / "snapshots" / "tools.json"
@@ -45,7 +45,7 @@ def _text(result: Any) -> str:
 async def test_every_registered_tool_is_listed_with_a_strict_schema(forge_home: Path) -> None:
     async with connected(forge_home) as light_client:
         listed = (await light_client.list_tools()).tools
-        assert {t.name for t in listed} == {t.name for t in discover_tools()}
+        assert {t.name for t in listed} == {t.name for t in tools_in("full")}
         assert len(listed) >= 18
         for tool in listed:
             assert tool.name.startswith("forge_"), tool.name

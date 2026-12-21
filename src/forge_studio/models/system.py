@@ -24,7 +24,7 @@ class ServerInfoData(BaseModel):
     forge_home: str
     uptime_s: float
     db_schema_version: int
-    tool_count: int
+    tool_count: int = Field(description="Tools listed for this client.")
     active_project: str | None
     blender_worker_running: bool
     conventions: dict[str, str] = Field(description="Units and axes every tool uses.")

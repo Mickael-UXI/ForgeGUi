@@ -11,7 +11,13 @@ from typing import TYPE_CHECKING, Annotated, Any
 
 import typer
 
-from forge_studio.cli.commands.common import DryRunOption, JsonOption, YesOption, require_consent
+from forge_studio.cli.commands.common import (
+    DryRunOption,
+    JsonOption,
+    ToolProfile,
+    YesOption,
+    require_consent,
+)
 from forge_studio.cli.exitcodes import Exit
 from forge_studio.cli.runner import CliError, Outcome, command
 from forge_studio.cli.runtime import CliState
@@ -21,6 +27,7 @@ if TYPE_CHECKING:
     from forge_studio.clients.handshake import Handshake
 
 GENERIC = "generic"
+DEFAULT_PROFILE = ToolProfile.core.value
 ProjectOption = Annotated[
     bool, typer.Option("--project", help="Use this folder's configuration, not your user one.")
 ]
@@ -42,7 +49,7 @@ def find_adapter(name: str) -> ClientAdapter:
     )
 
 
-def server_for(state: CliState) -> ServerSpec:
+def server_for(state: CliState, profile: str | None = DEFAULT_PROFILE) -> ServerSpec:
     """The server command, carrying the settings a client could not find out by itself.
 
     A client starts the server without this shell's variables, options and folder. Whatever makes
@@ -58,7 +65,26 @@ def server_for(state: CliState) -> ServerSpec:
         env["FORGE_HOME"] = str(here.resolved_home)
     if here.blender.path and here.blender.path != bare.blender.path:
         env["FORGE_BLENDER_PATH"] = str(here.blender.path)
-    return server_spec(env)
+    return server_spec(env, profile)
+
+
+def _profile_for(
+    adapter: ClientAdapter, host: Host, scope: Scope, wanted: str | None
+) -> str | None:
+    """The profile to write: the one asked for, else what the entry already has, else core.
+
+    An entry from before profiles existed has none; it keeps showing every tool.
+    """
+    from forge_studio.profiles import PROFILES
+
+    if wanted is not None:
+        return wanted
+    entry = adapter.detect(host, scope).entry
+    if entry is None:
+        return DEFAULT_PROFILE
+    args = [str(a) for a in entry.get("args") or []]
+    following = args[args.index("--profile") + 1 :] if "--profile" in args else []
+    return following[0] if following and following[0] in PROFILES else None
 
 
 def _handshakes(entries: list[dict[str, Any]]) -> list[Handshake]:
@@ -295,16 +321,21 @@ def _connect(  # one flag per documented option
     yes: bool,
     check: bool,
     allow_unverified: bool,
+    profile: str | None,
 ) -> Outcome:
     from forge_studio.clients.base import Host
 
     host = Host.current()
     adapters = [find_adapter(n) for n in dict.fromkeys(names or _choose(state, host))]
-    server = server_for(state)
-    work = [
-        (a, a.plan_restore(host, scope) if restore else a.plan(host, server, scope))
-        for a in adapters
-    ]
+
+    def plan_for(adapter: ClientAdapter) -> Plan:
+        if restore:
+            return adapter.plan_restore(host, scope)
+        return adapter.plan(
+            host, server_for(state, _profile_for(adapter, host, scope, profile)), scope
+        )
+
+    work = [(a, plan_for(a)) for a in adapters]
     changing = [(a, p) for a, p in work if p.changes]
     unverified = [a for a, _ in changing if not a.verified]
     warnings = [f"{a.display_name}: this format is UNVERIFIED. {a.evidence}" for a in unverified]
@@ -386,12 +417,17 @@ def register(app: typer.Typer) -> None:
         restore: Annotated[
             bool, typer.Option("--restore-backup", help="Put back the newest backup instead.")
         ] = False,
+        profile: Annotated[
+            ToolProfile | None,
+            typer.Option(help="Tools this client is shown (core); others stay searchable."),
+        ] = None,
         json_out: JsonOption = False,
     ) -> Outcome:
         """Add Forge to an AI client's configuration. Shows the difference and asks first."""
         state: CliState = ctx.obj
         scope: Scope = "project" if project else "user"
         chosen = names or []
+        chosen_profile = profile.value if profile else DEFAULT_PROFILE
         if list_only:
             return _overview(state, verify=False, scope=scope)
         if GENERIC in chosen:
@@ -401,11 +437,11 @@ def register(app: typer.Typer) -> None:
                     "`generic` cannot be combined with other clients.",
                     exit_code=Exit.USAGE,
                 )
-            return _print_generic(state, server_for(state))
+            return _print_generic(state, server_for(state, chosen_profile))
         if print_only:
             if not chosen:
                 raise CliError("USAGE", "--print needs a client.", exit_code=Exit.USAGE)
-            server = server_for(state)
+            server = server_for(state, chosen_profile)
             texts = {name: find_adapter(name).instructions(server) for name in chosen}
 
             def paste(st: CliState) -> None:
@@ -422,6 +458,7 @@ def register(app: typer.Typer) -> None:
             yes=yes,
             check=verify,
             allow_unverified=allow_unverified,
+            profile=profile.value if profile else None,
         )
 
     @app.command("disconnect")

@@ -28,7 +28,9 @@ report real results: triangle counts, quality findings, file hashes, a re-import
 | `forge connect` for Cursor, Windsurf | Implemented, **unverified** format; asks for an extra flag |
 | ChatGPT and other remote clients, remote gateway, skill pack, executables | Planned ([roadmap](docs/ROADMAP.md)) |
 | LODs, game-engine export profiles, animation, AI 3D generation providers | Planned. Everything today is **procedural**, deterministic geometry; no AI generation is involved |
-| macOS / Windows, official Blender 4.2-5.x binaries, real Claude Desktop | Written for, **not verified** (no such machine here) |
+| Blender 4.0, 4.2, 4.5, 5.0 (Ubuntu package, no FBX) and `bpy` 5.3 on Linux | Verified |
+| macOS / Windows | Everything that does not need Blender is tested in CI; with a real Blender **not verified** |
+| Real Claude Desktop, official Blender 5.x binaries | Written for, **not verified** |
 
 Every tool description says whether the engine is procedural or AI.
 
@@ -65,7 +67,7 @@ then export the scene as GLB."* More prompts in [`examples/`](examples/README.md
 
 ## Tools
 
-52 tools in ten categories: system, project, modeling, uv, materials, qc, inspection, rendering,
+58 tools in eleven categories: discovery, system, project, modeling, uv, materials, qc, inspection, rendering,
 export and jobs. Browse them with `forge tools list` or `forge tools search "cut a hole"`, run one with
 `forge call`, or read the generated reference in [`docs/tools/`](docs/tools/README.md).
 

@@ -14,7 +14,14 @@ from forge_studio.ids import new_ulid
 from forge_studio.logging_setup import correlation_id_var, get_logger
 from forge_studio.models.common import ErrorInfo, ToolResult
 from forge_studio.security.secrets import redact
-from forge_studio.tools.registry import ReportFn, ToolCallContext, ToolDefinition, _noop_report
+from forge_studio.tools.registry import (
+    LOCAL_CLIENT,
+    ReportFn,
+    ToolCallContext,
+    ToolCallEvent,
+    ToolDefinition,
+    _noop_report,
+)
 
 if TYPE_CHECKING:
     from forge_studio.context import AppContext
@@ -28,12 +35,16 @@ async def run_tool(
     app: AppContext,
     params: BaseModel,
     report: ReportFn | None = None,
+    client: str = LOCAL_CLIENT,
 ) -> ToolResult[Any]:
-    """Execute ``definition`` and always return an envelope (errors included)."""
+    """Execute ``definition`` and always return an envelope (errors included).
+
+    ``client`` names the caller for the audit log; it never decides what the tool may do.
+    """
     correlation_id = new_ulid()
     token = correlation_id_var.set(correlation_id)
     started = time.perf_counter()
-    ctx = ToolCallContext(correlation_id, report or _noop_report)
+    ctx = ToolCallContext(correlation_id, report or _noop_report, client)
     outcome = "ok"
     try:
         output = await definition.handler(app, params, ctx)
@@ -62,7 +73,12 @@ async def run_tool(
         )
     finally:
         correlation_id_var.reset(token)
-    result.timing_ms = round((time.perf_counter() - started) * 1000, 2)
+        elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
+        if app.on_tool_call is not None:
+            app.on_tool_call(
+                ToolCallEvent(client, definition.name, outcome, elapsed_ms, correlation_id)
+            )
+    result.timing_ms = elapsed_ms
     log.info(
         "tool call",
         extra={

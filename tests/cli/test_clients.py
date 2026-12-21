@@ -75,6 +75,29 @@ def test_settings_of_this_run_reach_the_client(
     assert entry["env"]["FORGE_HOME"] == str(cli_env / "elsewhere")
 
 
+def test_the_profile_of_a_connection_is_kept_until_changed(
+    forge: Forge, desktop: Path, answers: list[Handshake]
+) -> None:
+    def args() -> list[str]:
+        found: list[str] = json.loads(desktop.read_text())["mcpServers"]["forge-studio"]["args"]
+        return found
+
+    forge("connect", "claude-desktop", "--yes")
+    assert args()[-2:] == ["--profile", "core"], "a new connection starts short"
+    forge("connect", "claude-desktop", "--yes", "--profile", "game")
+    assert args()[-2:] == ["--profile", "game"]
+    again = forge("connect", "claude-desktop", "--yes", "--json").json["data"]["clients"][0]
+    assert again["action"] == "none", "an update does not take tools away"
+
+    data = json.loads(desktop.read_text())
+    entry = data["mcpServers"]["forge-studio"]
+    entry["args"] = entry["args"][:-2]  # as written before profiles existed: every tool
+    desktop.write_text(json.dumps(data))
+    forge("connect", "claude-desktop", "--yes")
+    assert "--profile" not in args()
+    assert forge("connect", "claude-desktop", "--profile", "huge").code == Exit.USAGE
+
+
 def test_nothing_is_written_when_the_server_does_not_answer(
     forge: Forge, desktop: Path, answers: list[Handshake]
 ) -> None:

@@ -8,6 +8,7 @@ from typing import Annotated
 
 import typer
 
+from forge_studio.cli.commands.common import ToolProfile
 from forge_studio.cli.runner import CliError, emit, error_outcome, from_forge_error
 from forge_studio.cli.runtime import CliState
 from forge_studio.errors import ForgeError
@@ -29,6 +30,9 @@ def register(app: typer.Typer) -> None:
         port: Annotated[
             int | None, typer.Option(min=1, max=65535, help="HTTP port (8765).")
         ] = None,
+        profile: Annotated[
+            ToolProfile | None, typer.Option(help="Which tools clients are shown (full).")
+        ] = None,
     ) -> None:
         """Run the MCP server. With stdio, stdout carries only the protocol."""
         from forge_studio.cli.legacy import cmd_serve
@@ -40,6 +44,7 @@ def register(app: typer.Typer) -> None:
             transport=transport.value,
             host=host,
             port=port,
+            profile=profile.value if profile else None,
             home=state.overrides.get("home"),
             blender_path=blender.get("path"),
             log_level=logging.get("level"),

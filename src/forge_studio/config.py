@@ -91,6 +91,14 @@ class ProjectsSettings(_Section):
     )
 
 
+class ToolsSettings(_Section):
+    profile: Literal["core", "modeling", "game", "scene", "full"] = Field(
+        "full",
+        description="Which tools clients are shown (see docs/tool-profiles.md). Hidden tools stay "
+        "reachable through forge_search_tools and forge_call_tool.",
+    )
+
+
 class HttpSettings(_Section):
     host: str = "127.0.0.1"
     port: int = Field(8765, ge=1, le=65535)
@@ -129,6 +137,7 @@ class ForgeSettings(_Section):
     limits: LimitsSettings = Field(default_factory=LimitsSettings)
     jobs: JobsSettings = Field(default_factory=JobsSettings)
     projects: ProjectsSettings = Field(default_factory=ProjectsSettings)
+    tools: ToolsSettings = Field(default_factory=ToolsSettings)
     http: HttpSettings = Field(default_factory=HttpSettings)
     logging: LoggingSettings = Field(default_factory=LoggingSettings)
     cli: CliSettings = Field(default_factory=CliSettings)
@@ -174,6 +183,7 @@ ENV_ALIASES: dict[str, _EnvAlias] = {
     "FORGE_BPY_PYTHON": _EnvAlias(("blender", "bpy_python")),
     "FORGE_IMPORT_DIRS": _EnvAlias(("import_dirs",), _split_paths),
     "FORGE_EXPORT_DIRS": _EnvAlias(("export_dirs",), _split_paths),
+    "FORGE_TOOL_PROFILE": _EnvAlias(("tools", "profile"), str.lower),
     "FORGE_LOG_LEVEL": _EnvAlias(("logging", "level"), str.upper),
     "FORGE_HTTP_HOST": _EnvAlias(("http", "host")),
     "FORGE_HTTP_PORT": _EnvAlias(("http", "port")),

@@ -1,6 +1,7 @@
 # Installation on Windows
 
-> **Not verified.** No Windows machine was available while this was written. Windows-specific code
+> **Not verified with a real Blender.** CI runs the tests that do not need Blender on Windows; no Windows machine with
+> Blender was available. Windows-specific code
 > exists (process-group creation for clean worker shutdown, `%APPDATA%` and `Program Files`
 > discovery, UNC/device path rejection) and the path rules are unit-tested, but nothing was run on
 > Windows. SIGTERM-style graceful shutdown is a POSIX behaviour; on Windows the worker relies on

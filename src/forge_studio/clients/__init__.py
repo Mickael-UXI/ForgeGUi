@@ -33,9 +33,13 @@ def all_adapters() -> dict[str, ClientAdapter]:
     return found
 
 
-def server_spec(env: Mapping[str, str]) -> ServerSpec:
-    """The command that starts this installation, with the Forge settings found in ``env``."""
+def server_spec(env: Mapping[str, str], profile: str | None = None) -> ServerSpec:
+    """The command that starts this installation, with the Forge settings found in ``env``.
+
+    ``profile`` limits which tools the client is shown (see :mod:`forge_studio.profiles`).
+    """
     from forge_studio.install_config import build_server_entry
 
     entry = build_server_entry(env=env)
-    return ServerSpec(entry["command"], tuple(entry["args"]), entry.get("env", {}))
+    args = [*entry["args"], "--profile", profile] if profile else entry["args"]
+    return ServerSpec(entry["command"], tuple(args), entry.get("env", {}))

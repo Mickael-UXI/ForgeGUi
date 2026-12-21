@@ -29,7 +29,7 @@ EXIT_OK, EXIT_FAILED, EXIT_USAGE = 0, 1, 2
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="forge-studio-mcp",
-        description="Forge Studio MCP: 3D creation tools for Claude, backed by headless Blender.",
+        description="Forge Studio MCP: 3D creation tools for AI assistants, backed by headless Blender.",
     )
     parser.add_argument("--version", action="version", version=f"forge-studio-mcp {__version__}")
     common = argparse.ArgumentParser(add_help=False)
@@ -43,6 +43,10 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--transport", choices=["stdio", "http"], default="stdio")
     serve.add_argument("--host", help="HTTP bind address (default 127.0.0.1).")
     serve.add_argument("--port", type=int, help="HTTP port (default 8765).")
+    serve.add_argument(
+        "--profile", choices=["core", "modeling", "game", "scene", "full"],
+        help="Which tools clients are shown (default full).",
+    )  # fmt: skip
 
     doctor = sub.add_parser("doctor", parents=[common], help="Diagnose the installation.")
     doctor.add_argument("--json", action="store_true", help="Machine-readable output.")
@@ -81,6 +85,8 @@ def _cli_overrides(args: argparse.Namespace) -> dict[str, Any]:
         http["port"] = args.port
     if http:
         overrides["http"] = http
+    if getattr(args, "profile", None):
+        overrides["tools"] = {"profile": args.profile}
     return overrides
 
 

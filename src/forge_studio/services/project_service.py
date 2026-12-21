@@ -137,6 +137,11 @@ class ProjectService:
 
     # --- autosave and backups --------------------------------------------------------------
 
+    @property
+    def unsaved(self) -> bool:
+        """The live scene has changes that no saved project file holds."""
+        return self._dirty
+
     def mark_dirty(self) -> None:
         self._dirty = True
 

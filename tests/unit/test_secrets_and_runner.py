@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -12,6 +13,8 @@ from forge_studio.models.common import ToolInput, ToolOutput
 from forge_studio.security.secrets import REDACTED, read_secret, redact, redact_text
 from forge_studio.tools.registry import ToolDefinition, ToolHints
 from forge_studio.tools.runner import result_to_text, run_tool
+
+APP = SimpleNamespace(on_tool_call=None)  # all the runner needs of an AppContext
 
 
 def test_redact_masks_secret_keys_recursively() -> None:
@@ -60,7 +63,7 @@ async def test_success_envelope() -> None:
     async def ok(app: Any, params: Any, ctx: Any) -> ToolOutput[_Data]:
         return ToolOutput(summary="done", data=_Data(value=7), next_steps=["forge_x"])
 
-    result = await run_tool(_definition(ok), object(), _In())  # type: ignore[arg-type]
+    result = await run_tool(_definition(ok), APP, _In())  # type: ignore[arg-type]
     assert result.ok and result.summary == "done" and result.data.value == 7
     assert result.timing_ms is not None and result.timing_ms >= 0
     assert result.correlation_id and len(result.correlation_id) == 26
@@ -70,7 +73,7 @@ async def test_forge_error_becomes_structured_error() -> None:
     async def fail(app: Any, params: Any, ctx: Any) -> ToolOutput[_Data]:
         raise ObjectNotFound("No object 'X'.", hint="List objects first.")
 
-    result = await run_tool(_definition(fail), object(), _In())  # type: ignore[arg-type]
+    result = await run_tool(_definition(fail), APP, _In())  # type: ignore[arg-type]
     assert not result.ok
     assert result.error is not None
     assert result.error.code == "OBJECT_NOT_FOUND"
@@ -83,7 +86,7 @@ async def test_unexpected_exception_never_leaks_details(caplog: pytest.LogCaptur
         raise RuntimeError("secret internal path /home/alice/.ssh/id_rsa")
 
     with caplog.at_level(logging.ERROR, logger="forge_studio"):
-        result = await run_tool(_definition(crash), object(), _In())  # type: ignore[arg-type]
+        result = await run_tool(_definition(crash), APP, _In())  # type: ignore[arg-type]
     text = result_to_text(result)
     assert result.error is not None and result.error.code == "INTERNAL_ERROR"
     assert "id_rsa" not in text and "Traceback" not in text and "RuntimeError" not in text
@@ -95,7 +98,7 @@ async def test_pydantic_validation_error_is_mapped() -> None:
         _In.model_validate({"n": "not-an-int"})
         raise AssertionError("unreachable")
 
-    result = await run_tool(_definition(bad), object(), _In())  # type: ignore[arg-type]
+    result = await run_tool(_definition(bad), APP, _In())  # type: ignore[arg-type]
     assert result.error is not None and result.error.code == "VALIDATION_ERROR"
 
 
@@ -104,7 +107,7 @@ async def test_cancellation_propagates() -> None:
         await asyncio.sleep(30)
         raise AssertionError("unreachable")
 
-    task = asyncio.create_task(run_tool(_definition(slow), object(), _In()))  # type: ignore[arg-type]
+    task = asyncio.create_task(run_tool(_definition(slow), APP, _In()))  # type: ignore[arg-type]
     await asyncio.sleep(0.05)
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
@@ -131,7 +134,7 @@ async def test_logging_at_info_does_not_crash_and_redacts_arguments(
     forge_logger.propagate = True  # setup_logging() disables propagation; caplog needs it
     try:
         with caplog.at_level(logging.INFO, logger="forge_studio"):
-            result = await run_tool(definition, object(), SecretIn())  # type: ignore[arg-type]
+            result = await run_tool(definition, APP, SecretIn())  # type: ignore[arg-type]
     finally:
         forge_logger.propagate = previous
     assert result.ok

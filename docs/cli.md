@@ -25,9 +25,9 @@ forge doctor
 | `forge doctor` | checks Python, the MCP SDK, storage, configuration, Blender, a real worker start, PATH and the HTTP port. `--no-worker` is quicker; `--fix` repairs stale settings |
 | `forge version` | version; `--verbose` adds libraries, platform and Blender |
 | `forge clients` | AI clients: found here, connected, and how well each format is known. `--verify` starts every connected entry |
-| `forge connect [CLIENT]...` | adds Forge to a client's configuration ([details](clients/README.md)): `--dry-run`, `--yes`, `--project`, `--print`, `--restore-backup`, `--allow-unverified`, `--no-verify`. `generic` prints snippets |
+| `forge connect [CLIENT]...` | adds Forge to a client's configuration ([details](clients/README.md)): `--dry-run`, `--yes`, `--project`, `--print`, `--restore-backup`, `--profile`, `--allow-unverified`, `--no-verify`. `generic` prints snippets |
 | `forge disconnect CLIENT` | removes only Forge's entry |
-| `forge serve` | runs the MCP server: `--transport stdio` (default) or `http`, `--host`, `--port` |
+| `forge serve` | runs the MCP server: `--transport stdio` (default) or `http`, `--host`, `--port`, `--profile` ([tool profiles](tool-profiles.md)) |
 | `forge tools list` | every tool with its category and risk; `--category modeling` filters |
 | `forge tools search WORDS` | finds tools by what they do |
 | `forge tools show TOOL` | description, arguments, defaults and an example |

@@ -35,7 +35,7 @@ Every call returns the standard envelope `{ok, summary, data, warnings, artifact
 | `forge_home` | string |  |
 | `uptime_s` | number |  |
 | `db_schema_version` | integer |  |
-| `tool_count` | integer |  |
+| `tool_count` | integer | Tools listed for this client. |
 | `active_project` | string or null |  |
 | `blender_worker_running` | boolean |  |
 | `conventions` | object | Units and axes every tool uses. |

@@ -5,7 +5,7 @@ from __future__ import annotations
 from forge_studio.backends.base import BlenderBackend
 from forge_studio.backends.discovery import LaunchSpec, resolve_launch
 from forge_studio.config import MIN_TESTED_BLENDER, ForgeSettings
-from forge_studio.errors import BlenderNotFound, ForgeError
+from forge_studio.errors import ForgeError
 from forge_studio.models.system import CheckBlenderData
 
 
@@ -17,7 +17,7 @@ class BlenderService:
     def discover(self) -> tuple[LaunchSpec | None, ForgeError | None]:
         try:
             return resolve_launch(self.settings), None
-        except BlenderNotFound as exc:
+        except ForgeError as exc:  # none installed, or the configured path is wrong
             return None, exc
 
     async def check(self, start_worker: bool) -> CheckBlenderData:

@@ -23,6 +23,9 @@ if TYPE_CHECKING:
 ReportFn = Callable[[float, str], Awaitable[None]]
 
 
+LOCAL_CLIENT = "local"  # stdio, the CLI and loopback HTTP; the gateway names its callers
+
+
 async def _noop_report(fraction: float, message: str) -> None:
     return None
 
@@ -33,6 +36,18 @@ class ToolCallContext:
 
     correlation_id: str
     report: ReportFn = _noop_report
+    client: str = LOCAL_CLIENT
+
+
+@dataclass(frozen=True)
+class ToolCallEvent:
+    """One finished call, for the audit log. Arguments are left out on purpose."""
+
+    client: str
+    tool: str
+    outcome: str
+    duration_ms: float
+    correlation_id: str
 
 
 @dataclass(frozen=True)

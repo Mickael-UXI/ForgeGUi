@@ -12,6 +12,7 @@ resolved result (secrets masked) with `forge-studio-mcp doctor`.
 | `FORGE_BPY_PYTHON` | `blender.bpy_python` | Interpreter that can `import bpy` (used when no executable is chosen) |
 | `FORGE_IMPORT_DIRS` | `import_dirs` | Extra readable roots, separated by the OS path separator |
 | `FORGE_EXPORT_DIRS` | `export_dirs` | Extra writable roots, same format |
+| `FORGE_TOOL_PROFILE` | `tools.profile` | Which tools clients are shown: `core`, `modeling`, `game`, `scene`, `full` (default). See [tool profiles](tool-profiles.md) |
 | `FORGE_LOG_LEVEL` | `logging.level` | `DEBUG`, `INFO` (default), `WARNING`, `ERROR`, `CRITICAL` |
 | `FORGE_HTTP_HOST` | `http.host` | HTTP bind address, default `127.0.0.1` |
 | `FORGE_HTTP_PORT` | `http.port` | HTTP port, default `8765` |

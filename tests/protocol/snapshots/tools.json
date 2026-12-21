@@ -2289,6 +2289,22 @@
     },
     "output_schema_sha256": "1558483a69b362b051843119011fffd134f977e2211345f6d3cf4dc0d1eaa897"
   },
+  "forge_describe_capabilities": {
+    "annotations": {
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true,
+      "title": "Describe capabilities"
+    },
+    "description": "Tells what this installation can and cannot do: Blender, export formats, quality profiles, tool profiles and known gaps.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: Before promising the user something, or when a request may be outside what Forge does. It does not start Blender: use forge_check_blender to prove that Blender works.\nReturns: Blender version, formats with their availability, quality and tool profiles, how many tools are listed, and what is not available.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "DescribeCapabilitiesInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "d545da8bc2157933cbeb0e531d08fba8e5092065e51535ab36dca320c9170851"
+  },
   "forge_duplicate_object": {
     "annotations": {
       "destructive_hint": false,
@@ -2600,6 +2616,33 @@
       "type": "object"
     },
     "output_schema_sha256": "f0128153015cd6be2fa3e303e1e3a167ef64dc1575c366064a8d1fa786835dc1"
+  },
+  "forge_explain_tool": {
+    "annotations": {
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true,
+      "title": "Explain a tool"
+    },
+    "description": "Shows everything about one tool: description, risk, argument schema and an example.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: Before forge_call_tool, or when a call failed with VALIDATION_ERROR. Not needed for tools whose schema you can already see.\nReturns: The description, the JSON Schema of the arguments, an example, the risk and the profiles that list the tool.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "Tool name, for example forge_bevel_edges.",
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "ExplainToolInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "6bd80be2ea54ed667d1e29f3d01940092ca856bf2478a8d2a8abd5eea77b9f69"
   },
   "forge_export_asset": {
     "annotations": {
@@ -2942,6 +2985,22 @@
       "type": "object"
     },
     "output_schema_sha256": "060b5a12e460d45857b3a5a5a03fe0d3bafc646d9573eeb681823dff4b7dd5b7"
+  },
+  "forge_get_workspace_state": {
+    "annotations": {
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true,
+      "title": "Get workspace state"
+    },
+    "description": "Shows where the work stands: active project, unsaved changes, objects in the scene, assets, unfinished jobs and the last quality check.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: At the start of a conversation that continues earlier work, or after an interruption. It does not start Blender.\nReturns: Project, scene and job state in one answer. Scene counts are null while Blender is not running.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "WorkspaceStateInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "d594b2479ab8212a1ccc0a18b478056c277078750b8e3166141754dc3d42c4aa"
   },
   "forge_inspect_asset": {
     "annotations": {
@@ -3778,6 +3837,33 @@
     },
     "output_schema_sha256": "70685924bac1df64d0ceb346cbb053383aa7c252caf0f7b5b5ae0f1397c32f95"
   },
+  "forge_recommend_pipeline": {
+    "annotations": {
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true,
+      "title": "Recommend a pipeline"
+    },
+    "description": "Turns a goal into an ordered plan of tools with fixed rules (no AI, so the same goal always gives the same plan).\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: At the start of a task with several steps, to get the order right. It plans; it changes nothing.\nReturns: Ordered steps with the reason for each, the words that chose them, and notes about formats and things Forge cannot do.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "goal": {
+          "description": "What should exist at the end, for example 'a wooden crate for a mobile game'.",
+          "maxLength": 1000,
+          "minLength": 3,
+          "title": "Goal",
+          "type": "string"
+        }
+      },
+      "required": [
+        "goal"
+      ],
+      "title": "RecommendPipelineInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "06cf77de93af49e5b6e0ab9a5984b602a4f4c3e34f7231a5362cc47d9f639b4f"
+  },
   "forge_render_material_preview": {
     "annotations": {
       "destructive_hint": false,
@@ -4086,6 +4172,41 @@
     },
     "output_schema_sha256": "6c751e37316bee44aa1164fe22e6b5e1189b61b5e218e0c2b957dd196983fc4d"
   },
+  "forge_search_tools": {
+    "annotations": {
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true,
+      "title": "Search tools"
+    },
+    "description": "Finds tools by what they do. It searches every tool, also those that are not in your tool list.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: When no listed tool fits the task. A match with listed=false can be run with forge_call_tool.\nReturns: Matching tools, best first, with a one-line summary, their risk and whether they are in your list.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 8,
+          "description": "Most results to return.",
+          "maximum": 30,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "query": {
+          "description": "What you want to do, in a few English words.",
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Query",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "title": "SearchToolsInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "91aeeb2b80dc1d5bd3ce8cc5d0d8bb56ba7008d8f5c2db15dbab2858bbb196ac"
+  },
   "forge_separate_objects": {
     "annotations": {
       "destructive_hint": true,
@@ -4160,7 +4281,7 @@
       "title": "ServerInfoInput",
       "type": "object"
     },
-    "output_schema_sha256": "419ecf417af8eed9bdc389b55295f608f1e7c1de766d7d7e0c689d3a1b6227eb"
+    "output_schema_sha256": "3ab6b8329bcf40e24f038da092fa937d8aa9505598efecf20d1c9c6e66d18dbc"
   },
   "forge_set_pivot": {
     "annotations": {

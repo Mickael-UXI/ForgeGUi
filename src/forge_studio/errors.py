@@ -136,6 +136,17 @@ class LibraryEntryInvalid(ForgeError):
     )
 
 
+class ToolNotFound(NotFound):
+    code = "TOOL_NOT_FOUND"
+    default_hint = "Call forge_search_tools to find a tool by what it does."
+
+
+class ConfirmationRequired(ForgeError):
+    """A tool that can overwrite or delete something was called without an explicit yes."""
+
+    code = "CONFIRMATION_REQUIRED"
+
+
 class JobNotFound(NotFound):
     code = "JOB_NOT_FOUND"
     default_hint = "Call forge_list_jobs to see recent jobs."

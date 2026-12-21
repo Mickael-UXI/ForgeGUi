@@ -43,8 +43,14 @@ EXPECTED_PHASE2_TOOLS = {
 }  # fmt: skip
 
 
+EXPECTED_META_TOOLS = {
+    "forge_describe_capabilities", "forge_search_tools", "forge_explain_tool",
+    "forge_recommend_pipeline", "forge_get_workspace_state", "forge_call_tool",
+}  # fmt: skip
+
+
 def test_tool_set_is_exactly_what_the_docs_promise() -> None:
-    assert NAMES == EXPECTED_PHASE1_TOOLS | EXPECTED_PHASE2_TOOLS
+    assert NAMES == EXPECTED_PHASE1_TOOLS | EXPECTED_PHASE2_TOOLS | EXPECTED_META_TOOLS
 
 
 @pytest.mark.parametrize("tool", TOOLS, ids=lambda t: t.name)
@@ -96,12 +102,19 @@ def test_destructive_tools_are_flagged() -> None:
 def test_every_tool_name_mentioned_in_source_exists() -> None:
     """`next_steps` and prose may only reference tools that are really registered."""
     pattern = re.compile(r"\bforge_[a-z][a-z0-9_]*\b")
-    allowed_non_tools = {"forge_studio", "forge_tool", "forge_home", "forge_worker", "forge_error"}
+    allowed_non_tools = {
+        "forge_studio",
+        "forge_tool",
+        "forge_home",
+        "forge_",
+        "forge_worker",
+        "forge_error",
+    }
     for module in TOOLS_DIR.glob("*.py"):
         if module.name in {"registry.py", "runner.py", "__init__.py"}:
             continue
         for match in pattern.findall(module.read_text(encoding="utf-8")):
-            if match in allowed_non_tools or match.startswith(("forge_studio",)):
+            if match in allowed_non_tools:
                 continue
             assert match in NAMES, f"{module.name} mentions unknown tool {match!r}"
 

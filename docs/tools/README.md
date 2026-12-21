@@ -2,7 +2,18 @@
 
 # Tool reference
 
-52 tools. Names follow `forge_<verb>_<noun>`. Click a tool for parameters, an example and the result shape.
+58 tools. Names follow `forge_<verb>_<noun>`. Click a tool for parameters, an example and the result shape.
+
+## Discovery
+
+| Tool | What it does | Engine | Read-only |
+|---|---|---|---|
+| [`forge_call_tool`](forge_call_tool.md) | Runs any Forge tool by its name, also one that is not in your tool list. Arguments are checked by that tool exactly as in a direct call. It may run procedural modelling tools. | none | no |
+| [`forge_describe_capabilities`](forge_describe_capabilities.md) | Tells what this installation can and cannot do: Blender, export formats, quality profiles, tool profiles and known gaps. | none | yes |
+| [`forge_explain_tool`](forge_explain_tool.md) | Shows everything about one tool: description, risk, argument schema and an example. | none | yes |
+| [`forge_get_workspace_state`](forge_get_workspace_state.md) | Shows where the work stands: active project, unsaved changes, objects in the scene, assets, unfinished jobs and the last quality check. | none | yes |
+| [`forge_recommend_pipeline`](forge_recommend_pipeline.md) | Turns a goal into an ordered plan of tools with fixed rules (no AI, so the same goal always gives the same plan). | none | yes |
+| [`forge_search_tools`](forge_search_tools.md) | Finds tools by what they do. It searches every tool, also those that are not in your tool list. | none | yes |
 
 ## System
 

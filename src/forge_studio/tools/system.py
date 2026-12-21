@@ -16,7 +16,8 @@ from forge_studio.models.system import (
     ServerInfoData,
     ServerInfoInput,
 )
-from forge_studio.tools.registry import ToolCallContext, ToolHints, discover_tools, forge_tool
+from forge_studio.profiles import tools_in
+from forge_studio.tools.registry import ToolCallContext, ToolHints, forge_tool
 
 CONVENTIONS = {
     "units": "metres (Blender unit scale 1.0)",
@@ -51,7 +52,7 @@ async def server_info(
         forge_home=str(app.home),
         uptime_s=round(time.time() - app.started_at, 1),
         db_schema_version=app.db_version,
-        tool_count=len(discover_tools()),
+        tool_count=len(tools_in(app.settings.tools.profile)),
         active_project=active.slug if active else None,
         blender_worker_running=app.backend.info().running,
         conventions=CONVENTIONS,

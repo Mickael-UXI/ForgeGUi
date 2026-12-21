@@ -47,6 +47,8 @@ imports the MCP SDK is `mcp_adapter/`.
   never interpreted as markup.
 - `clients/` connects AI clients: `base.py` (the adapter contract, plan and apply), `builtin.py` (one small class per
   client), `jsonc.py` and `tomldoc.py` (edits that keep the rest of the file), `handshake.py` (the real check).
+- `profiles.py` lists which tools a client is shown and `planner.py` turns a goal into an ordered list of tools; the
+  discovery tools in `tools/meta.py` are built on both ([ADR 0008](decisions/0008-tool-profiles-and-discovery.md)).
 - `catalog.py` describes the tools (category, risk, search) for every front end; `fileops.py` writes files
   with a timestamped backup.
 

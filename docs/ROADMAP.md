@@ -16,9 +16,9 @@ The `forge` command and the client adapters exist; still to come, in this order:
 
 | Hub phase | Planned |
 |---|---|
-| 3 | Remote gateway with revocable tokens, ChatGPT steps, `forge connect --profile`, tool profiles, schema and OpenAPI export, discovery tools |
+| 3 | Remote gateway with revocable tokens, ChatGPT steps, schema and OpenAPI export |
 | 4 | Pipelines, import, texture conversion, scene helpers, engine bundles, observability tools |
-| 5 | Skill pack with validator, exporters and evaluations |
+| 5 | Skill pack with validator, exporters and evaluations; `forge_list_skills` and `forge_get_skill`; a `character` tool profile once rigging tools exist |
 | 6 | Full-screen terminal dashboard, optional agent loop |
 | 7 | Executables, installers, checksums, updater |
 | 8 | Hardening and full documentation |
@@ -42,7 +42,6 @@ Phase 2 (modeling, UV, materials, bake, QC) is implemented; what it deliberately
 
 Also open, independent of phase:
 
-- Run the CI matrix (written in `.github/workflows/`, never executed in development).
-- Verify on macOS and Windows, and on official Blender 4.2-4.5 and 5.x binaries.
+- Verify with a real Blender on macOS and Windows, and on official Blender 5.x binaries.
 - Verify against the real Claude Desktop application, and Cursor and Windsurf against their vendors.
 - Split `backends/headless.py` (about 490 lines) into launcher and supervisor modules.

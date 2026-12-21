@@ -49,7 +49,13 @@ class ProjectManager:
     # --- lookup ---------------------------------------------------------------------------
 
     def get(self, ref: str) -> ProjectRecord:
+        """Find a project by id, slug or display name ("Magic Chest" finds ``magic-chest``)."""
         record = self.store.get_project(ref)
+        if record is None:
+            # The name must match too: different names can share a slug ("???" becomes "project").
+            named = self.store.get_project(slugify(ref))
+            if named is not None and named.name.strip().casefold() == ref.strip().casefold():
+                record = named
         if record is None:
             raise ProjectNotFound(f"No project '{ref}'.", details={"project": ref})
         return record

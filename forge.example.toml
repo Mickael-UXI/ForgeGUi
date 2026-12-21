@@ -58,6 +58,11 @@ port = 8765
 # token = ""                  # prefer FORGE_HTTP_TOKEN
 allow_remote = false          # non-loopback bind needs this AND a token
 
+[cli]                         # look of the `forge` command; the server ignores it
+theme = "forge-dark"          # see `forge theme list`
+banner = true
+unicode = "auto"              # auto | always | never
+
 [logging]
 level = "INFO"
 json_logs = true

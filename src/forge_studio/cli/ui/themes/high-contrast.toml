@@ -1,0 +1,14 @@
+name = "high-contrast"
+description = "Maximum contrast on black, for low-vision use and bright rooms."
+background = "#000000"
+gradient = ["#ffff00", "#ffffff"]
+
+[styles]
+accent = "bold #ffff00"
+ok = "bold #5cff5c"
+warn = "bold #ffd400"
+error = "bold #ff7a7a"
+muted = "#d0d0d0"
+heading = "bold #ffffff"
+border = "#ffffff"
+key = "bold #6fe3ff"

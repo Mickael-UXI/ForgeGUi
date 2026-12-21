@@ -7,7 +7,10 @@ Blender itself. To change settings use a TOML file, environment variables
 
 Start from [`forge.example.toml`](../forge.example.toml); every key is documented there and its
 values are the real defaults. Put `forge.toml` in the directory the server is started from, or in the
-per-user config directory (its exact path is printed by `forge-studio-mcp doctor`).
+per-user config directory (its exact path is printed by `forge config path`).
+
+`forge config list` shows every value in effect; `forge config set KEY VALUE` validates and saves one
+([cli.md](cli.md)).
 
 ## Limits worth knowing
 

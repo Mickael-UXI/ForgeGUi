@@ -1,0 +1,74 @@
+# serializer version: 1
+# name: test_text_layout_snapshot[theme list]
+  '''
+  +--------------------------------------------------------------------------------------------------+
+  |        | Theme           | Description                                                           |
+  |--------+-----------------+-----------------------------------------------------------------------|
+  |        | colorblind-safe | Okabe-Ito palette: success is blue and failure is vermillion, never   |
+  |        |                 | red against green.                                                    |
+  | active | forge-dark      | Default. Deep charcoal with one electric orange accent.               |
+  |        | forge-light     | For light terminal backgrounds.                                       |
+  |        | high-contrast   | Maximum contrast on black, for low-vision use and bright rooms.       |
+  |        | mono            | No colour at all: only bold, dim and underline. Safe on any terminal. |
+  +--------------------------------------------------------------------------------------------------+
+  '''
+# ---
+# name: test_text_layout_snapshot[tools list -c modeling]
+  '''
+  15 tools
+  +------------------------------------------------------------------------------------------------+
+  | Tool                    | Category | Risk        | Blender | What it does                      |
+  |-------------------------+----------+-------------+---------+-----------------------------------|
+  | forge_apply_modifier    | modeling | destructive | yes     | Add, apply or manage a modifier   |
+  | forge_apply_transforms  | modeling | destructive | yes     | Apply transforms                  |
+  | forge_bevel_edges       | modeling | destructive | yes     | Bevel edges                       |
+  | forge_boolean_operation | modeling | destructive | yes     | Boolean (cut, merge or intersect) |
+  | forge_cleanup_mesh      | modeling | destructive | yes     | Clean up mesh                     |
+  | forge_create_3d_object  | modeling | write       | yes     | Create 3D object                  |
+  | forge_delete_object     | modeling | destructive | yes     | Delete objects                    |
+  | forge_duplicate_object  | modeling | write       | yes     | Duplicate objects                 |
+  | forge_edit_mesh         | modeling | destructive | yes     | Edit mesh faces                   |
+  | forge_join_objects      | modeling | destructive | yes     | Join objects                      |
+  | forge_separate_objects  | modeling | destructive | yes     | Separate objects                  |
+  | forge_set_pivot         | modeling | destructive | yes     | Set pivot (origin)                |
+  | forge_set_shading       | modeling | write       | yes     | Set shading                       |
+  | forge_subdivide         | modeling | destructive | yes     | Subdivide                         |
+  | forge_transform_object  | modeling | write       | yes     | Transform objects                 |
+  +------------------------------------------------------------------------------------------------+
+  '''
+# ---
+# name: test_text_layout_snapshot[tools show forge_bevel_edges]
+  '''
+  forge_bevel_edges
+  Rounds or chamfers edges with a bevel modifier: edges sharper than an angle (default), every edge,
+  or only weighted edges. Width is in metres; segments control roundness. Baked into the mesh by
+  default.
+  Engine: Procedural generation: deterministic Blender geometry, no AI involved.
+  When to use: To remove razor-sharp CG edges from hard-surface props so they catch light. Run before
+  boolean cutouts only if you want the cut edges left sharp; bevel after for rounded cut edges.
+  Returns: Per object: triangle counts before and after, the modifier stack and the snapshot id.
+  Units: metres, Z-up (Blender); angles in degrees.
+  +--------------------------------------------------------------------------------------------------+
+  | Argument        | Type                   | Default  | Meaning                                    |
+  |-----------------+------------------------+----------+--------------------------------------------|
+  | objects         | list of string         | required | Exact object names (see                    |
+  |                 |                        |          | forge_inspect_scene).                      |
+  | width           | number                 | 0.02     | Bevel size in metres.                      |
+  | segments        | integer                | 2        | Cuts across the bevel (1 = chamfer).       |
+  | edges           | sharp | all | weighted | "sharp"  | 'sharp': edges sharper than                |
+  |                 |                        |          | angle_limit_deg; 'all': every edge;        |
+  |                 |                        |          | 'weighted': only edges with a bevel        |
+  |                 |                        |          | weight.                                    |
+  | angle_limit_deg | number                 | 30.0     | Used when edges='sharp'.                   |
+  | profile         | number                 | 0.5      | 0.5 = round bevel.                         |
+  | harden_normals  | boolean                | false    | Keep flat faces flat after bevelling.      |
+  | apply           | boolean                | true     | Bake the bevel; false keeps a live         |
+  |                 |                        |          | modifier.                                  |
+  | snapshot        | boolean                | true     | Take an automatic snapshot first so        |
+  |                 |                        |          | forge_undo can revert this edit. Turn off  |
+  |                 |                        |          | only for throwaway work (it saves a copy   |
+  |                 |                        |          | of the scene).                             |
+  +--------------------------------------------------------------------------------------------------+
+  Example: forge call forge_bevel_edges --args-json '{"objects": ["Body"], "width": 0.02, "segments": 3}'
+  '''
+# ---

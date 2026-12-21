@@ -35,6 +35,19 @@ Dependency rule: tools -> services -> models/jobs/projects -> backends -> `blend
 `blender_runtime` never imports `forge_studio` (it runs in Blender's interpreter). The only code that
 imports the MCP SDK is `mcp_adapter/`.
 
+### The `forge` command
+
+`cli/` is a second front end next to `mcp_adapter/`: `forge call` runs a tool through the same
+`run_tool` path an AI uses, so validation, limits, audit and error codes are identical.
+
+- `cli/entry.py` answers `--version` before importing anything heavy; `cli/app.py` builds the Typer app.
+- `cli/runner.py` turns every command body into one `Outcome`, printed as themed text or as the `--json`
+  envelope, and maps error codes to the exit codes in `cli/exitcodes.py`.
+- `cli/ui/` decides colour, symbols and themes once per run. Text from tools and files is printed literally,
+  never interpreted as markup.
+- `catalog.py` describes the tools (category, risk, search) for every front end; `fileops.py` writes files
+  with a timestamped backup.
+
 ## A tool call, end to end
 
 ```mermaid

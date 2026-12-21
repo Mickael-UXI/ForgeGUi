@@ -1,0 +1,15 @@
+name = "mono"
+description = "No colour at all: only bold, dim and underline. Safe on any terminal."
+background = "#000000"
+mono = true
+gradient = []
+
+[styles]
+accent = "bold"
+ok = "none"
+warn = "bold"
+error = "bold underline"
+muted = "dim"
+heading = "bold"
+border = "none"
+key = "underline"

@@ -1,4 +1,4 @@
-"""Command line entry point: ``forge-studio-mcp`` / ``python -m forge_studio``.
+"""Original argparse entry point: ``forge-studio-mcp`` / ``python -m forge_studio``.
 
 Output discipline: for ``serve --transport stdio`` stdout is the MCP protocol channel, so this
 module prints nothing to stdout in that mode; all human text goes to stderr via logging.

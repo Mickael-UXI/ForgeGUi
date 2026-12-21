@@ -1,0 +1,14 @@
+name = "forge-light"
+description = "For light terminal backgrounds."
+background = "#fafafa"
+gradient = ["#c24d00", "#d97706", "#a16207"]
+
+[styles]
+accent = "bold #b84400"
+ok = "#136c3e"
+warn = "#7a4e00"
+error = "bold #b3261e"
+muted = "#555e6c"
+heading = "bold #111418"
+border = "#7f8898"
+key = "#0b5cad"

@@ -11,6 +11,21 @@ None of these appear in the MCP tool list until they work and are tested.
 | 6 | Dashboard | Local read-only web view of projects, assets and jobs (loopback, token) |
 | 7 | Release | Signed releases, PyPI publication, docs site, security review, `pip-audit` gate |
 
+The multi-AI hub extension is built in its own phases ([findings](hub-phase0-findings.md), ADRs 0005-0007).
+The `forge` command exists; still to come, in this order:
+
+| Hub phase | Planned |
+|---|---|
+| 2 | Client adapters: `forge connect`, `disconnect`, `clients` (merge, backup, diff, verify) |
+| 3 | Remote gateway with revocable tokens, tool profiles, schema and OpenAPI export, discovery tools |
+| 4 | Pipelines, import, texture conversion, scene helpers, engine bundles, observability tools |
+| 5 | Skill pack with validator, exporters and evaluations |
+| 6 | Full-screen terminal dashboard, optional agent loop |
+| 7 | Executables, installers, checksums, updater |
+| 8 | Hardening and full documentation |
+
+Not planned until client requirements can be read from official documents: OAuth for the gateway (ADR 0007).
+
 Phase 2 (modeling, UV, materials, bake, QC) is implemented; what it deliberately leaves out:
 
 - Modeling: displace and shrinkwrap modifiers, loop cut, bridge and freehand knife, object grouping

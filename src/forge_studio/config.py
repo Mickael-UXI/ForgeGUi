@@ -108,6 +108,16 @@ class LoggingSettings(_Section):
     file_backups: int = Field(3, ge=0, le=100)
 
 
+class CliSettings(_Section):
+    """Look and feel of the ``forge`` command. The MCP server ignores this section."""
+
+    theme: str = Field("forge-dark", description="Theme name (built-in or FORGE_HOME/themes).")
+    banner: bool = Field(True, description="Show the banner when `forge` runs with no arguments.")
+    unicode: Literal["auto", "always", "never"] = Field(
+        "auto", description="Use Unicode symbols; 'auto' detects the terminal's ability."
+    )
+
+
 class ForgeSettings(_Section):
     """Resolved configuration. Immutable by convention after :func:`load_settings`."""
 
@@ -121,6 +131,7 @@ class ForgeSettings(_Section):
     projects: ProjectsSettings = Field(default_factory=ProjectsSettings)
     http: HttpSettings = Field(default_factory=HttpSettings)
     logging: LoggingSettings = Field(default_factory=LoggingSettings)
+    cli: CliSettings = Field(default_factory=CliSettings)
 
     @property
     def resolved_home(self) -> Path:

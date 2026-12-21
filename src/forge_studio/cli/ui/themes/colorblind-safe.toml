@@ -1,0 +1,15 @@
+name = "colorblind-safe"
+description = "Okabe-Ito palette: success is blue and failure is vermillion, never red against green."
+background = "#14161a"
+gradient = ["#e69f00", "#f0e442", "#56b4e9"]
+notes = ["Status is always also shown as a symbol or word, never by colour alone."]
+
+[styles]
+accent = "bold #e69f00"
+ok = "#56b4e9"
+warn = "#f0e442"
+error = "bold #ff8c42"
+muted = "#a3aab8"
+heading = "bold #f2f4f8"
+border = "#6b7486"
+key = "#cc79a7"

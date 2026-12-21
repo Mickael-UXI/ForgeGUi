@@ -1,0 +1,14 @@
+name = "forge-dark"
+description = "Default. Deep charcoal with one electric orange accent."
+background = "#14161a"
+gradient = ["#ff5f1f", "#ff9a3d", "#ffd166"]
+
+[styles]
+accent = "bold #ff8a3d"
+ok = "#4cd98f"
+warn = "#ffcc4d"
+error = "bold #ff6b6b"
+muted = "#98a0ae"
+heading = "bold #f2f4f8"
+border = "#6b7486"
+key = "#7cc4ff"

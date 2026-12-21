@@ -35,6 +35,12 @@ while the version is 0.x the tool contract may still change (breaking changes ar
     report that matches them.
 - SQLite migration 2: stored QC reports.
 
+- The `forge` command (alias `forgegui`): status, `init`, `doctor --fix`, `version`, `config`, `tools`,
+  `call`, `serve`, `theme` and `completion`, with a stable `--json` envelope, documented exit codes,
+  five contrast-checked themes and plain/no-colour/ASCII fallbacks. `forge-studio-mcp` is unchanged.
+- `forge_open_project` also accepts the project's display name, not only its id or slug.
+- New dependencies: `typer`, `rich`. New `[cli]` configuration section.
+
 ### Known limitations
 - Verified on Linux with Blender 4.0.2 (binary) and `bpy` 5.3.1 only; macOS, Windows, Blender 4.2-4.5
   and official 5.x binaries are untested. See `docs/SUPPORT_MATRIX.md`.

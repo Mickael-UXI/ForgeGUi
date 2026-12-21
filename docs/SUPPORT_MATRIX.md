@@ -99,6 +99,25 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 | Mutation checks of the QC service (overwrite guard, path policy, dry run, project isolation, export link, snapshot) | Run by hand, not part of the suite | each deliberate breakage made a named test fail; the files were restored afterwards |
 | **Phase 2 gate**: a prop with a boolean cutout, bevelled edges, UVs and a PBR material; QC returns a stored report with saved JSON and Markdown; the GLB round trip passes and the export history records the report | Verified | `scripts/smoke_test.py` over real MCP stdio, run by `tests/e2e/test_smoke_script.py` on both launchers; also run from a wheel installed in a clean venv outside the repo (binary launcher) |
 
+## The `forge` command
+
+| Feature | Status | Proof |
+|---|---|---|
+| `init`, `doctor`, `version`, `config`, `tools`, `call`, `theme`, `completion`, bare `forge` | Verified on Linux | `tests/cli/test_commands.py`; with real Blender on both launchers: `test_calls_build_one_scene_across_processes`, `test_doctor_starts_a_real_worker` |
+| `forge serve` answers a real MCP client over stdio | Verified | `test_forge_serve_speaks_mcp_on_stdio` |
+| `--json`: one document, stable envelope, on every command; documented exit codes | Verified | `test_json_is_one_document_with_the_stable_envelope`, `test_errors_have_a_code_a_hint_and_an_exit_code`, `test_exit_code_table_is_documented` |
+| Colour, `NO_COLOR`, `FORCE_COLOR`, dumb terminals, pipes, ASCII fallback, `--plain` | Verified by rule tests and in a Linux pseudo-terminal | `tests/cli/test_terminal.py`, `test_a_real_terminal_gets_the_banner_colour_and_prompts` |
+| Real Windows Terminal, PowerShell, cmd, macOS Terminal, iTerm2 | Implemented, unverified | none of them is available here |
+| Theme contrast (4.5:1 text, 7:1 high-contrast) | Verified | `test_every_builtin_theme_is_complete_and_readable` |
+| Shell completion in bash | Verified in a real bash | `test_completion_answers_in_a_real_bash` |
+| Shell completion in zsh, fish, PowerShell | Generated, unverified | none of these shells is available here |
+| `config set` / `init` / `doctor --fix`: validated, backed up, idempotent, secrets refused | Verified | `test_config_set_validates_backs_up_and_is_idempotent`, `test_doctor_fix_repairs_only_stale_settings` |
+
+Start-up time, measured on 2026-12-21 on the 4-core Linux development container from an installed wheel
+(15 runs each, median / slowest): `forge --version` 28 / 32 ms, `forge version` 319 / 505 ms, `forge --help`
+284 / 348 ms, `forge tools list` 524 / 716 ms, `forge --json config list` 281 / 391 ms. Packaged executables do
+not exist yet and will need their own numbers.
+
 ## Not implemented yet (deliberately absent from the tool list)
 
 Optimisation (decimate chains, LOD, `forge_suggest_optimizations`), game-engine export profiles,

@@ -1,6 +1,6 @@
 # Example prompts
 
-Things you can ask Claude today (Phase 1). Each prompt lists the tools Claude is expected to call.
+Things you can ask Claude today Each prompt lists the tools Claude is expected to call.
 
 > **Honesty note.** These prompts were **not** run through a real Claude model during development.
 > What *was* run, for real, is the equivalent tool-call sequence: prompt 1 is exactly

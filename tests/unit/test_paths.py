@@ -55,9 +55,9 @@ def test_rejects_dangerous_syntax(policy: PathPolicy, raw: str) -> None:
         policy.resolve(raw, base=policy.roots[0])
 
 
-def test_rejects_absolute_path_outside_roots(policy: PathPolicy) -> None:
+def test_rejects_absolute_path_outside_roots(policy: PathPolicy, tmp_path: Path) -> None:
     with pytest.raises(PathNotAllowed) as info:
-        policy.resolve("/etc/passwd")
+        policy.resolve(tmp_path / "outside" / "passwd")
     assert "allowed_roots" in info.value.details
 
 

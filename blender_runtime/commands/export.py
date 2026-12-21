@@ -80,8 +80,30 @@ def _select_only(objects: list[bpy.types.Object]) -> list[str]:
     return skipped
 
 
+def _require_options(fmt: str, operator, *options: str) -> None:
+    """Refuse clearly when this Blender's add-on for ``fmt`` is missing or incomplete.
+
+    ``hasattr(bpy.ops...)`` is always true, so the registered type has to be asked. Ubuntu's Blender
+    5.0.1 package, for example, registers the FBX exporter without any of its options.
+    """
+    try:
+        known = set(operator.get_rna_type().properties.keys())
+    except (AttributeError, KeyError):
+        known = set()
+    missing = [name for name in options if name not in known]
+    if missing:
+        raise UnsupportedFormat(
+            "The %s add-on of this Blender (%s) is %s; try glb, or a Blender from blender.org"
+            % (fmt.upper(), bpy.app.version_string, "incomplete" if known else "not available"),
+            {"format": fmt, "missing_options": missing},
+        )
+
+
 def _run_exporter(fmt: str, filepath: str, apply_modifiers: bool, y_up: bool) -> None:
     if fmt in ("glb", "gltf"):
+        _require_options(
+            fmt, bpy.ops.export_scene.gltf, "filepath", "use_selection", "export_format"
+        )
         bpy.ops.export_scene.gltf(
             filepath=filepath,
             export_format="GLB" if fmt == "glb" else "GLTF_SEPARATE",
@@ -92,6 +114,9 @@ def _run_exporter(fmt: str, filepath: str, apply_modifiers: bool, y_up: bool) ->
             export_lights=False,
         )
     elif fmt == "fbx":
+        _require_options(
+            fmt, bpy.ops.export_scene.fbx, "filepath", "use_selection", "axis_up", "bake_anim"
+        )
         bpy.ops.export_scene.fbx(
             filepath=filepath,
             use_selection=True,

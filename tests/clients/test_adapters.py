@@ -95,8 +95,9 @@ def read(adapter: FileClient, path: Path) -> dict[str, Any]:
     return section
 
 
+@pytest.mark.parametrize("eol", ["\n", "\r\n"], ids=["lf", "crlf"])
 @pytest.mark.parametrize("client", FILE_EDITED)
-def test_the_whole_life_of_a_connection(tmp_path: Path, client: str) -> None:
+def test_the_whole_life_of_a_connection(tmp_path: Path, client: str, eol: str) -> None:
     host, adapter = make_host(tmp_path), all_adapters()[client]
     assert isinstance(adapter, FileClient)
     path = adapter.config_path(host, "user")
@@ -106,15 +107,18 @@ def test_the_whole_life_of_a_connection(tmp_path: Path, client: str) -> None:
         if adapter.syntax == "json"
         else f'[{adapter.section}.other]\ncommand = "x"\n'
     )
-    path.write_text(other)
+    original = other.replace("\n", eol).encode()
+    path.write_bytes(original)
 
     plan = adapter.plan(host, SERVER)
-    assert path.read_text() == other, "planning writes nothing"
+    assert path.read_bytes() == original, "planning writes nothing"
     applied = adapter.apply(host, plan)
-    assert path.read_text() == plan.new_text, "a dry run shows exactly what is written"
+    written = path.read_bytes()
+    assert written.decode() == plan.new_text, "a dry run shows exactly what is written"
+    assert written.count(b"\n") == written.count(eol.encode()), "line endings are kept"
     assert read(adapter, path) == {"other": {"command": "x"}, SERVER_NAME: SERVER.entry()}
     assert applied.backup is not None
-    assert applied.backup.read_text() == other
+    assert applied.backup.read_bytes() == original
 
     again = adapter.plan(host, SERVER)
     assert not again.changes
@@ -122,7 +126,7 @@ def test_the_whole_life_of_a_connection(tmp_path: Path, client: str) -> None:
 
     restored = adapter.plan_restore(host)
     adapter.apply(host, restored)
-    assert path.read_text() == other
+    assert path.read_bytes() == original
     adapter.apply(host, adapter.plan(host, SERVER))
     adapter.apply(host, adapter.plan_removal(host))
     assert read(adapter, path) == {"other": {"command": "x"}}

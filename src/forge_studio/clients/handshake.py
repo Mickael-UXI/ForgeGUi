@@ -24,11 +24,13 @@ class Handshake:
     error: str | None = None
 
 
-def _reason(exc: BaseException) -> str:
+def _reason(exc: BaseException, command: str) -> str:
     while isinstance(exc, BaseExceptionGroup) and exc.exceptions:
         exc = exc.exceptions[0]
     if isinstance(exc, TimeoutError):
         return "no answer in time"
+    if isinstance(exc, FileNotFoundError | PermissionError):  # Windows does not name the program
+        return f"cannot start {command}: {exc.strerror or type(exc).__name__}"
     return f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
 
 
@@ -64,6 +66,6 @@ async def handshake(entry: Mapping[str, Any], timeout_s: float = TIMEOUT_S) -> H
             log.seek(0)
             lines = [line.strip() for line in log.read().splitlines() if line.strip()]
             detail = f" (server said: {redact_text(lines[-1][:300])})" if lines else ""
-            return Handshake(False, error=_reason(exc) + detail)
+            return Handshake(False, error=_reason(exc, str(entry["command"])) + detail)
     elapsed = int((time.monotonic() - started) * 1000)
     return Handshake(True, result.tools, result.server, elapsed)

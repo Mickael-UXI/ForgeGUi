@@ -128,7 +128,10 @@ async def test_forge_serve_speaks_mcp_on_stdio(env: dict[str, str], tmp_path: Pa
             assert len(tools.tools) >= 52
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+@pytest.mark.skipif(
+    sys.platform == "win32" or shutil.which("bash") is None,
+    reason="needs bash (on Windows `bash` is the WSL launcher)",
+)
 @pytest.mark.parametrize(
     ("typed", "expected"),
     [("forge do", {"doctor"}), ("forge theme ", {"list", "preview", "set"})],

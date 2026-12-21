@@ -127,7 +127,7 @@ def test_auto_mode_prefers_the_binary_and_falls_back_to_bpy(
     spec = resolve_launch(make_settings(tmp_path))
     assert (
         spec.mode == "bpy_module"
-        and spec.argv[0] == "/py"
+        and Path(spec.argv[0]) == Path("/py")
         and spec.argv[-1].endswith("forge_worker.py")
     )
 

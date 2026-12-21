@@ -19,7 +19,7 @@ async def test_our_own_server_answers(tmp_path: Path) -> None:
 async def test_failures_are_explained() -> None:
     missing = await handshake({"command": "/no/such/program"})
     assert not missing.ok
-    assert "/no/such/program" in str(missing.error)
+    assert str(missing.error).startswith("cannot start /no/such/program: ")
     crash = await handshake({"command": sys.executable, "args": ["-c", "raise SystemExit('boom')"]})
     assert "boom" in str(crash.error)
     leak = await handshake(

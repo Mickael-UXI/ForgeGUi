@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from forge_studio.context import AppContext
-from tests.helpers import call
+from tests.helpers import call, skip_if_the_addon_is_incomplete
 
 pytestmark = pytest.mark.blender
 
@@ -76,6 +76,7 @@ async def test_prompt_8_export_only_the_cube_as_obj_and_fbx(app: AppContext) -> 
     await call(app, "forge_create_3d_object", primitive="uv_sphere", name="Ball")
     for fmt in ("obj", "fbx"):
         out = await call(app, "forge_export_asset", format=fmt, objects=["Box"], name="box_only")
+        skip_if_the_addon_is_incomplete(out)
         assert out.ok and out.data.exported["tris"] == 12 and out.data.roundtrip.ok, fmt
 
 

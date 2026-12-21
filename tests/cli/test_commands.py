@@ -273,12 +273,20 @@ def test_parse_arguments_merges_json_and_pairs(tmp_path: Path) -> None:
 
 
 def test_call_returns_the_tool_envelope(forge: Forge) -> None:
+    listed = forge("call", "forge_list_projects", "--json")
+    assert listed.code == 0
+    assert listed.json["data"]["ok"] is True
+    assert listed.json["data"]["data"]["projects"] == []
+    assert forge("call", "save_project", "-a", "bogus=1", "--yes").code == Exit.USAGE
+
+
+@pytest.mark.blender
+def test_call_keeps_the_error_code_of_the_tool(forge: Forge, launcher: str) -> None:
     created = forge("call", "create_project", "-a", "name=Chest", "--json")
     assert created.code == 0
     assert created.json["data"]["ok"] is True
     listed = forge("call", "forge_list_projects", "--json").json["data"]["data"]
     assert [p["name"] for p in listed["projects"]] == ["Chest"]
-    assert forge("call", "save_project", "-a", "bogus=1", "--yes").code == Exit.USAGE
     duplicate = forge("call", "create_project", "-a", "name=Chest", "--json")
     assert duplicate.code == Exit.FAILED
     assert duplicate.json["error"]["code"] == "PROJECT_EXISTS"
@@ -342,13 +350,17 @@ def test_toml_writer_round_trips() -> None:
     assert json.loads(json.dumps(data)) == data
 
 
+@pytest.mark.parametrize("term", ["linux", "xterm-256color"])
 @pytest.mark.parametrize("width", [60, 80, 100, 160])
 def test_tool_tables_fit_the_terminal_with_whole_names(
-    forge: Forge, monkeypatch: pytest.MonkeyPatch, width: int
+    forge: Forge, monkeypatch: pytest.MonkeyPatch, width: int, term: str
 ) -> None:
+    monkeypatch.setenv("TERM", term)
     monkeypatch.setenv("COLUMNS", str(width))
     lines = forge("tools", "list").out.splitlines()
     assert max(map(len, lines)) <= width
     assert "forge_create_procedural_material" in "\n".join(lines)
     assert any("What it does" in line for line in lines)
-    assert {line.rstrip()[-1] for line in lines[1:] if line.strip()} <= {"|", "+"}, "cropped border"
+    assert {line.rstrip()[-1] for line in lines[1:] if line.strip()} <= set("|+│┤╮╯"), (
+        "cropped border"
+    )

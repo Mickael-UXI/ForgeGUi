@@ -22,6 +22,14 @@ def parse(text: str) -> dict[str, Any]:
         raise TomlEditError(str(exc)) from exc
 
 
+def _dumps(document: tomlkit.TOMLDocument, original: str) -> str:
+    """tomlkit ends the lines it adds with LF; a file that uses CRLF throughout must stay so."""
+    result = tomlkit.dumps(document)
+    if "\r\n" in original and original.count("\n") == original.count("\r\n"):
+        result = result.replace("\r\n", "\n").replace("\n", "\r\n")
+    return result
+
+
 def _checked(result: str, expected: dict[str, Any]) -> str:
     try:
         same = tomllib.loads(result) == expected
@@ -60,7 +68,7 @@ def set_entry(text: str, section: str, name: str, value: dict[str, Any]) -> str:
         if name in servers:
             del servers[name]
         servers[name] = _table(value, inline=isinstance(servers, InlineTable))
-        return _checked(tomlkit.dumps(document), expected)
+        return _checked(_dumps(document, text), expected)
     except (TOMLKitError, ValueError) as exc:
         raise TomlEditError(str(exc)) from exc
 
@@ -80,6 +88,6 @@ def remove_entry(text: str, section: str, name: str) -> str:
         if not holder:  # an empty section is noise, and tomlkit may drop its header anyway
             del document[section]
             del expected[section]
-        return _checked(tomlkit.dumps(document), expected)
+        return _checked(_dumps(document, text), expected)
     except (TOMLKitError, ValueError) as exc:
         raise TomlEditError(str(exc)) from exc

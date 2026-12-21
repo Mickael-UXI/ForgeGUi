@@ -1,6 +1,4 @@
-# CI for Forge Studio MCP.
-# STATUS: written and syntax-checked locally; it has NOT been executed on GitHub yet. The first run
-# is the real test. Action versions are major tags; pin to commit SHAs before a release.
+# CI for Forge Studio MCP. Action versions are major tags; pin to commit SHAs before a release.
 name: ci
 
 on:
@@ -48,7 +46,7 @@ jobs:
       - run: pip install -e ".[dev]"
       # No Blender here: Blender-marked tests are skipped; everything else must pass.
       - run: pytest -q -m "not blender" -p no:cacheprovider
-      - run: forge-studio-mcp doctor --no-worker
+      - run: python scripts/check_doctor_without_blender.py
 
   blender-bpy:
     name: Blender tests via the bpy module
@@ -81,6 +79,37 @@ jobs:
       - run: pytest -q -p no:cacheprovider
       - run: python scripts/smoke_test.py --mode binary
 
+  blender-official:
+    name: Blender tests via the official ${{ matrix.blender }} binary
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        blender: ["4.2.0", "4.5.0"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1 libice6 libsm6 libxext6 libxfixes3 libxi6 libxrender1 libxkbcommon0 libxxf86vm1
+      - name: download Blender from blender.org and check its published SHA-256
+        env:
+          VERSION: ${{ matrix.blender }}
+        run: |
+          mkdir "$RUNNER_TEMP/blender" && cd "$RUNNER_TEMP/blender"
+          base="https://download.blender.org/release/Blender${VERSION%.*}"
+          archive="blender-$VERSION-linux-x64.tar.xz"
+          curl -fsSL --retry 3 -O "$base/$archive" -O "$base/blender-$VERSION.sha256"
+          grep "$archive" "blender-$VERSION.sha256" | sha256sum --check --strict
+          tar -xf "$archive"
+          echo "$PWD/blender-$VERSION-linux-x64" >> "$GITHUB_PATH"
+      - run: pip install -e ".[dev]"
+      - run: blender --version | head -n 1
+      - run: pytest -q -p no:cacheprovider
+      - run: python scripts/smoke_test.py --mode binary
+
   package:
     name: build and install the wheel
     runs-on: ubuntu-latest
@@ -96,7 +125,9 @@ jobs:
         run: |
           python -m venv /tmp/whl
           /tmp/whl/bin/pip install dist/*.whl
-          cd /tmp && /tmp/whl/bin/forge-studio-mcp doctor --no-worker
+          cd /tmp
+          /tmp/whl/bin/forge --version
+          python "$GITHUB_WORKSPACE/scripts/check_doctor_without_blender.py" /tmp/whl/bin/forge-studio-mcp
 
   audit:
     name: dependency audit (informational)

@@ -7,6 +7,8 @@ import zlib
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from forge_studio.context import AppContext
 from forge_studio.tools.registry import discover_tools
 from forge_studio.tools.runner import run_tool
@@ -18,6 +20,13 @@ async def call(app: AppContext, tool: str, **arguments: Any) -> Any:
     """Run a registered tool exactly as the MCP adapter does and return the envelope."""
     definition = _BY_NAME[tool]
     return await run_tool(definition, app, definition.input_model(**arguments))
+
+
+def skip_if_the_addon_is_incomplete(result: Any) -> None:
+    """Some distributions ship an exporter without options; refusing it cleanly is the contract."""
+    error = result.error
+    if error and error.code == "UNSUPPORTED_FORMAT" and error.details.get("missing_options"):
+        pytest.skip(error.message)
 
 
 def tool_names() -> set[str]:

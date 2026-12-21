@@ -51,3 +51,9 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 - Procedural generation only; no AI providers yet.
 - QC profiles are heuristic starting points, not engine limits; engine-specific profiles are Phase 3.
 - What Phase 2 leaves out is listed in `docs/ROADMAP.md`.
+
+### Fixed
+- Exporting to a format whose Blender add-on is missing or incomplete (Ubuntu's Blender 5.0.1 package ships
+  FBX without its options) is refused with `UNSUPPORTED_FORMAT` instead of a Python `TypeError`.
+- `forge connect codex-cli` keeps CRLF line endings; it used to mix them with LF.
+- A server program that cannot be started is named in the error on Windows too.

@@ -11,7 +11,7 @@ import pytest
 
 from forge_studio.context import AppContext
 from tests.conftest import make_settings
-from tests.helpers import call, tool_names
+from tests.helpers import call, skip_if_the_addon_is_incomplete, tool_names
 
 pytestmark = pytest.mark.blender
 
@@ -37,6 +37,7 @@ async def _two_shapes(app: AppContext) -> None:
 async def test_export_roundtrip_is_verified(app: AppContext, fmt: str) -> None:
     await _two_shapes(app)
     result = await call(app, "forge_export_asset", format=fmt, name="scene")
+    skip_if_the_addon_is_incomplete(result)
     assert result.ok, result.summary
     data = result.data
     assert data.roundtrip.verified and data.roundtrip.ok, data.roundtrip

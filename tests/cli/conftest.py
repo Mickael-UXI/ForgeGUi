@@ -54,6 +54,7 @@ def cli_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             monkeypatch.delenv(name)
     isolate_home(tmp_path / "user", monkeypatch)
     monkeypatch.setenv("COLUMNS", "100")
+    monkeypatch.setenv("TERM", "linux")  # plain borders everywhere, whatever runs the tests
     monkeypatch.setenv("FORGE_HOME", str(tmp_path / "home"))
     config = tmp_path / "config" / "forge.toml"
     monkeypatch.setattr("forge_studio.config.user_config_path", lambda: config)

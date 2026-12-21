@@ -51,13 +51,17 @@ def serve_cmd(*args: str) -> list[str]:
 
 
 def start_stdio_server(home: Path, launcher: str) -> subprocess.Popen[bytes]:
+    # A test run started in the background ignores Ctrl-C; the server must not inherit that.
+    reset = (
+        None if sys.platform == "win32" else lambda: signal.signal(signal.SIGINT, signal.SIG_DFL)
+    )
     return subprocess.Popen(  # fixed argv, no shell
         serve_cmd(),
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         env=server_env(home, launcher),
-        preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),  # noqa: PLW1509
+        preexec_fn=reset,  # noqa: PLW1509
     )
 
 

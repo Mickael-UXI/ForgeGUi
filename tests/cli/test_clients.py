@@ -9,6 +9,7 @@ import pytest
 
 from forge_studio.cli.commands import clients as command
 from forge_studio.cli.exitcodes import Exit
+from forge_studio.clients.base import Host
 from forge_studio.clients.handshake import Handshake
 from tests.cli.conftest import Forge
 
@@ -24,9 +25,9 @@ def answers(monkeypatch: pytest.MonkeyPatch) -> list[Handshake]:
 
 
 @pytest.fixture
-def desktop(cli_env: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setattr("sys.platform", "linux")
-    path = cli_env / "user" / ".config" / "Claude" / "claude_desktop_config.json"
+def desktop(cli_env: Path) -> Path:
+    path = Host.current().app_config_dir() / "Claude" / "claude_desktop_config.json"
+    assert path.is_relative_to(cli_env), "never the real configuration of whoever runs this"
     path.parent.mkdir(parents=True)
     path.write_text('{"mcpServers": {"other": {"command": "x"}}}')
     return path

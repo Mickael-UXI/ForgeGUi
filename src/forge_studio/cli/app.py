@@ -11,7 +11,17 @@ from typing import Annotated, Any
 import typer
 
 from forge_studio import __version__
-from forge_studio.cli.commands import completion, config, doctor, init, serve, status, theme, tools
+from forge_studio.cli.commands import (
+    clients,
+    completion,
+    config,
+    doctor,
+    init,
+    serve,
+    status,
+    theme,
+    tools,
+)
 from forge_studio.cli.exitcodes import Exit
 from forge_studio.cli.runner import CliError, emit, error_outcome, json_document, write_json
 from forge_studio.cli.runtime import build_state, settings_overrides
@@ -86,7 +96,7 @@ def build_app() -> typer.Typer:
         if ctx.invoked_subcommand is None:
             raise typer.Exit(emit(ctx.obj, "status", status.overview(ctx.obj)))
 
-    for module in (init, doctor, status, config, tools, serve, theme, completion):
+    for module in (init, doctor, status, clients, config, tools, serve, theme, completion):
         module.register(app)
     return app
 

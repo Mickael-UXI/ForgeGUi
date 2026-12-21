@@ -21,7 +21,14 @@ def env(tmp_path: Path) -> dict[str, str]:
     clean = {k: v for k, v in os.environ.items() if not k.startswith("FORGE_")}
     for name in ("CI", "GITHUB_ACTIONS", "NO_COLOR", "FORCE_COLOR"):
         clean.pop(name, None)
-    return clean | {"FORGE_HOME": str(tmp_path / "home"), "XDG_CONFIG_HOME": str(tmp_path / "cfg")}
+    user = tmp_path / "user"
+    user.mkdir()
+    return clean | {
+        "FORGE_HOME": str(tmp_path / "home"),
+        "XDG_CONFIG_HOME": str(tmp_path / "cfg"),
+        "HOME": str(user),
+        "USERPROFILE": str(user),
+    }
 
 
 def forge(env: dict[str, str], cwd: Path, *args: str) -> dict[str, object]:

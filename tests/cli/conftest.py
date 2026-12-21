@@ -28,6 +28,19 @@ class Result:
 Forge = Callable[..., Result]
 
 
+CLIENT_VARIABLES = ("XDG_CONFIG_HOME", "CLAUDE_CONFIG_DIR", "GEMINI_CLI_HOME", "CODEX_HOME")
+
+
+def isolate_home(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test may read or write the AI client configs of the person running it."""
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("APPDATA", str(home / "AppData" / "Roaming"))
+    for name in CLIENT_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.fixture
 def cli_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     for name in list(os.environ):
@@ -39,6 +52,7 @@ def cli_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             "VISUAL",
         }:
             monkeypatch.delenv(name)
+    isolate_home(tmp_path / "user", monkeypatch)
     monkeypatch.setenv("COLUMNS", "100")
     monkeypatch.setenv("FORGE_HOME", str(tmp_path / "home"))
     config = tmp_path / "config" / "forge.toml"

@@ -38,8 +38,7 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 | Progress notifications | Verified | `test_tools_work_through_the_protocol_with_progress` |
 | Resources (2 + 2 templates) and prompts (2) | Verified | `test_resources_and_prompts_are_exposed`, `test_resources_reflect_real_state` |
 | JSON-string arguments tolerated (client quirk) | Verified | `test_json_string_arguments_are_tolerated` |
-| Real Claude Desktop / Claude Code connection | Implemented, unverified | only the official MCP SDK client was available |
-| `install-config` merges into Claude Desktop config with backup | Verified on a temp file | `tests/unit/test_install_config.py`; the real Claude Desktop config file was never touched |
+| `install-config` merges into Claude Desktop config with backup | Verified on temporary files | `tests/unit/test_install_config.py` |
 | Clean exit on SIGTERM/SIGINT, no orphan Blender | Verified (Linux) | `test_signals_shut_down_cleanly_without_orphan_workers` |
 | Graceful exit on SIGKILL | Not possible | the worker exits itself when the server dies (verified); autosave limits the loss |
 
@@ -98,6 +97,30 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 | Self-intersection and UV-overlap checks | Heuristic | bounded by triangle caps and the measuring resolution; a skipped check is reported, never passed silently |
 | Mutation checks of the QC service (overwrite guard, path policy, dry run, project isolation, export link, snapshot) | Run by hand, not part of the suite | each deliberate breakage made a named test fail; the files were restored afterwards |
 | **Phase 2 gate**: a prop with a boolean cutout, bevelled edges, UVs and a PBR material; QC returns a stored report with saved JSON and Markdown; the GLB round trip passes and the export history records the report | Verified | `scripts/smoke_test.py` over real MCP stdio, run by `tests/e2e/test_smoke_script.py` on both launchers; also run from a wheel installed in a clean venv outside the repo (binary launcher) |
+
+## AI clients
+
+"Real program" means the vendor's own program ran against our entry, on Linux, on 2026-12-21. Details per client:
+[clients/README.md](clients/README.md).
+
+| Client | Status | Proof |
+|---|---|---|
+| Claude Code (user and project files) | Verified, real program 2.1.354 connects | `test_claude_code_connects_updates_and_disconnects` |
+| Gemini CLI (user and project files) | Verified, real program 0.74.1 connects | `test_gemini_cli_connects` |
+| Codex CLI | Verified: real program 0.179.0 reads the entry; a session starting the server was not tried | `test_codex_cli_reads_the_entry` |
+| VS Code | Format verified: real program 1.151.1 writes the same file; starting the server in the editor was not tried | manual run of `code --add-mcp` in an empty profile |
+| Claude Desktop | Format verified from documents and programs; **the application was never run** | `docs/clients/README.md`, `test_user_paths_per_system` |
+| Cursor, Windsurf | Implemented, **UNVERIFIED**; needs `--allow-unverified` | only a third party's reader was seen |
+| ChatGPT | Planned (needs the remote gateway) | |
+| All of them on macOS and Windows | Implemented, unverified | paths are tested for all three systems, programs only on Linux |
+
+| Feature | Status | Proof |
+|---|---|---|
+| Only our entry changes; comments, layout, line ends, byte-order mark kept; idempotent | Verified | property tests in `tests/clients/test_editors.py`, `test_the_whole_life_of_a_connection` |
+| Backup with the same permissions, symlinks kept, restore, refusal of broken files | Verified on Linux | `test_permissions_and_symlinks_are_kept_and_backups_are_private`, `test_a_file_that_cannot_be_read_is_never_touched` |
+| Real `initialize` + `tools/list` before anything is written | Verified | `tests/clients/test_handshake.py`, `test_nothing_is_written_when_the_server_does_not_answer` |
+| Other programs' secrets hidden in the difference | Verified for common names and token shapes | `test_the_diff_never_shows_other_programs_secrets` |
+| Third-party adapters through entry points | Verified | `test_plugins_can_add_clients_but_not_replace_or_break_ours` |
 
 ## The `forge` command
 

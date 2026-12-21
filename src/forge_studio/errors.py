@@ -47,6 +47,12 @@ class ConfigError(ForgeError):
     default_hint = "Run `forge-studio-mcp doctor` to see the resolved configuration."
 
 
+class ClientConfigError(ForgeError):
+    """An AI client's configuration could not be read or changed. The file is left as it was."""
+
+    code = "CLIENT_CONFIG_ERROR"
+
+
 class ValidationFailed(ForgeError):
     code = "VALIDATION_ERROR"
 

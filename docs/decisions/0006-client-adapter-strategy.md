@@ -36,6 +36,19 @@ only one vendor (see `hub-phase0-findings.md`).
 8. **Tool profiles** (`core`, `modeling`, `game`, `character`, `scene`, `full`) are passed to the
    server as `--profile` in the written command, so a client with a small tool budget sees a small list.
 
+## Amendments (2026-12-21)
+
+- **A vendor's own program counts as evidence.** The official packages of Gemini CLI, Codex CLI and VS Code are on
+  registries this environment can reach, and Claude Code is installed in it. Each was run in an empty home to see
+  what it writes and whether it accepts our entry. That is stronger than reading a page, so those four are verified.
+  A third party's reader (VS Code reads Cursor's and Windsurf's files) is not enough.
+- **Decision 4 is replaced.** Files are edited by position, so comments and layout are kept. The result is parsed and
+  compared with the intended data; a mismatch is refused.
+- **The handshake runs before writing**, so a server that cannot start is never connected.
+- **Claude Code's user file is changed only through `claude mcp`**, because a running session rewrites that file.
+- One page, `docs/clients/README.md`, replaces a page per client. Adapters live in `clients/builtin.py`.
+- Decisions 7 (manual adapter for ChatGPT) and 8 (profiles) are built with the gateway in hub Phase 3.
+
 ## Consequences
 
 - Promoting an adapter from unverified to verified is a documentation edit plus a date, once its

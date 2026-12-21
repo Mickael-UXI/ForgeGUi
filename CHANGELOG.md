@@ -38,8 +38,12 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 - The `forge` command (alias `forgegui`): status, `init`, `doctor --fix`, `version`, `config`, `tools`,
   `call`, `serve`, `theme` and `completion`, with a stable `--json` envelope, documented exit codes,
   five contrast-checked themes and plain/no-colour/ASCII fallbacks. `forge-studio-mcp` is unchanged.
+- `forge connect`, `forge disconnect` and `forge clients`: add Forge to Claude Desktop, Claude Code, Gemini CLI,
+  Codex CLI, VS Code, Cursor or Windsurf. The server is tested first, the difference is shown, a backup is made, and
+  only Forge's entry changes. More clients can be added by plugins.
+- Backups of other programs' files now keep the original's permissions, and symlinked files stay symlinks.
 - `forge_open_project` also accepts the project's display name, not only its id or slug.
-- New dependencies: `typer`, `rich`. New `[cli]` configuration section.
+- New dependencies: `typer`, `rich`, `tomlkit`. New `[cli]` configuration section.
 
 ### Known limitations
 - Verified on Linux with Blender 4.0.2 (binary) and `bpy` 5.3.1 only; macOS, Windows, Blender 4.2-4.5

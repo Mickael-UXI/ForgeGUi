@@ -23,7 +23,10 @@ report real results: triangle counts, quality findings, file hashes, a re-import
 | Projects, versioned saves, backups, asset registry, persistent job history | Verified |
 | stdio and local HTTP (bearer token) transports | Verified |
 | The `forge` command: setup, doctor, config, run any tool, themes, `--json` | Verified on Linux ([docs](docs/cli.md)) |
-| One-step connection of other AI clients, remote gateway, skill pack, executables | Planned ([roadmap](docs/ROADMAP.md)) |
+| `forge connect` for Claude Code and Gemini CLI | Verified with the real programs on Linux |
+| `forge connect` for Claude Desktop, Codex CLI, VS Code | Format verified; not used from inside those applications |
+| `forge connect` for Cursor, Windsurf | Implemented, **unverified** format; asks for an extra flag |
+| ChatGPT and other remote clients, remote gateway, skill pack, executables | Planned ([roadmap](docs/ROADMAP.md)) |
 | LODs, game-engine export profiles, animation, AI 3D generation providers | Planned. Everything today is **procedural**, deterministic geometry; no AI generation is involved |
 | macOS / Windows, official Blender 4.2-5.x binaries, real Claude Desktop | Written for, **not verified** (no such machine here) |
 
@@ -43,21 +46,21 @@ forge doctor                   # checks Python, SDK, storage, Blender and starts
 python scripts/smoke_test.py   # the end-to-end scenario over real stdio
 ```
 
-Connect it to Claude Desktop (a dry run prints the resulting config; nothing changes until you add
-`--write`, and a timestamped backup of the existing file is made first):
+Connect your AI client. The server is tested first, the difference is shown, a backup is made and only Forge's
+own entry changes:
 
 ```bash
-forge-studio-mcp install-config            # dry run
-forge-studio-mcp install-config --write
+forge clients                  # what is installed here, and what is connected
+forge connect claude-desktop   # or claude-code, gemini-cli, codex-cli, vscode
 ```
 
-Claude Code: `claude mcp add forge-studio -- /path/to/.venv/bin/python -m forge_studio serve`.
-Details, HTTP mode and troubleshooting: [`docs/mcp-connection.md`](docs/mcp-connection.md),
-[`docs/troubleshooting.md`](docs/troubleshooting.md). Per-OS install notes:
+Details per client: [`docs/clients/`](docs/clients/README.md). HTTP mode and manual setup:
+[`docs/mcp-connection.md`](docs/mcp-connection.md). Problems: [`docs/troubleshooting.md`](docs/troubleshooting.md).
+Per-OS install notes:
 [Linux](docs/installation/linux.md), [macOS](docs/installation/macos.md),
 [Windows](docs/installation/windows.md).
 
-Then ask Claude, for example: *"Create a red cube and a blue sphere next to it, render a preview,
+Then ask your AI, for example: *"Create a red cube and a blue sphere next to it, render a preview,
 then export the scene as GLB."* More prompts in [`examples/`](examples/README.md).
 
 ## Tools

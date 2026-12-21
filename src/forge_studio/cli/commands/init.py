@@ -101,7 +101,7 @@ def register(app: typer.Typer) -> None:
             if not plan:
                 st.console.print(f"{st.icon('ok')} Already set up; nothing to change.")
             if data["applied"] or not plan:
-                st.console.print("Next: forge doctor")
+                st.console.print("Next: forge doctor, then forge connect")
 
         if plan and not dry_run:
             question = "Set up forge now?\n" + "\n".join(f"  - {step}" for step in plan) + "\n"

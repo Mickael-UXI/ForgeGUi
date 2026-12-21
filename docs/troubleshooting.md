@@ -26,7 +26,7 @@ Blender). Then `python scripts/smoke_test.py --verbose` shows the server log whi
 | `NO_ACTIVE_PROJECT` | Call `forge_create_project` or `forge_open_project` (object tools create a `scratch` project automatically and tell you) |
 | `PROJECT_EXISTS` | Slugs are unique; pick another name or `forge_open_project` the existing one |
 | Client shows "Error executing tool ..." text instead of our JSON | The arguments broke the tool's input schema (for example an unknown field). The MCP SDK rejects those before our code runs, so you get its plain-text error with `isError: true`, not the envelope. Fix the arguments |
-| Claude Desktop does not list the tools | Restart it after `install-config --write`; use an absolute Python path; check its MCP log. Anything printed to stdout by another wrapper breaks stdio, so do not wrap the command in scripts that echo |
+| Claude Desktop does not list the tools | Quit and reopen it after `forge connect claude-desktop`; check with `forge clients --verify`; check its MCP log. Anything printed to stdout by another wrapper breaks stdio, so do not wrap the command in scripts that echo |
 | HTTP `401` | Missing/wrong `Authorization: Bearer <FORGE_HTTP_TOKEN>` |
 | HTTP `421`/`400` | The `Host` header is not loopback (DNS-rebinding protection). Use `127.0.0.1` or `localhost` |
 | Server refuses `--host 0.0.0.0` | By design; needs `http.allow_remote=true` and a token. See [security](security.md) |

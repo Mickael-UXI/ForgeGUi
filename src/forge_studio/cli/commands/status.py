@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.metadata
 import platform
 import sys
+from pathlib import Path
 from typing import Annotated, Any
 
 import typer
@@ -45,6 +46,7 @@ def blender_summary(state: CliState, *, probe: bool) -> dict[str, Any]:
 
 
 def overview(state: CliState) -> Outcome:
+    from forge_studio.clients import record
     from forge_studio.config import user_config_path
 
     blender = blender_summary(state, probe=False)
@@ -54,6 +56,8 @@ def overview(state: CliState) -> Outcome:
         next_step = "forge doctor"
     elif not blender["found"] or not config_file.is_file():
         next_step = "forge init"
+    elif not record.load(Path(home or "")):
+        next_step = "forge connect"
     else:
         next_step = "forge doctor"
     data = {

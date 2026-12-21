@@ -17,6 +17,9 @@ claim in `SUPPORT_MATRIX.md` can be read against it.
 | MCP SDK | `mcp` 2.3.0 is installed and pinned `>=2.3,<3`. Its `mcp.server.auth` package offers `TokenVerifier`, an OAuth authorization-server provider interface and route helpers |
 | GitHub | `gh api repos/...` works for this repository only; `gh auth status` reports the token as invalid even though API calls succeed (the agent proxy injects credentials) |
 
+> Update, 2026-12-21: the vendors' own programs turned out to be available from allowed package registries, so Gemini
+> CLI, Codex CLI, VS Code and Claude Code were checked by running them. See ADR 0006 and `docs/clients/README.md`.
+
 ## Network and what it means for "verify against official docs"
 
 The agent proxy allows package registries, GitHub and a short list of hosts. Probing the vendor

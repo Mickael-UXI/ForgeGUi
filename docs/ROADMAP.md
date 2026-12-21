@@ -12,12 +12,11 @@ None of these appear in the MCP tool list until they work and are tested.
 | 7 | Release | Signed releases, PyPI publication, docs site, security review, `pip-audit` gate |
 
 The multi-AI hub extension is built in its own phases ([findings](hub-phase0-findings.md), ADRs 0005-0007).
-The `forge` command exists; still to come, in this order:
+The `forge` command and the client adapters exist; still to come, in this order:
 
 | Hub phase | Planned |
 |---|---|
-| 2 | Client adapters: `forge connect`, `disconnect`, `clients` (merge, backup, diff, verify) |
-| 3 | Remote gateway with revocable tokens, tool profiles, schema and OpenAPI export, discovery tools |
+| 3 | Remote gateway with revocable tokens, ChatGPT steps, `forge connect --profile`, tool profiles, schema and OpenAPI export, discovery tools |
 | 4 | Pipelines, import, texture conversion, scene helpers, engine bundles, observability tools |
 | 5 | Skill pack with validator, exporters and evaluations |
 | 6 | Full-screen terminal dashboard, optional agent loop |
@@ -45,5 +44,5 @@ Also open, independent of phase:
 
 - Run the CI matrix (written in `.github/workflows/`, never executed in development).
 - Verify on macOS and Windows, and on official Blender 4.2-4.5 and 5.x binaries.
-- Verify against real Claude Desktop and Claude Code clients.
+- Verify against the real Claude Desktop application, and Cursor and Windsurf against their vendors.
 - Split `backends/headless.py` (about 490 lines) into launcher and supervisor modules.

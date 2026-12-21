@@ -57,7 +57,8 @@ as verified.
 - Anyone who can reach an exposed HTTP endpoint **with the token** can use every tool. Do not expose
   it to untrusted networks without TLS and real authentication in front.
 - The audit log records tool actions of this server, not OS-level activity, and is not tamper-proof.
-- `install-config` edits Claude Desktop's config; it was verified on temporary files only.
+- `forge connect` and `install-config` edit other programs' configs. Backups next to those files can hold the same
+  secrets as the originals; they keep the original's permissions and are not deleted for you.
 - Dependencies are not yet scanned automatically; `pip-audit` is a dev dependency and part of the
   planned CI (written, not executed).
 - Windows/macOS behaviour is unverified, see [SUPPORT_MATRIX](SUPPORT_MATRIX.md).

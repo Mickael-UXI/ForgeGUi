@@ -61,9 +61,11 @@ def start_stdio_server(home: Path, launcher: str) -> subprocess.Popen[bytes]:
     )
 
 
-def worker_pids() -> set[int]:
+def worker_pids(server: int | None = None) -> set[int]:
+    """Running Blender workers: of one server, or on the whole machine (other runs included)."""
+    parent = [] if server is None else ["-P", str(server)]
     out = subprocess.run(
-        ["pgrep", "-f", "forge_worker.py"], capture_output=True, text=True, check=False
+        ["pgrep", *parent, "-f", "forge_worker.py"], capture_output=True, text=True, check=False
     )
     return {int(x) for x in out.stdout.split()}
 
@@ -233,7 +235,7 @@ def test_http_refuses_to_listen_on_all_interfaces(forge_home: Path) -> None:
 async def test_signals_shut_down_cleanly_without_orphan_workers(
     forge_home: Path, launcher: str, sig: signal.Signals
 ) -> None:
-    before = worker_pids()
+    workers: set[int] = set()
     proc = start_stdio_server(forge_home, launcher)
     assert proc.stdin is not None
 
@@ -255,10 +257,10 @@ async def test_signals_shut_down_cleanly_without_orphan_workers(
             }
         )
         for _ in range(120):  # wait until a worker exists, so there is something to clean up
-            if worker_pids() - before:
+            if workers := worker_pids(proc.pid):
                 break
             await asyncio.sleep(0.5)
-        assert worker_pids() - before, "the Blender worker never started"
+        assert workers, "the Blender worker never started"
         proc.send_signal(sig)
         assert await asyncio.to_thread(proc.wait, 20) == 0, "graceful exit code expected"
     finally:
@@ -266,7 +268,7 @@ async def test_signals_shut_down_cleanly_without_orphan_workers(
             proc.kill()
             proc.wait()
     for _ in range(40):
-        leftover = worker_pids() - before
+        leftover = worker_pids() & workers
         if not leftover:
             break
         await asyncio.sleep(0.25)

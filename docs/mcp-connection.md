@@ -1,25 +1,18 @@
 # Connecting an MCP client
 
-The server speaks MCP over **stdio** (default) or **streamable HTTP**. Only the official MCP Python
-SDK client was available during development, so the steps for specific products below follow their
-public documentation and are **not verified against the real applications**.
+The server speaks MCP over **stdio** (default) or **streamable HTTP**.
 
-## Claude Desktop (stdio)
-
-```bash
-forge-studio-mcp install-config            # dry run: prints the resulting config
-forge-studio-mcp install-config --write    # backs up the file, then merges
-```
-
-It adds one `mcpServers.forge-studio` entry and keeps everything else (other servers and unrelated
-keys). A timestamped copy `claude_desktop_config.json.bak-YYYYmmddTHHMMSSZ` is written first; invalid
-JSON in the existing file aborts without touching it. Restart Claude Desktop afterwards.
-
-To do it by hand, print the snippet and paste it into the config:
+For Claude Desktop, Claude Code, Gemini CLI, Codex CLI, VS Code and others use `forge connect`; what was checked
+for each of them is in [clients/README.md](clients/README.md).
 
 ```bash
-forge-studio-mcp export-config
+forge connect claude-desktop --dry-run
 ```
+
+`forge-studio-mcp install-config` (Claude Desktop only) and `export-config` still work, but rewrite the file with
+standard formatting; `forge connect` keeps yours.
+
+## By hand
 
 ```json
 {
@@ -34,14 +27,7 @@ forge-studio-mcp export-config
 ```
 
 Always use the **absolute path of the virtualenv's Python** so the right environment is used.
-Only `FORGE_HOME`, `FORGE_BLENDER_PATH`, `FORGE_BPY_PYTHON` and `FORGE_LOG_LEVEL` are ever written
-to that file (never secrets).
-
-## Claude Code (stdio)
-
-```bash
-claude mcp add forge-studio -- /path/to/.venv/bin/python -m forge_studio serve
-```
+`forge connect generic` prints this with your real paths, also as TOML and for HTTP.
 
 ## Local HTTP
 

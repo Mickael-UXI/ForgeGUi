@@ -30,6 +30,7 @@ dependencies = [
   "platformdirs>=4,<5",
   "typer>=0.20,<1",
   "rich>=13.7",
+  "tomlkit>=0.13",
 ]
 
 [project.optional-dependencies]
@@ -115,6 +116,7 @@ ignore = [
 # 3.13 in 5.x) and prints to the process stdout/stderr by design.
 "blender_runtime/**" = ["UP", "T20", "S", "PLC0415", "PLW0603"]
 "src/forge_studio/cli/**" = ["T20", "PLC0415"]  # prints user output; imports lazily for fast --help
+"src/forge_studio/clients/**" = ["PLC0415"]  # same reason
 "src/forge_studio/doctor.py" = ["PLC0415"]  # imports the worker backend only when it is checked
 
 [tool.ruff.lint.isort]

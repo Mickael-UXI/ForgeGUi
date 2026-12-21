@@ -24,6 +24,9 @@ forge doctor
 | `forge init` | first-run setup: data folder, Blender, theme. Shows the plan and asks; `--dry-run`, `--yes` |
 | `forge doctor` | checks Python, the MCP SDK, storage, configuration, Blender, a real worker start, PATH and the HTTP port. `--no-worker` is quicker; `--fix` repairs stale settings |
 | `forge version` | version; `--verbose` adds libraries, platform and Blender |
+| `forge clients` | AI clients: found here, connected, and how well each format is known. `--verify` starts every connected entry |
+| `forge connect [CLIENT]...` | adds Forge to a client's configuration ([details](clients/README.md)): `--dry-run`, `--yes`, `--project`, `--print`, `--restore-backup`, `--allow-unverified`, `--no-verify`. `generic` prints snippets |
+| `forge disconnect CLIENT` | removes only Forge's entry |
 | `forge serve` | runs the MCP server: `--transport stdio` (default) or `http`, `--host`, `--port` |
 | `forge tools list` | every tool with its category and risk; `--category modeling` filters |
 | `forge tools search WORDS` | finds tools by what they do |
@@ -132,6 +135,7 @@ key = "#7cc4ff"
 | File | When |
 |---|---|
 | your `forge.toml` (`forge config path`) | `init`, `config set/unset/edit`, `theme set`, `doctor --fix`. A `forge.toml.bak-<time>` copy is made first; comments in the file are not kept |
-| `FORGE_HOME/...` | tools, projects, `completion install` |
+| `FORGE_HOME/...` | tools, projects, `completion install`, `connect` (`clients.json`, a list of what was connected) |
+| an AI client's configuration | `connect` and `disconnect`, after showing the difference ([details](clients/README.md)) |
 
 Secrets are refused by `config set`; use `FORGE_HTTP_TOKEN` in the environment.

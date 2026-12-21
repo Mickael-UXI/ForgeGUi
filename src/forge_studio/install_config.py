@@ -12,12 +12,12 @@ import os
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from forge_studio.errors import ConfigError
-from forge_studio.security.paths import atomic_write_text
+from forge_studio.fileops import write_text_with_backup
 
 DEFAULT_SERVER_NAME = "forge-studio"
 CLAUDE_DESKTOP_FILENAME = "claude_desktop_config.json"
@@ -47,10 +47,12 @@ def build_server_entry(
     python: Path | str | None = None, env: Mapping[str, str] | None = None
 ) -> dict[str, Any]:
     """The ``mcpServers`` entry. Uses an absolute interpreter so GUI apps need no PATH setup."""
-    interpreter = str(Path(python).absolute()) if python else str(Path(sys.executable).absolute())
+    interpreter = str(Path(python or sys.executable).absolute())
     source = os.environ if env is None else env
     forwarded = {k: source[k] for k in FORWARDABLE_ENV if source.get(k)}
-    entry: dict[str, Any] = {"command": interpreter, "args": ["-m", "forge_studio", "serve"]}
+    frozen = python is None and bool(getattr(sys, "frozen", False))  # the executable is `forge`
+    args = ["serve"] if frozen else ["-m", "forge_studio", "serve"]
+    entry: dict[str, Any] = {"command": interpreter, "args": args}
     if forwarded:
         entry["env"] = forwarded
     return entry
@@ -114,15 +116,4 @@ def write_with_backup(
     path: Path, config: Mapping[str, Any], now: datetime | None = None
 ) -> Path | None:
     """Write ``config`` atomically; return the backup path (``None`` when there was no file)."""
-    backup: Path | None = None
-    if path.exists():
-        stamp = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%SZ")
-        backup = path.with_name(f"{path.name}.bak-{stamp}")
-        counter = 1
-        while backup.exists():
-            counter += 1
-            backup = path.with_name(f"{path.name}.bak-{stamp}-{counter}")
-        backup.write_bytes(path.read_bytes())
-    path.parent.mkdir(parents=True, exist_ok=True)
-    atomic_write_text(path, render(config), overwrite=True)  # backup above; user confirmed
-    return backup
+    return write_text_with_backup(path, render(config), now)

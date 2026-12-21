@@ -70,6 +70,29 @@ def _check_theme(loaded: LoadedConfig) -> Check:
     )
 
 
+def _check_clients() -> list[Check]:
+    """Connected clients whose entry can no longer start (a moved or deleted environment)."""
+    from forge_studio.clients import all_adapters
+    from forge_studio.clients.base import Host
+    from forge_studio.doctor import OK, WARN, Check
+
+    host = Host.current()
+    connected, checks = [], []
+    for adapter in all_adapters().values():
+        seen = adapter.detect(host)
+        if seen.problem:
+            checks.append(Check("client", WARN, f"{adapter.display_name}: {seen.problem}"))
+        if seen.entry is None:
+            continue
+        connected.append(adapter.id)
+        program = str(seen.entry.get("command", ""))
+        if program and shutil.which(program) is None:
+            detail = f"{adapter.display_name} is set to start {program}, which does not exist."
+            checks.append(Check("client", WARN, detail, f"Run `forge connect {adapter.id}`."))
+    names = ", ".join(connected) or "none yet (forge connect)"
+    return [Check("clients", OK, f"connected AI clients: {names}"), *checks]
+
+
 def _apply_fixes() -> list[str]:
     """Repair stale values in the *user* config file. Each write keeps a backup.
 
@@ -125,6 +148,7 @@ def register(app: typer.Typer) -> None:
         checks = asyncio.run(run_doctor(loaded, start_worker=worker))
         http = loaded.settings.http
         checks += [_check_path(), _check_port(http.host, http.port), _check_theme(loaded)]
+        checks += _check_clients()
         counts = {s: sum(c.status == s for c in checks) for s in (OK, WARN, FAIL)}
         data: dict[str, Any] = {"checks": to_json(checks), "counts": counts, "fixed": fixed}
 

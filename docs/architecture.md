@@ -45,6 +45,8 @@ imports the MCP SDK is `mcp_adapter/`.
   envelope, and maps error codes to the exit codes in `cli/exitcodes.py`.
 - `cli/ui/` decides colour, symbols and themes once per run. Text from tools and files is printed literally,
   never interpreted as markup.
+- `clients/` connects AI clients: `base.py` (the adapter contract, plan and apply), `builtin.py` (one small class per
+  client), `jsonc.py` and `tomldoc.py` (edits that keep the rest of the file), `handshake.py` (the real check).
 - `catalog.py` describes the tools (category, risk, search) for every front end; `fileops.py` writes files
   with a timestamped backup.
 
@@ -151,4 +153,5 @@ $FORGE_HOME/
 
 - New tool: one module in `forge_studio/tools/` using `@forge_tool`; see [writing-a-tool](writing-a-tool.md).
 - New Blender command: a function registered in `blender_runtime/commands/` (no generic eval).
+- New AI client: see [clients](clients/README.md#adding-a-client).
 - New SDK: change `mcp_adapter/` only.

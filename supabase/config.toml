@@ -1,0 +1,6 @@
+# For the Supabase CLI. The platform checks that a call carries a valid sign-in; the function then
+# asks Supabase Auth whose it is.
+project_id = "forge-studio"
+
+[functions.forge]
+verify_jwt = true

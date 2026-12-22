@@ -63,11 +63,10 @@ class Smoke:
     async def step(self, label: str, tool: str, check: Any, /, **arguments: Any) -> dict[str, Any]:
         started = time.monotonic()
         env = await self.call(tool, **arguments)
-        problem = (
-            None
-            if env["ok"]
-            else f"{(env.get('error') or {}).get('code', 'ERROR')}: {env['summary']}"
-        )
+        error = env.get("error") or {}
+        problem = None if env["ok"] else f"{error.get('code', 'ERROR')}: {env['summary']}"
+        for name, value in (error.get("details") or {}).items():
+            problem = f"{problem}\n       {name}: {value}"
         if problem is None:
             problem = check(env["data"], env)
         self.steps.append(

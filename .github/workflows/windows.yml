@@ -34,6 +34,21 @@ jobs:
           cache-dependency-path: packaging/requirements-windows.txt
       - run: pip install --require-hashes -r packaging/requirements-windows.txt
       - run: pip install --no-deps -e .
+      - name: download Blender from blender.org and check its published SHA-256
+        env:
+          BLENDER: "4.5.0"
+        run: |
+          $base = "https://download.blender.org/release/Blender4.5"
+          $archive = "blender-$env:BLENDER-windows-x64.zip"
+          Set-Location $env:RUNNER_TEMP
+          curl.exe -fsSL --retry 3 -O "$base/$archive" -O "$base/blender-$env:BLENDER.sha256"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $wanted = ((Select-String -SimpleMatch $archive "blender-$env:BLENDER.sha256").Line -split "\s+")[0]
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $wanted) { throw "Wrong checksum" }
+          tar.exe -xf $archive
+          "FORGE_BLENDER_PATH=$env:RUNNER_TEMP\blender-$env:BLENDER-windows-x64\blender.exe" >> $env:GITHUB_ENV
+      - name: the source code with a real Blender
+        run: python scripts/smoke_test.py
       - run: python scripts/build_app.py
       - name: installer and portable files
         run: |
@@ -65,19 +80,6 @@ jobs:
           if ([Environment]::GetEnvironmentVariable("Path", "User") -notlike "*$app*") { throw "Not on PATH" }
           python scripts/smoke_exe.py "$app\forge.exe"
 
-      - name: download Blender from blender.org and check its published SHA-256
-        env:
-          BLENDER: "4.5.0"
-        run: |
-          $base = "https://download.blender.org/release/Blender4.5"
-          $archive = "blender-$env:BLENDER-windows-x64.zip"
-          Set-Location $env:RUNNER_TEMP
-          curl.exe -fsSL --retry 3 -O "$base/$archive" -O "$base/blender-$env:BLENDER.sha256"
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $wanted = ((Select-String -SimpleMatch $archive "blender-$env:BLENDER.sha256").Line -split "\s+")[0]
-          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $wanted) { throw "Wrong checksum" }
-          tar.exe -xf $archive
-          "FORGE_BLENDER_PATH=$env:RUNNER_TEMP\blender-$env:BLENDER-windows-x64\blender.exe" >> $env:GITHUB_ENV
       - name: the installed program with a real Blender
         run: python scripts/smoke_test.py --program "$env:LOCALAPPDATA\Programs\Forge Studio\forge.exe"
       - name: the app's window

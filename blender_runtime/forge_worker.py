@@ -17,6 +17,7 @@ with ``FORGE_WORKER_TOKEN`` and then serves JSON-RPC requests. Design rules:
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import queue
 import socket
@@ -26,10 +27,26 @@ import time
 import traceback
 from typing import Any
 
-# Make ``import blender_runtime`` work however the script was launched.
-_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if _ROOT not in sys.path:
-    sys.path.insert(0, _ROOT)
+
+def _load_runtime() -> None:
+    """Make ``import blender_runtime`` work without touching ``sys.path``.
+
+    The folder above this package can hold modules for another Python: a site-packages folder, or
+    the files of the packaged executable. On ``sys.path`` they would hide Blender's own ones, such
+    as ``unicodedata`` or ``numpy``, and those could then not be loaded.
+    """
+    if "blender_runtime" in sys.modules:
+        return
+    here = os.path.dirname(os.path.abspath(__file__))
+    spec = importlib.util.spec_from_file_location(
+        "blender_runtime", os.path.join(here, "__init__.py"), submodule_search_locations=[here]
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["blender_runtime"] = module
+    spec.loader.exec_module(module)
+
+
+_load_runtime()
 
 from blender_runtime import PROTOCOL_VERSION, RUNTIME_VERSION, fsguard  # noqa: E402
 from blender_runtime.protocol import (  # noqa: E402

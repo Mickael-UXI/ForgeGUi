@@ -17,6 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from forge_studio.errors import GatewayError, TunnelNotFound
+from forge_studio.outside import outside_program
 from forge_studio.security.secrets import redact_text
 
 START_TIMEOUT_S = 60.0
@@ -89,10 +90,11 @@ class Tunnel:
             )
         # Its environment has no FORGE_* values: it does not need our settings or tokens.
         env = {k: v for k, v in os.environ.items() if not k.startswith("FORGE_")}
-        self._process = await asyncio.create_subprocess_exec(
-            path, *self.kind.arguments(self._port), stdin=DEVNULL, stdout=PIPE, stderr=STDOUT,
-            env=env,
-        )  # fmt: skip
+        with outside_program():
+            self._process = await asyncio.create_subprocess_exec(
+                path, *self.kind.arguments(self._port), stdin=DEVNULL, stdout=PIPE, stderr=STDOUT,
+                env=env,
+            )  # fmt: skip
         self._reader = asyncio.create_task(self._read())
         try:
             async with asyncio.timeout(timeout_s):

@@ -171,7 +171,11 @@ async def check_worker(loaded: LoadedConfig) -> Check:
         )  # fmt: skip
     except ForgeError as exc:
         return Check(
-            "worker", FAIL, f"Worker did not start: {exc.message}", exc.hint, {"code": exc.code}
+            "worker",
+            FAIL,
+            f"Worker did not start: {exc.message}",
+            exc.hint,
+            {"code": exc.code, **exc.details},
         )
     finally:
         await backend.stop()

@@ -22,6 +22,7 @@ from forge_studio.clients.base import (
 )
 from forge_studio.errors import ClientConfigError
 from forge_studio.fileops import make_backup
+from forge_studio.outside import outside_program
 from forge_studio.security.secrets import redact_text
 
 PROGRAM_TIMEOUT_S = 60
@@ -109,10 +110,11 @@ class ClaudeCode(FileClient):
                 hint="Use `forge connect claude-code --project` inside a project instead.",
             )
         try:
-            done = subprocess.run(  # noqa: S603 - fixed subcommands, no shell
-                [program, *args], env=dict(host.env), capture_output=True, text=True, check=False,
-                timeout=PROGRAM_TIMEOUT_S, stdin=subprocess.DEVNULL,
-            )  # fmt: skip
+            with outside_program():
+                done = subprocess.run(  # noqa: S603 - fixed subcommands, no shell
+                    [program, *args], env=dict(host.env), capture_output=True, text=True, check=False,
+                    timeout=PROGRAM_TIMEOUT_S, stdin=subprocess.DEVNULL,
+                )  # fmt: skip
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise ClientConfigError(f"`claude {' '.join(args[:2])}` did not finish: {exc}") from exc
         if done.returncode != 0:

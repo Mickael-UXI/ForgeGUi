@@ -15,6 +15,7 @@ from forge_studio.cli.commands.common import DryRunOption, JsonOption
 from forge_studio.cli.exitcodes import Exit
 from forge_studio.cli.runner import CliError, Outcome, command
 from forge_studio.cli.runtime import CliState
+from forge_studio.outside import outside_program
 
 KeyArgument = Annotated[str, typer.Argument(help="Dotted key, for example blender.path")]
 
@@ -132,7 +133,8 @@ def register(app: typer.Typer) -> None:
                 exit_code=Exit.REFUSED,
             )
         file.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run([*argv, str(file)], check=False)  # noqa: S603 - the user's own editor
+        with outside_program():
+            subprocess.run([*argv, str(file)], check=False)  # noqa: S603 - the user's own editor
         state.load_config()  # raises CONFIG_INVALID with the exact problem
         return Outcome(human=lambda st: st.console.print("The configuration is valid."))
 

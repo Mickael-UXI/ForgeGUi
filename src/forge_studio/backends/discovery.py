@@ -19,6 +19,7 @@ from pathlib import Path
 
 from forge_studio.config import MIN_TESTED_BLENDER, ForgeSettings
 from forge_studio.errors import BlenderNotFound, ConfigError
+from forge_studio.outside import outside_program
 
 _VERSION_RE = re.compile(r"Blender\s+(\d+)\.(\d+)(?:\.(\d+))?")
 
@@ -94,14 +95,15 @@ def parse_version(output: str) -> tuple[int, int, int] | None:
 def probe_version(executable: Path, timeout_s: float = 30.0) -> tuple[int, int, int] | None:
     """Run ``blender --version`` (fixed argv, no shell) and parse the result."""
     try:
-        completed = subprocess.run(  # noqa: S603 - fixed argv, executable chosen by the operator
-            [str(executable), "--version"],
-            capture_output=True,
-            text=True,
-            timeout=timeout_s,
-            check=False,
-            stdin=subprocess.DEVNULL,
-        )
+        with outside_program():
+            completed = subprocess.run(  # noqa: S603 - fixed argv, executable chosen by the operator
+                [str(executable), "--version"],
+                capture_output=True,
+                text=True,
+                timeout=timeout_s,
+                check=False,
+                stdin=subprocess.DEVNULL,
+            )
     except (OSError, subprocess.TimeoutExpired):
         return None
     return parse_version(completed.stdout + completed.stderr)

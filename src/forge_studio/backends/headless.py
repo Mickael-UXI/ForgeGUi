@@ -36,6 +36,7 @@ from forge_studio.backends.discovery import LaunchSpec, resolve_launch
 from forge_studio.backends.rpc import FrameError, read_frame, write_frame
 from forge_studio.config import ForgeSettings
 from forge_studio.logging_setup import get_logger
+from forge_studio.outside import outside_program
 
 log = get_logger("backends.headless")
 
@@ -296,14 +297,15 @@ class HeadlessBackend(BlenderBackend):
             popen_kwargs["start_new_session"] = True  # own process group => clean tree kill
         log.info("starting Blender worker (%s) via %s", spec.mode, spec.executable)
         try:
-            self._proc = await asyncio.create_subprocess_exec(
-                *spec.argv,
-                stdin=asyncio.subprocess.DEVNULL,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                env=env,
-                **popen_kwargs,
-            )
+            with outside_program():
+                self._proc = await asyncio.create_subprocess_exec(
+                    *spec.argv,
+                    stdin=asyncio.subprocess.DEVNULL,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                    env=env,
+                    **popen_kwargs,
+                )
         except OSError as exc:
             await self._close_listener()
             raise errors.WorkerStartFailed(

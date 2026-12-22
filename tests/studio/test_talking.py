@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -29,7 +30,7 @@ async def test_claude_code_answers(window: Window, program: ClaudeProgram) -> No
     seen = program.saw("last")
     assert "Hi there" in seen["prompt"]
     assert "You are Claude" in seen["instructions"]
-    assert seen["cwd"].endswith("studio/claude")
+    assert Path(seen["cwd"]).parts[-2:] == ("studio", "claude")
     assert seen["argv"][seen["argv"].index("--tools") + 1] == ""
 
 

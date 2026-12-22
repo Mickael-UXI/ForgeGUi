@@ -17,7 +17,7 @@ from forge_studio.tools.registry import ToolCallContext, ToolHints, forge_tool
         "and (by default) re-imports the file into Blender to prove triangle count, dimensions and material count match. "
         "Files are written into the project's assets/<id>/exports/ folder; an existing name gets a _v002 suffix instead of being overwritten."
     ),
-    when="When the model is ready to hand to a game engine or another tool. GLB is the safest default. Engine-specific export profiles (Roblox/Unity/Unreal) and QC gates arrive in later phases; this tool applies no engine rules.",
+    when="Skeletons and animation clips are written to glb, gltf and fbx (animations=false leaves the clips out). When the model is ready to hand to a game engine or another tool. GLB is the safest default. Engine-specific export profiles (Roblox/Unity/Unreal) and QC gates arrive in later phases; this tool applies no engine rules.",
     returns="Exported file paths with size and sha256, source geometry stats, the roundtrip verification report and the registered asset record.",
     input_model=ExportAssetInput,
     data_model=ExportAssetData,

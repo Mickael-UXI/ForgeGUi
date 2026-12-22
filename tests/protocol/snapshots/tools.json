@@ -1,4 +1,252 @@
 {
+  "forge_add_rig": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Give a mesh a skeleton"
+    },
+    "description": "Fits a humanoid or quadruped skeleton to a mesh by its size and ties the mesh to it with Blender's automatic weights. Where those fail, the nearest bones are used and a warning says so.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To animate a model that was built or imported without a skeleton. The mesh has to stand upright, face -Y and be symmetric; the fit is an estimate, so look at a walk before you rely on it.\nReturns: The mesh, the skeleton, how the weights were made and the snapshot id.",
+    "input_schema": {
+      "$defs": {
+        "RigKind": {
+          "enum": [
+            "humanoid",
+            "quadruped"
+          ],
+          "title": "RigKind",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "arms": {
+          "default": "t_pose",
+          "description": "How a humanoid mesh holds its arms.",
+          "enum": [
+            "t_pose",
+            "a_pose",
+            "down"
+          ],
+          "title": "Arms",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/RigKind",
+          "description": "Two legs or four."
+        },
+        "object": {
+          "description": "A mesh that stands on its feet and faces -Y.",
+          "maxLength": 63,
+          "minLength": 1,
+          "title": "Object",
+          "type": "string"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "object",
+        "kind"
+      ],
+      "title": "AddRigInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "28d5c36d5e1c3aaacbefa5ef28b539496b86e4c6fcf6ecee761f06d260710d91"
+  },
+  "forge_animate_character": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Animate a character"
+    },
+    "description": "Adds ready-made clips to a character that has a Forge skeleton: idle, walk, run, jump, attack, wave, dance, sit and fall. Feet stay on the ground. Every clip is kept next to the others and exported with the model; a clip of the same name is replaced.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: After forge_create_character or forge_add_rig. For your own movement use forge_set_keyframes.\nReturns: The clips with their length, the skeleton and the snapshot id.",
+    "input_schema": {
+      "$defs": {
+        "CharacterClip": {
+          "enum": [
+            "idle",
+            "walk",
+            "run",
+            "jump",
+            "attack",
+            "wave",
+            "dance",
+            "sit",
+            "fall"
+          ],
+          "title": "CharacterClip",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "clips": {
+          "description": "Which clips to add. Quadrupeds have idle, walk, run, jump, attack and fall.",
+          "items": {
+            "$ref": "#/$defs/CharacterClip"
+          },
+          "maxItems": 9,
+          "minItems": 1,
+          "title": "Clips",
+          "type": "array"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        },
+        "speed": {
+          "default": 1.0,
+          "description": "2 is twice as fast.",
+          "maximum": 5,
+          "minimum": 0.1,
+          "title": "Speed",
+          "type": "number"
+        },
+        "strength": {
+          "default": 1.0,
+          "description": "How large the movements are.",
+          "maximum": 2,
+          "minimum": 0.1,
+          "title": "Strength",
+          "type": "number"
+        },
+        "target": {
+          "description": "The character's mesh or its skeleton.",
+          "maxLength": 63,
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "clips"
+      ],
+      "title": "AnimateCharacterInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "bb93c7fb57f0b20c1c5bd53147be067f4f1e096c204601791c92c947ec7d5f9e"
+  },
+  "forge_animate_object": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Animate an object"
+    },
+    "description": "Adds a ready-made clip to an object without a skeleton: spin, hover, swing, pulse, bounce, shake or open.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For coins, pickups, doors, chests, lamps and hits. The turning clips turn around the object's origin.\nReturns: The clip with its length and the snapshot id.",
+    "input_schema": {
+      "$defs": {
+        "ObjectClip": {
+          "enum": [
+            "spin",
+            "hover",
+            "swing",
+            "pulse",
+            "bounce",
+            "shake",
+            "open"
+          ],
+          "title": "ObjectClip",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "anyOf": [
+            {
+              "maximum": 3600,
+              "minimum": -3600,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Degrees for turning clips, metres for hover and bounce, share for pulse.",
+          "title": "Amount"
+        },
+        "axis": {
+          "default": "z",
+          "description": "Axis of the turning clips: spin, swing, shake and open.",
+          "enum": [
+            "x",
+            "y",
+            "z"
+          ],
+          "title": "Axis",
+          "type": "string"
+        },
+        "clip": {
+          "$ref": "#/$defs/ObjectClip",
+          "description": "spin (coin), hover (pickup), swing (lamp), pulse (heart), bounce (ball), shake (hit), open (door or lid, around the origin; set it with forge_set_pivot)."
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name of the clip.",
+          "title": "Name"
+        },
+        "seconds": {
+          "anyOf": [
+            {
+              "maximum": 60,
+              "minimum": 0.05,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Length of the clip.",
+          "title": "Seconds"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        },
+        "target": {
+          "description": "An object without a skeleton.",
+          "maxLength": 63,
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "clip"
+      ],
+      "title": "AnimateObjectInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "bb93c7fb57f0b20c1c5bd53147be067f4f1e096c204601791c92c947ec7d5f9e"
+  },
   "forge_apply_material": {
     "annotations": {
       "destructive_hint": true,
@@ -1751,6 +1999,374 @@
     },
     "output_schema_sha256": "8ce296ce5d209f8d5486bdde7207d18f7f20cf45e5a796948fe3fab4d0bfc54f"
   },
+  "forge_create_character": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Create a character"
+    },
+    "description": "Builds a stylised person or animal as one coloured low-poly mesh that is already tied to a skeleton, ready for animation. It stands on the ground and faces -Y. Height, build, head size, hair, horns and colours can be set.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For a player, a villager, an enemy or an animal. Then add clips with forge_animate_character. It is a simple stylised body, not a likeness of a person; add armour or tools as separate objects.\nReturns: The mesh, its skeleton with the bone names, and the clips that fit it.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "$defs": {
+        "CharacterColors": {
+          "additionalProperties": false,
+          "properties": {
+            "bottom": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "minLength": 3,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Trousers, or an animal's lower legs and ears.",
+              "title": "Bottom"
+            },
+            "hair": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "minLength": 3,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Hair, or horns.",
+              "title": "Hair"
+            },
+            "shoes": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "minLength": 3,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Shoes, or paws.",
+              "title": "Shoes"
+            },
+            "skin": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "minLength": 3,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Skin, or the muzzle of an animal.",
+              "title": "Skin"
+            },
+            "top": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "minLength": 3,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Shirt, or the fur of an animal.",
+              "title": "Top"
+            }
+          },
+          "title": "CharacterColors",
+          "type": "object"
+        },
+        "RigKind": {
+          "enum": [
+            "humanoid",
+            "quadruped"
+          ],
+          "title": "RigKind",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "build": {
+          "default": 0.5,
+          "description": "0 is slim, 1 is broad.",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Build",
+          "type": "number"
+        },
+        "colors": {
+          "$ref": "#/$defs/CharacterColors",
+          "description": "Hex or basic names; each has a default."
+        },
+        "hair": {
+          "default": "short",
+          "description": "Humanoids only.",
+          "enum": [
+            "none",
+            "short",
+            "long"
+          ],
+          "title": "Hair",
+          "type": "string"
+        },
+        "head_scale": {
+          "default": 1.25,
+          "description": "1 is lifelike, 2 is a cute, large head.",
+          "maximum": 2.5,
+          "minimum": 0.6,
+          "title": "Head Scale",
+          "type": "number"
+        },
+        "height": {
+          "default": 1.7,
+          "description": "Height in metres up to the top of the head.",
+          "maximum": 50,
+          "minimum": 0.1,
+          "title": "Height",
+          "type": "number"
+        },
+        "horns": {
+          "default": false,
+          "description": "Quadrupeds only.",
+          "title": "Horns",
+          "type": "boolean"
+        },
+        "kind": {
+          "$ref": "#/$defs/RigKind",
+          "default": "humanoid",
+          "description": "Two legs or four."
+        },
+        "location": {
+          "description": "Where the feet stand, metres.",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Location",
+          "type": "array"
+        },
+        "name": {
+          "default": "Character",
+          "description": "Name of the mesh.",
+          "maxLength": 50,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "style": {
+          "default": "rounded",
+          "description": "Soft or angular parts.",
+          "enum": [
+            "rounded",
+            "blocky"
+          ],
+          "title": "Style",
+          "type": "string"
+        }
+      },
+      "title": "CreateCharacterInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "28d5c36d5e1c3aaacbefa5ef28b539496b86e4c6fcf6ecee761f06d260710d91"
+  },
+  "forge_create_map": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Create a map"
+    },
+    "description": "Builds a whole small place in one step: an island, forest, village, mountains or canyon with ground, water, plants, stones and buildings, all in one collection.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For a first playable level or a backdrop. The same seed gives the same map. Large and dense maps cost triangles; the answer says how many.\nReturns: The ground, what was placed and how often, the total of objects and triangles, and the snapshot id.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "density": {
+          "default": 1.0,
+          "description": "How much grows and lies there.",
+          "maximum": 3,
+          "minimum": 0,
+          "title": "Density",
+          "type": "number"
+        },
+        "kind": {
+          "description": "island (palms, beach, sea), forest, village (houses, square, paths), mountains (snow, pines) or canyon (river, crystals, tower).",
+          "enum": [
+            "island",
+            "forest",
+            "village",
+            "mountains",
+            "canyon"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "default": "Map",
+          "description": "Prefix and collection.",
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "seed": {
+          "default": 1,
+          "description": "Another number gives another variation.",
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "size": {
+          "default": 60.0,
+          "description": "Length of a side in metres.",
+          "maximum": 400,
+          "minimum": 20,
+          "title": "Size",
+          "type": "number"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "CreateMapInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "800cc9db7c506db4b6b79fa183a22a72289c06cdcb21f13d2a8601276c0b3cf7"
+  },
+  "forge_create_music": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Create background music"
+    },
+    "description": "Composes a short tune that loops without a gap, with chords, bass, melody and drums in a chiptune style, and writes it as a WAV file. Mood, key, tempo, length and seed can be chosen.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For the background of a level or a menu. Try two or three seeds and let the person choose.\nReturns: The file, its length and what it was composed from.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "bars": {
+          "default": 8,
+          "description": "Length of the loop in bars.",
+          "enum": [
+            4,
+            8,
+            16
+          ],
+          "title": "Bars",
+          "type": "integer"
+        },
+        "drums": {
+          "default": true,
+          "description": "With drums.",
+          "title": "Drums",
+          "type": "boolean"
+        },
+        "key": {
+          "default": "C",
+          "description": "Key note.",
+          "enum": [
+            "C",
+            "C#",
+            "D",
+            "D#",
+            "E",
+            "F",
+            "F#",
+            "G",
+            "G#",
+            "A",
+            "A#",
+            "B"
+          ],
+          "title": "Key",
+          "type": "string"
+        },
+        "mood": {
+          "description": "Sets scale, tempo, chords and instruments.",
+          "enum": [
+            "adventure",
+            "happy",
+            "calm",
+            "battle",
+            "mystery",
+            "sad"
+          ],
+          "title": "Mood",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name of the file.",
+          "title": "Name"
+        },
+        "seed": {
+          "default": 1,
+          "description": "Another number, another tune.",
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "tempo": {
+          "anyOf": [
+            {
+              "maximum": 220,
+              "minimum": 50,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Beats per minute.",
+          "title": "Tempo"
+        }
+      },
+      "required": [
+        "mood"
+      ],
+      "title": "CreateMusicInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "e3598dfb08b0fec334c313e4b595c740d009c1d5bb30a6fc2834b8a51d48a9db"
+  },
   "forge_create_pbr_material": {
     "annotations": {
       "destructive_hint": true,
@@ -2252,6 +2868,919 @@
     },
     "output_schema_sha256": "6c751e37316bee44aa1164fe22e6b5e1189b61b5e218e0c2b957dd196983fc4d"
   },
+  "forge_create_prop": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Create a prop"
+    },
+    "description": "Builds a finished, coloured low-poly prop as one mesh that stands on the ground: trees, rocks, crystals, crates, chests, houses, towers, bridges, swords, shields, potions, coins, furniture and more. A seed varies the natural ones.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: When the wanted thing is in the list; it is faster and cleaner than building it from primitives. Change it afterwards like any other mesh.\nReturns: The object with its size, triangles and materials.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "$defs": {
+        "PropKind": {
+          "enum": [
+            "tree",
+            "pine",
+            "palm",
+            "bush",
+            "rock",
+            "mushroom",
+            "crystal",
+            "crate",
+            "barrel",
+            "chest",
+            "fence",
+            "lamp",
+            "house",
+            "tower",
+            "bridge",
+            "sword",
+            "shield",
+            "potion",
+            "coin",
+            "campfire",
+            "table",
+            "chair"
+          ],
+          "title": "PropKind",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "anyOf": [
+            {
+              "maxLength": 20,
+              "minLength": 3,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Main colour: leaves, roof, wood, blade grip.",
+          "title": "Color"
+        },
+        "height": {
+          "anyOf": [
+            {
+              "maximum": 500,
+              "minimum": 0.01,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Height in metres. Default: its usual size.",
+          "title": "Height"
+        },
+        "kind": {
+          "$ref": "#/$defs/PropKind",
+          "description": "What to build."
+        },
+        "location": {
+          "description": "Where it stands, metres.",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Location",
+          "type": "array"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 50,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name of the new object.",
+          "title": "Name"
+        },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Turn around the vertical axis.",
+          "maximum": 360,
+          "minimum": -360,
+          "title": "Rotation Deg",
+          "type": "number"
+        },
+        "seed": {
+          "default": 1,
+          "description": "Another number gives another variation.",
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "CreatePropInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "bef340a06c86ce2ba025af259298ac113ea2288a913fc0c268f5c1a806b7749c"
+  },
+  "forge_create_sound": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Create a sound effect"
+    },
+    "description": "Synthesizes a game sound as a 16-bit WAV file from a preset (coin, jump, laser, explosion, hit, magic, footstep, rain and more), a seed that varies it, and optional fine settings. Same input, same sound.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For retro and stylised effects. It is a synthesizer: it makes no voices and no recordings of real things.\nReturns: The file, its length and the full recipe.",
+    "input_schema": {
+      "$defs": {
+        "SoundNote": {
+          "additionalProperties": false,
+          "properties": {
+            "at": {
+              "description": "Second at which the pitch jumps.",
+              "maximum": 20,
+              "minimum": 0,
+              "title": "At",
+              "type": "number"
+            },
+            "semitones": {
+              "description": "Jump away from the first pitch.",
+              "maximum": 48,
+              "minimum": -48,
+              "title": "Semitones",
+              "type": "number"
+            }
+          },
+          "required": [
+            "at",
+            "semitones"
+          ],
+          "title": "SoundNote",
+          "type": "object"
+        },
+        "SoundPreset": {
+          "enum": [
+            "coin",
+            "jump",
+            "laser",
+            "explosion",
+            "hit",
+            "hurt",
+            "powerup",
+            "click",
+            "blip",
+            "whoosh",
+            "sword",
+            "footstep",
+            "door",
+            "magic",
+            "heal",
+            "drop",
+            "alarm",
+            "win",
+            "lose",
+            "engine",
+            "rain",
+            "wind"
+          ],
+          "title": "SoundPreset",
+          "type": "string"
+        },
+        "SoundSettings": {
+          "additionalProperties": false,
+          "description": "Changes to the preset. What is left out stays as it is.",
+          "properties": {
+            "attack": {
+              "anyOf": [
+                {
+                  "maximum": 5,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Seconds to full volume.",
+              "title": "Attack"
+            },
+            "crush": {
+              "anyOf": [
+                {
+                  "maximum": 12,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Old-computer roughness; 0 is off.",
+              "title": "Crush"
+            },
+            "drive": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Distortion.",
+              "title": "Drive"
+            },
+            "duty": {
+              "anyOf": [
+                {
+                  "maximum": 0.95,
+                  "minimum": 0.05,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Width of the square wave.",
+              "title": "Duty"
+            },
+            "duty_slide": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": -1,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Change of the width.",
+              "title": "Duty Slide"
+            },
+            "echo": {
+              "anyOf": [
+                {
+                  "maximum": 0.9,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Volume of each repeat.",
+              "title": "Echo"
+            },
+            "echo_time": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0.01,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Seconds between repeats.",
+              "title": "Echo Time"
+            },
+            "highpass": {
+              "anyOf": [
+                {
+                  "maximum": 12000,
+                  "minimum": 20,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Hertz; higher is thinner.",
+              "title": "Highpass"
+            },
+            "hold": {
+              "anyOf": [
+                {
+                  "maximum": 10,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Seconds at full volume.",
+              "title": "Hold"
+            },
+            "loop": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Make the end run into the start.",
+              "title": "Loop"
+            },
+            "lowpass": {
+              "anyOf": [
+                {
+                  "maximum": 20000,
+                  "minimum": 40,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Hertz; lower is duller.",
+              "title": "Lowpass"
+            },
+            "lowpass_end": {
+              "anyOf": [
+                {
+                  "maximum": 20000,
+                  "minimum": 40,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Lowpass at the end.",
+              "title": "Lowpass End"
+            },
+            "noise": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Share of noise mixed in.",
+              "title": "Noise"
+            },
+            "notes": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/$defs/SoundNote"
+                  },
+                  "maxItems": 32,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Pitch jumps, for a little tune.",
+              "title": "Notes"
+            },
+            "pitch": {
+              "anyOf": [
+                {
+                  "maximum": 12000,
+                  "minimum": 20,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Hertz at the start.",
+              "title": "Pitch"
+            },
+            "punch": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Extra volume at the start.",
+              "title": "Punch"
+            },
+            "release": {
+              "anyOf": [
+                {
+                  "maximum": 5,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Seconds of fading out.",
+              "title": "Release"
+            },
+            "slide": {
+              "anyOf": [
+                {
+                  "maximum": 72,
+                  "minimum": -72,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Semitones until the end.",
+              "title": "Slide"
+            },
+            "tremolo": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Volume wobble.",
+              "title": "Tremolo"
+            },
+            "tremolo_speed": {
+              "anyOf": [
+                {
+                  "maximum": 60,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Wobbles per second.",
+              "title": "Tremolo Speed"
+            },
+            "vibrato": {
+              "anyOf": [
+                {
+                  "maximum": 12,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Pitch wobble in semitones.",
+              "title": "Vibrato"
+            },
+            "vibrato_speed": {
+              "anyOf": [
+                {
+                  "maximum": 60,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Wobbles per second.",
+              "title": "Vibrato Speed"
+            },
+            "volume": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Loudest point, 1 is full scale.",
+              "title": "Volume"
+            },
+            "wave": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "sine",
+                    "triangle",
+                    "square",
+                    "sawtooth",
+                    "noise"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Basic sound.",
+              "title": "Wave"
+            }
+          },
+          "title": "SoundSettings",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name of the file.",
+          "title": "Name"
+        },
+        "preset": {
+          "$ref": "#/$defs/SoundPreset",
+          "description": "The kind of sound to start from."
+        },
+        "seed": {
+          "default": 1,
+          "description": "1 is the preset; others vary it.",
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "settings": {
+          "$ref": "#/$defs/SoundSettings",
+          "description": "Fine changes to the preset."
+        }
+      },
+      "required": [
+        "preset"
+      ],
+      "title": "CreateSoundInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "e3598dfb08b0fec334c313e4b595c740d009c1d5bb30a6fc2834b8a51d48a9db"
+  },
+  "forge_create_sprite": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Draw a pixel-art sprite"
+    },
+    "description": "Turns rows of characters into a pixel-art PNG with a transparent background: each character is a pixel in the colour that the palette gives it. Several frames make an animation sheet. Can mirror the left half and add an outline.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For icons, items, characters and tiles in 2D. Sketch 12 to 32 pixels wide, look at the picture, then correct rows.\nReturns: The file, the size of a frame, the number of frames and columns.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "columns": {
+          "anyOf": [
+            {
+              "maximum": 32,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Frames in a row of the sheet.",
+          "title": "Columns"
+        },
+        "fps": {
+          "default": 8,
+          "description": "Speed that is noted for the animation.",
+          "maximum": 60,
+          "minimum": 1,
+          "title": "Fps",
+          "type": "integer"
+        },
+        "frames": {
+          "description": "Frames of an animation, or one picture. A frame is a list of rows of equal length, each character a pixel.",
+          "items": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 128,
+            "minItems": 1,
+            "type": "array"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "title": "Frames",
+          "type": "array"
+        },
+        "mirror": {
+          "default": false,
+          "description": "Draw only the left half; the right half is its mirror image.",
+          "title": "Mirror",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Name of the file.",
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "outline": {
+          "anyOf": [
+            {
+              "pattern": "^#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Draw a line of this colour around the shape.",
+          "title": "Outline"
+        },
+        "palette": {
+          "additionalProperties": {
+            "pattern": "^#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+            "type": "string"
+          },
+          "description": "One character for each colour, such as {'r': '#E23B3B'}. '.' and space stay transparent.",
+          "maxProperties": 64,
+          "minProperties": 1,
+          "propertyNames": {
+            "maxLength": 1,
+            "minLength": 1
+          },
+          "title": "Palette",
+          "type": "object"
+        },
+        "scale": {
+          "default": 8,
+          "description": "Size of a drawn pixel in the file.",
+          "maximum": 32,
+          "minimum": 1,
+          "title": "Scale",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "palette",
+        "frames"
+      ],
+      "title": "CreateSpriteInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "e3598dfb08b0fec334c313e4b595c740d009c1d5bb30a6fc2834b8a51d48a9db"
+  },
+  "forge_create_terrain": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Create terrain"
+    },
+    "description": "Builds a coloured low-poly landscape from noise: hills, mountains, island, canyon or plains, with grass, rock, sand and snow by height and slope, and water if wanted.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: As the ground of a level. For a finished place with trees and buildings use forge_create_map.\nReturns: The ground, and the water when it was asked for.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "detail": {
+          "default": 80,
+          "description": "Squares on a side; triangles = 2 x detail\u00b2.",
+          "maximum": 400,
+          "minimum": 4,
+          "title": "Detail",
+          "type": "integer"
+        },
+        "height": {
+          "default": 8.0,
+          "description": "From the lowest to the highest place.",
+          "maximum": 1000,
+          "minimum": 0.01,
+          "title": "Height",
+          "type": "number"
+        },
+        "kind": {
+          "default": "hills",
+          "description": "Shape of the land.",
+          "enum": [
+            "hills",
+            "mountains",
+            "island",
+            "canyon",
+            "plains"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "default": "Terrain",
+          "description": "Name of the ground.",
+          "maxLength": 50,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "seed": {
+          "default": 1,
+          "description": "Another number gives another variation.",
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "size": {
+          "default": 60.0,
+          "description": "Length of a side in metres.",
+          "maximum": 5000,
+          "minimum": 1,
+          "title": "Size",
+          "type": "number"
+        },
+        "water": {
+          "default": false,
+          "description": "Add a flat water surface that fills the low places.",
+          "title": "Water",
+          "type": "boolean"
+        }
+      },
+      "title": "CreateTerrainInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "e047bc1097cb3b5a2001b47888d5a76936cc72a6116b8bc69c85abc7ddc06202"
+  },
+  "forge_create_vfx": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Create an effect sheet"
+    },
+    "description": "Draws an animated effect as a square PNG sheet of frames with a transparent background: explosion, fire, smoke, sparks, magic, heal, slash, portal, lightning, splash, shockwave or muzzle flash. Colours, frames and size can be chosen.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For particle systems and flipbooks in Unity, Unreal, Roblox and others. Use additive blending for the glowing ones.\nReturns: The file with rows, columns, frames per second and whether it repeats.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "anyOf": [
+            {
+              "pattern": "^#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Main colour. Each effect has its own.",
+          "title": "Color"
+        },
+        "effect": {
+          "description": "Fire, smoke and portal repeat without a seam; the others play once.",
+          "enum": [
+            "explosion",
+            "fire",
+            "smoke",
+            "sparks",
+            "magic",
+            "heal",
+            "slash",
+            "portal",
+            "lightning",
+            "splash",
+            "shockwave",
+            "muzzle_flash"
+          ],
+          "title": "Effect",
+          "type": "string"
+        },
+        "frame_px": {
+          "default": 128,
+          "description": "Side of a frame in pixels.",
+          "enum": [
+            32,
+            64,
+            128,
+            256
+          ],
+          "title": "Frame Px",
+          "type": "integer"
+        },
+        "frames": {
+          "default": 16,
+          "description": "Frames in the square sheet.",
+          "enum": [
+            4,
+            9,
+            16,
+            25,
+            36,
+            64
+          ],
+          "title": "Frames",
+          "type": "integer"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name of the file.",
+          "title": "Name"
+        },
+        "second_color": {
+          "anyOf": [
+            {
+              "pattern": "^#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Colour of the edges and the end.",
+          "title": "Second Color"
+        },
+        "seed": {
+          "default": 1,
+          "description": "Another number, another variation.",
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "effect"
+      ],
+      "title": "CreateVfxInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "e3598dfb08b0fec334c313e4b595c740d009c1d5bb30a6fc2834b8a51d48a9db"
+  },
   "forge_delete_object": {
     "annotations": {
       "destructive_hint": true,
@@ -2652,7 +4181,7 @@
       "read_only_hint": false,
       "title": "Export asset"
     },
-    "description": "Exports objects from the live scene to GLB, glTF, FBX, OBJ, STL or .blend, registers them as a project asset, and (by default) re-imports the file into Blender to prove triangle count, dimensions and material count match. Files are written into the project's assets/<id>/exports/ folder; an existing name gets a _v002 suffix instead of being overwritten.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: When the model is ready to hand to a game engine or another tool. GLB is the safest default. Engine-specific export profiles (Roblox/Unity/Unreal) and QC gates arrive in later phases; this tool applies no engine rules.\nReturns: Exported file paths with size and sha256, source geometry stats, the roundtrip verification report and the registered asset record.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "description": "Exports objects from the live scene to GLB, glTF, FBX, OBJ, STL or .blend, registers them as a project asset, and (by default) re-imports the file into Blender to prove triangle count, dimensions and material count match. Files are written into the project's assets/<id>/exports/ folder; an existing name gets a _v002 suffix instead of being overwritten.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: Skeletons and animation clips are written to glb, gltf and fbx (animations=false leaves the clips out). When the model is ready to hand to a game engine or another tool. GLB is the safest default. Engine-specific export profiles (Roblox/Unity/Unreal) and QC gates arrive in later phases; this tool applies no engine rules.\nReturns: Exported file paths with size and sha256, source geometry stats, the roundtrip verification report and the registered asset record.\nUnits: metres, Z-up (Blender); angles in degrees.",
     "input_schema": {
       "$defs": {
         "ExportFormat": {
@@ -2670,6 +4199,12 @@
       },
       "additionalProperties": false,
       "properties": {
+        "animations": {
+          "default": true,
+          "description": "Include skeletons' and objects' clips (glb, gltf and fbx only).",
+          "title": "Animations",
+          "type": "boolean"
+        },
         "apply_modifiers": {
           "default": true,
           "description": "Bake modifiers into the exported geometry.",
@@ -2748,7 +4283,7 @@
       "title": "ExportAssetInput",
       "type": "object"
     },
-    "output_schema_sha256": "ade57c34d874c2e7a01f8a6ba7b2c537e97fd86aa4bc7efd46523c0a22b1c978"
+    "output_schema_sha256": "5689c1f5a6cec57a9d1a7bf655ef45a498c47bd745f60e0e65c0ac32d4a7712c"
   },
   "forge_generate_uv": {
     "annotations": {
@@ -3319,6 +4854,37 @@
     },
     "output_schema_sha256": "096baa315e4c8b4a2a67b35549cc85da51b8f4ea270f319084ddd9e53c8e12f9"
   },
+  "forge_list_animations": {
+    "annotations": {
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true,
+      "title": "List animations"
+    },
+    "description": "Lists the skeletons of the scene with their bones and meshes, and every clip with its length.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: Before writing keyframes, before an export, or to find a clip's exact name.\nReturns: Skeletons, clips and frames per second.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only this object or skeleton.",
+          "title": "Target"
+        }
+      },
+      "title": "ListAnimationsInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "6f4848a502dd2a4302129ccbf8a7862e0229b06bfff1fe004de5e7617ce7572c"
+  },
   "forge_list_assets": {
     "annotations": {
       "idempotent_hint": true,
@@ -3406,6 +4972,42 @@
     },
     "output_schema_sha256": "9d731518c0aa30e88a2de880e4fa8e637e69826ca4ee99eb575306833f9fc2ff"
   },
+  "forge_list_media": {
+    "annotations": {
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": true,
+      "title": "List sounds and pictures"
+    },
+    "description": "Lists the sounds, music, sprites and effect sheets of the open project, newest first, with their recipes.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To find a file again or to change an earlier one: repeat its recipe with other values.\nReturns: Files with name, kind, path and recipe.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "sound",
+                "music",
+                "sprite",
+                "vfx"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only this kind.",
+          "title": "Kind"
+        }
+      },
+      "title": "ListMediaInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "366f1f42ac2bb83e49af2d41fab0e61d9ffc10e2d5745e6eacadc96fdcb935b3"
+  },
   "forge_list_projects": {
     "annotations": {
       "idempotent_hint": true,
@@ -3475,6 +5077,74 @@
       "type": "object"
     },
     "output_schema_sha256": "6960a38fc570f3ca1599163d11bb459afe43b5467d616e68f48085e2a93808c1"
+  },
+  "forge_manage_animation": {
+    "annotations": {
+      "destructive_hint": true,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Show, rename or delete an animation"
+    },
+    "description": "Shows a clip at a given second, so that the next render has that pose, or renames or deletes the clip.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To clean up before an export, or to leave a pose in the scene. To look at a movement, give forge_render_preview the clip and a time instead.\nReturns: All clips afterwards and, for changes, the snapshot id.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "description": "show makes the scene and renders use it, at the given time.",
+          "enum": [
+            "show",
+            "rename",
+            "delete"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "clip": {
+          "description": "Name from forge_list_animations.",
+          "maxLength": 63,
+          "minLength": 1,
+          "title": "Clip",
+          "type": "string"
+        },
+        "new_name": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "For rename.",
+          "title": "New Name"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        },
+        "time": {
+          "default": 0.0,
+          "description": "For show: seconds from the start.",
+          "maximum": 600,
+          "minimum": 0,
+          "title": "Time",
+          "type": "number"
+        }
+      },
+      "required": [
+        "clip",
+        "action"
+      ],
+      "title": "ManageAnimationInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "bb93c7fb57f0b20c1c5bd53147be067f4f1e096c204601791c92c947ec7d5f9e"
   },
   "forge_manage_uv_textures": {
     "annotations": {
@@ -4009,6 +5679,28 @@
       },
       "additionalProperties": false,
       "properties": {
+        "clip": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Show this animation clip first (names: forge_list_animations).",
+          "title": "Clip"
+        },
+        "clip_time": {
+          "default": 0.0,
+          "description": "Second of the clip to render, with clip.",
+          "maximum": 600,
+          "minimum": 0,
+          "title": "Clip Time",
+          "type": "number"
+        },
         "engine": {
           "$ref": "#/$defs/RenderEngine",
           "default": "cycles_cpu",
@@ -4172,6 +5864,135 @@
     },
     "output_schema_sha256": "6c751e37316bee44aa1164fe22e6b5e1189b61b5e218e0c2b957dd196983fc4d"
   },
+  "forge_scatter_objects": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Scatter objects over a surface"
+    },
+    "description": "Places many copies of one or more meshes on a surface, with a smallest distance, a limit for the slope and the height, and random turns and sizes. The copies share their mesh, so files stay small.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For forests, stones, grass and rubble on terrain. The sources stay where they are; move or delete them afterwards.\nReturns: How many fit, the collection that holds them and the snapshot id.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "default": 50,
+          "description": "How many copies; they share their mesh.",
+          "maximum": 5000,
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "gap": {
+          "default": 1.0,
+          "description": "Smallest distance between two, in metres.",
+          "maximum": 1000,
+          "minimum": 0,
+          "title": "Gap",
+          "type": "number"
+        },
+        "highest": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Nothing above this height (a tree line).",
+          "title": "Highest"
+        },
+        "lowest": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Nothing below this height (a water line).",
+          "title": "Lowest"
+        },
+        "max_slope_deg": {
+          "default": 35.0,
+          "description": "Leave steeper places empty.",
+          "maximum": 90,
+          "minimum": 0,
+          "title": "Max Slope Deg",
+          "type": "number"
+        },
+        "scale_max": {
+          "default": 1.2,
+          "description": "Largest scale.",
+          "maximum": 100,
+          "minimum": 0.01,
+          "title": "Scale Max",
+          "type": "number"
+        },
+        "scale_min": {
+          "default": 0.8,
+          "description": "Smallest scale.",
+          "maximum": 100,
+          "minimum": 0.01,
+          "title": "Scale Min",
+          "type": "number"
+        },
+        "seed": {
+          "default": 1,
+          "description": "Another number gives another variation.",
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        },
+        "sources": {
+          "description": "Exact object names (see forge_inspect_scene).",
+          "items": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "minItems": 1,
+          "title": "Sources",
+          "type": "array"
+        },
+        "surface": {
+          "description": "The mesh that they are placed on.",
+          "maxLength": 63,
+          "minLength": 1,
+          "title": "Surface",
+          "type": "string"
+        },
+        "tilt": {
+          "default": 0.0,
+          "description": "0 stands upright, 1 follows the slope.",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Tilt",
+          "type": "number"
+        }
+      },
+      "required": [
+        "sources",
+        "surface"
+      ],
+      "title": "ScatterInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "1e696f2d446740fbf48d212f6e5c4a81aa47827b3c22ba359f127c136fca040d"
+  },
   "forge_search_tools": {
     "annotations": {
       "idempotent_hint": true,
@@ -4282,6 +6103,166 @@
       "type": "object"
     },
     "output_schema_sha256": "3ab6b8329bcf40e24f038da092fa937d8aa9505598efecf20d1c9c6e66d18dbc"
+  },
+  "forge_set_keyframes": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Write an animation by hand"
+    },
+    "description": "Makes a clip from your own keyframes: location, rotation and scale of an object, or of the bones of a skeleton, at given seconds. All keyframes are checked before anything changes.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For movements that the ready-made clips do not have. Ask forge_list_animations for the bone names. A limb turns forward with a negative x rotation.\nReturns: The clip with its length, the skeleton and the snapshot id.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "$defs": {
+        "Keyframe": {
+          "additionalProperties": false,
+          "properties": {
+            "bone": {
+              "anyOf": [
+                {
+                  "maxLength": 63,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Bone to move, for a target with a skeleton.",
+              "title": "Bone"
+            },
+            "location": {
+              "anyOf": [
+                {
+                  "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Object: its place in the world. Bone: metres away from its rest place.",
+              "title": "Location"
+            },
+            "rotation_deg": {
+              "anyOf": [
+                {
+                  "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Object: its rotation. Bone: turn away from the rest pose around the character's axes (x to its left, y backwards, z up).",
+              "title": "Rotation Deg"
+            },
+            "scale": {
+              "anyOf": [
+                {
+                  "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Scale on each axis; 1 is unchanged.",
+              "title": "Scale"
+            },
+            "time": {
+              "description": "Seconds from the start.",
+              "maximum": 600,
+              "minimum": 0,
+              "title": "Time",
+              "type": "number"
+            }
+          },
+          "required": [
+            "time"
+          ],
+          "title": "Keyframe",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "interpolation": {
+          "default": "smooth",
+          "description": "How it moves between two keyframes.",
+          "enum": [
+            "smooth",
+            "linear",
+            "steps"
+          ],
+          "title": "Interpolation",
+          "type": "string"
+        },
+        "keyframes": {
+          "description": "The poses, in any order. Repeat the first pose at the end to make a loop.",
+          "items": {
+            "$ref": "#/$defs/Keyframe"
+          },
+          "maxItems": 2000,
+          "minItems": 2,
+          "title": "Keyframes",
+          "type": "array"
+        },
+        "loop": {
+          "default": false,
+          "description": "Note that the clip is meant to repeat.",
+          "title": "Loop",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Name of the clip; same replaces.",
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        },
+        "target": {
+          "description": "An object, a character's mesh or a skeleton.",
+          "maxLength": 63,
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "name",
+        "keyframes"
+      ],
+      "title": "SetKeyframesInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "bb93c7fb57f0b20c1c5bd53147be067f4f1e096c204601791c92c947ec7d5f9e"
   },
   "forge_set_pivot": {
     "annotations": {

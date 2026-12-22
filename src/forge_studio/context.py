@@ -14,8 +14,10 @@ from forge_studio.projects import Database, ProjectManager, Store
 from forge_studio.security import Limits, PathPolicy
 from forge_studio.services.bake_service import BakeService
 from forge_studio.services.blender_service import BlenderService
+from forge_studio.services.creation_service import CreationService
 from forge_studio.services.export_service import ExportService
 from forge_studio.services.material_service import MaterialService
+from forge_studio.services.media_service import MediaService
 from forge_studio.services.modeling_service import ModelingService
 from forge_studio.services.project_service import ProjectService
 from forge_studio.services.qc_service import QcService
@@ -65,6 +67,8 @@ class AppContext:
         self.snapshots = SnapshotService(settings.projects, self.backend, self.projects, self.store)
         self.modeling = ModelingService(self.backend, self.projects, self.snapshots, self.limits)
         self.uv = UVService(self.backend, self.modeling)
+        self.creation = CreationService(self.modeling, self.limits)
+        self.media = MediaService(self.projects)
         self.materials = MaterialService(
             self.backend,
             self.modeling,

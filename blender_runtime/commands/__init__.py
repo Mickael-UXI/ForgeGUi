@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from blender_runtime.commands import (  # noqa: F401
+    animation,
     bake,
+    characters,
     export,
     inspection,
     materials,
@@ -12,8 +14,10 @@ from blender_runtime.commands import (  # noqa: F401
     modeling,
     modifiers,
     objectops,
+    props,
     qc,
     render,
     scene,
     uv,
+    world,
 )

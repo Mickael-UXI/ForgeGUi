@@ -47,7 +47,7 @@ MAX_NAMES = 20
 NOT_AVAILABLE = [
     "AI generation of models or textures",
     "models built from photos",
-    "rigging and animation",
+    "voices and recorded sounds",
     "sculpting",
     "live control of an open Blender window",
 ]

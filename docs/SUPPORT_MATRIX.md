@@ -37,7 +37,11 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 | Streamable HTTP on 127.0.0.1 with bearer token | Verified | `test_http_requires_the_bearer_token`, `test_http_full_session_with_the_sdk_client` |
 | Refuses `0.0.0.0` without opt-in and token | Verified | `test_http_refuses_to_listen_on_all_interfaces`, `tests/unit/test_discovery_and_http_security.py` |
 | DNS-rebinding protection (foreign Host header) | Verified | `test_http_requires_the_bearer_token` |
-| 58 tools: strict schemas, annotations, output schemas | Verified | `tests/protocol/test_inmemory.py` (including a committed schema snapshot); `tests/unit/test_tool_registry.py` pins the exact tool set |
+| 74 tools: strict schemas, annotations, output schemas | Verified | `tests/protocol/test_inmemory.py` (including a committed schema snapshot); `tests/unit/test_tool_registry.py` pins the exact tool set |
+| Characters with a skeleton, ready-made clips and own keyframes; both survive GLB re-import with the same number of clips | Verified on Blender 4.0.2 and bpy 5.x | `tests/blender/test_creation_tools.py`; **not opened in Unity, Unreal or Roblox Studio** |
+| A skeleton for a mesh that has none | Verified on a simple figure of boxes | `test_a_mesh_without_bones_gets_a_skeleton`; the fit is an estimate and depends on the model |
+| Props, terrain, scattering, maps that repeat with the same seed | Verified | `test_props_terrain_and_scattering`, `test_a_map_is_the_same_for_the_same_seed` |
+| Sound effects, looping music, pixel sprites, effect sheets, all without Blender | Verified as files (length, level, pixels) | `tests/unit/test_media.py`; how they sound and look is a matter of taste that no test measures |
 | Tool profiles; hidden tools are found, explained and run with the same checks | Verified | `tests/unit/test_profiles_and_planner.py`, `test_forge_serve_speaks_mcp_on_stdio[core]`; that a short list makes a model choose better was not measured |
 | `forge schema export` for `openai`, `openai-chat`, `anthropic`, `gemini` | Verified against the types of openai 3.74.1, anthropic 2.24.0 and google-genai 3.12.0; **never sent to a vendor's API** (no account here) | `tests/nonmcp/test_schemas.py` with the `vendor-check` extra |
 | `forge schema export --format openapi` is valid OpenAPI 3.1, one operation per tool | Verified | `tests/nonmcp/test_openapi.py` with `openapi-spec-validator` |

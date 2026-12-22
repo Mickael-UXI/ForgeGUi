@@ -57,9 +57,15 @@ class RenderService:
             "objects": params.objects,
             "transparent": params.transparent,
         }
+        asked = {**payload, "clip": params.clip, "clip_time": params.clip_time}
 
         async def runner(handle: JobHandle) -> JobOutcome:
             await self.projects.flush_autosave()
+            if params.clip:
+                await self.backend.execute(
+                    "animation.manage",
+                    {"clip": params.clip, "action": "show", "time": params.clip_time},
+                )
             result = await self.backend.execute(
                 "render.preview",
                 payload,
@@ -70,7 +76,7 @@ class RenderService:
             return JobOutcome({**result.data, "warnings": result.warnings}, artifacts)
 
         record = await submit_and_wait(
-            self.jobs, "forge_render_preview", payload, runner,
+            self.jobs, "forge_render_preview", asked, runner,
             wait=params.wait, timeout_s=params.timeout_s, job_timeout_s=max(params.timeout_s * 4, 600.0),
             project_id=project.id, report=report,
         )  # fmt: skip

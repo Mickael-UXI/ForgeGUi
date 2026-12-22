@@ -44,6 +44,13 @@ class RenderPreviewInput(ToolInput):
     objects: list[str] | None = Field(
         None, max_length=1000, description="Frame only these objects (default: everything)."
     )
+    clip: str | None = Field(
+        None, max_length=63,
+        description="Show this animation clip first (names: forge_list_animations).",
+    )  # fmt: skip
+    clip_time: float = Field(
+        0.0, ge=0, le=600, description="Second of the clip to render, with clip."
+    )
     transparent: bool = Field(False, description="Transparent background (PNG alpha).")
     wait: bool = Field(True, description="Wait for the render. false returns a job_id immediately.")
     timeout_s: float = Field(120.0, gt=0, le=3600, description="How long to wait when wait=true.")

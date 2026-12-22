@@ -1,0 +1,185 @@
+"""Sounds, tunes, sprites and effect sheets of a project.
+
+Each file has a ``.json`` next to it with the recipe, so that it can be changed later, and with the
+facts that an engine needs (frames, columns, frames per second).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import math
+from dataclasses import fields, replace
+from pathlib import Path
+from typing import Any, Literal
+
+from forge_studio.media import effects, music, pixels, synth
+from forge_studio.models.common import Artifact
+from forge_studio.models.media import (
+    CreateMusicInput,
+    CreateSoundInput,
+    CreateSpriteInput,
+    CreateVfxInput,
+    ListMediaInput,
+    MediaFile,
+    MediaList,
+    SoundSettings,
+)
+from forge_studio.security.paths import (
+    atomic_write_bytes,
+    atomic_write_text,
+    sanitize_filename,
+    sha256_file,
+    versioned_path,
+)
+from forge_studio.services.project_service import ProjectService
+
+Kind = Literal["sound", "music", "sprite", "vfx"]
+SUFFIX: dict[Kind, str] = {"sound": ".wav", "music": ".wav", "sprite": ".png", "vfx": ".png"}
+Made = tuple[MediaFile, list[Artifact], list[str]]
+
+
+def recipe_for(preset: str, seed: int, settings: SoundSettings) -> synth.Recipe:
+    recipe = synth.varied(synth.PRESETS[preset], seed)
+    changes = settings.model_dump(exclude_none=True)
+    if "notes" in changes:
+        changes["notes"] = tuple((n["at"], n["semitones"]) for n in changes["notes"])
+    known = {f.name for f in fields(synth.Recipe)}
+    return replace(recipe, **{k: v for k, v in changes.items() if k in known})
+
+
+def draw_sprite(params: CreateSpriteInput) -> tuple[bytes, dict[str, Any]]:
+    palette = {k: bytes(pixels.parse_hex(v)) for k, v in params.palette.items()}
+    clear = bytes(4)
+    grids: list[list[list[bytes]]] = []
+    for frame in params.frames:
+        rows = [row + row[::-1] if params.mirror else row for row in frame]
+        grid = [[palette.get(c, clear) for c in row] for row in rows]
+        grids.append(
+            _outlined(grid, bytes(pixels.parse_hex(params.outline))) if params.outline else grid
+        )
+    width, height = len(grids[0][0]), len(grids[0])
+    columns = min(params.columns or len(grids), len(grids))
+    flat = [b"".join(b"".join(row) for row in grid) for grid in grids]
+    wide, high, small = pixels.sheet(flat, width, height, columns)
+    scale, lines = params.scale, []
+    for y in range(high):
+        row = small[y * wide * 4 : (y + 1) * wide * 4]
+        big = b"".join(row[x : x + 4] * scale for x in range(0, len(row), 4))
+        lines.append(big * scale)
+    return pixels.png(wide * scale, high * scale, b"".join(lines)), {
+        "frames": len(grids), "columns": columns, "frame_width": width * scale,
+        "frame_height": height * scale, "fps": params.fps, "scale": scale,
+    }  # fmt: skip
+
+
+def _outlined(grid: list[list[bytes]], color: bytes) -> list[list[bytes]]:
+    """One pixel more on every side, with ``color`` where the shape touches the empty."""
+    width, clear = len(grid[0]) + 2, bytes(4)
+    wide = [[clear] * width, *([clear, *row, clear] for row in grid), [clear] * width]
+    out = [list(row) for row in wide]
+    for y, row in enumerate(wide):
+        for x, pixel in enumerate(row):
+            beside = ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))
+            if pixel[3] == 0 and any(
+                0 <= i < width and 0 <= j < len(wide) and wide[j][i][3] for i, j in beside
+            ):
+                out[y][x] = color
+    return out
+
+
+class MediaService:
+    def __init__(self, projects: ProjectService) -> None:
+        self._projects = projects
+
+    async def _folder(self) -> tuple[Path, list[str]]:
+        project, created = await self._projects.ensure_active()
+        folder = self._projects.manager.directory(project) / "media"
+        notes = [f"No project was active, so '{project.slug}' was created automatically."]
+        return folder, notes if created else []
+
+    async def _keep(self, kind: Kind, name: str, data: bytes, info: dict[str, Any]) -> Made:
+        folder, warnings = await self._folder()
+        target = folder / kind / (sanitize_filename(name, fallback=kind) + SUFFIX[kind])
+        project = self._projects.active
+        assert project is not None  # _folder made sure of it
+        path = self._projects.policy.resolve(
+            versioned_path(target), within=self._projects.manager.directory(project)
+        )
+        path.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write_bytes(path, data)
+        atomic_write_text(path.with_suffix(".json"), json.dumps({"kind": kind, **info}, indent=2))
+        self._projects.manager.store.audit(
+            "media.create", project_id=project.id, target=path.name, details={"kind": kind}
+        )
+        art = Artifact(path=str(path), kind=kind, size_bytes=len(data), sha256=sha256_file(path))
+        return MediaFile(name=path.stem, kind=kind, path=str(path), info=info), [art], warnings
+
+    async def sound(self, params: CreateSoundInput) -> Made:
+        recipe = recipe_for(params.preset.value, params.seed, params.settings)
+        samples = await asyncio.to_thread(synth.render, recipe)
+        info = {
+            "preset": params.preset.value, "seed": params.seed, "seconds": round(len(samples) / synth.RATE, 3),
+            "rate": synth.RATE, "loop": recipe.loop, "recipe": synth.as_dict(recipe),
+        }  # fmt: skip
+        name = params.name or params.preset.value
+        return await self._keep("sound", name, synth.to_wav(samples), info)
+
+    async def music(self, params: CreateMusicInput) -> Made:
+        def work() -> tuple[bytes, float]:
+            samples = music.compose(
+                params.mood, key=params.key, tempo=params.tempo, bars=params.bars, seed=params.seed,
+                drums=params.drums,
+            )  # fmt: skip
+            return synth.to_wav(samples), len(samples) / synth.RATE
+
+        data, seconds = await asyncio.to_thread(work)
+        info = {
+            **params.model_dump(exclude={"name"}), "seconds": round(seconds, 3), "loop": True,
+            "rate": synth.RATE, "tempo": params.tempo or music.MOODS[params.mood].tempo,
+        }  # fmt: skip
+        return await self._keep("music", params.name or params.mood, data, info)
+
+    async def sprite(self, params: CreateSpriteInput) -> Made:
+        data, facts = await asyncio.to_thread(draw_sprite, params)
+        drawing = params.model_dump(include={"palette", "frames", "mirror", "outline"})
+        return await self._keep("sprite", params.name, data, {**facts, "drawing": drawing})
+
+    async def vfx(self, params: CreateVfxInput) -> Made:
+        _, main, second, repeats, fps = effects.EFFECTS[params.effect]
+        colors = [params.color or main, params.second_color or second]
+        side = math.isqrt(params.frames)
+
+        def work() -> bytes:
+            a, b = ((r / 255, g / 255, b / 255) for r, g, b, _ in map(pixels.parse_hex, colors))
+            made = effects.draw_frames(
+                params.effect, params.frames, params.frame_px, a, b, params.seed
+            )
+            return pixels.png(*pixels.sheet(made, params.frame_px, params.frame_px, side))
+
+        info = {
+            "effect": params.effect, "seed": params.seed, "colors": colors, "frames": params.frames,
+            "columns": side, "rows": side, "frame_width": params.frame_px,
+            "frame_height": params.frame_px, "fps": fps, "loop": repeats,
+        }  # fmt: skip
+        data = await asyncio.to_thread(work)
+        return await self._keep("vfx", params.name or params.effect, data, info)
+
+    async def list(self, params: ListMediaInput) -> MediaList:
+        project = self._projects.active
+        if project is None:
+            return MediaList(files=[])
+        folder = self._projects.manager.directory(project) / "media"
+        kinds: list[Kind] = [params.kind] if params.kind else list(SUFFIX)
+        found = [
+            (path.stat().st_mtime, kind, path)
+            for kind in kinds for path in (folder / kind).glob("*" + SUFFIX[kind])
+        ]  # fmt: skip
+        files = []
+        for _, kind, path in sorted(found, key=lambda f: -f[0])[:500]:
+            try:
+                info = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                info = {}
+            files.append(MediaFile(name=path.stem, kind=kind, path=str(path), info=info))
+        return MediaList(files=files)

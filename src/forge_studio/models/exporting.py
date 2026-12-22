@@ -36,6 +36,9 @@ class ExportAssetInput(ToolInput):
     y_up: bool = Field(
         True, description="Convert to Y-up (glTF/Unity/Roblox convention). Blender itself is Z-up."
     )
+    animations: bool = Field(
+        True, description="Include skeletons' and objects' clips (glb, gltf and fbx only)."
+    )
     verify: bool = Field(
         True, description="Re-import the file and compare triangle count and size with the source."
     )
@@ -83,3 +86,4 @@ class ExportAssetData(BaseModel):
     roundtrip: RoundtripReport | None = None
     job_state: str
     objects: list[str] = Field(default_factory=list)
+    animations: list[str] = Field(default_factory=list, description="Clips in the file.")

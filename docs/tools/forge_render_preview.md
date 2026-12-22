@@ -26,6 +26,8 @@ Returns: The image path (versioned, never overwritten), engine used, and measure
 | `samples` | integer (≥ 1, ≤ 4096) | no | `16` | Path-tracing samples (cycles_cpu only). 16 = quick preview. |
 | `view` | `iso` \| `front` \| `back` \| `side` \| `top` | no | `"iso"` | Camera direction relative to the scene. |
 | `objects` | list[string] or null | no | `null` | Frame only these objects (default: everything). |
+| `clip` | string (max length 63) or null | no | `null` | Show this animation clip first (names: forge_list_animations). |
+| `clip_time` | number (≥ 0, ≤ 600) | no | `0.0` | Second of the clip to render, with clip. |
 | `transparent` | boolean | no | `false` | Transparent background (PNG alpha). |
 | `wait` | boolean | no | `true` | Wait for the render. false returns a job_id immediately. |
 | `timeout_s` | number (> 0, ≤ 3600) | no | `120.0` | How long to wait when wait=true. |

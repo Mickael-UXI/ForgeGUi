@@ -47,8 +47,18 @@ PATTERN = (
 )
 CHANGES = "cut hole holes window door carve bevel rounded edit extrude"
 
+CHARACTER = "character characters person people hero villager enemy npc knight player animal dog cat wolf horse"
+
 RULES: tuple[Rule, ...] = (
     _rule("forge_create_project", "Keep the files of this work together (or open an existing one)."),
+    _rule("forge_create_map", "Build ground, plants and buildings of a whole place in one step.",
+          "map maps level world village island forest canyon landscape scene environment"),
+    _rule("forge_create_terrain", "Make only the ground, to fill it yourself.",
+          "terrain hills mountains ground landscape", optional=True),
+    _rule("forge_create_character", "Build a person or an animal that already has a skeleton.", CHARACTER),
+    _rule("forge_create_prop", "Take a finished tree, rock, chest, house or weapon where one fits.",
+          "tree trees pine palm bush rock mushroom crystal crate barrel chest fence lamp house tower "
+          "bridge sword shield potion coin campfire table chair prop props village"),
     _rule("forge_create_3d_object", "Make each basic shape, with sizes in metres."),
     _rule("forge_transform_object", "Move, rotate and size the shapes until they fit together."),
     _rule("forge_duplicate_object", "Repeat a finished part instead of modelling it again.",
@@ -78,6 +88,21 @@ RULES: tuple[Rule, ...] = (
           f"{COLOUR} {MATERIAL} {PATTERN} {SURFACE}"),
     _rule("forge_bake_textures", "Turn the material into image maps an engine can read.",
           f"{PATTERN} bake baked baking"),
+    _rule("forge_add_rig", "Give a mesh that you built yourself a skeleton.",
+          "rig rigged rigging skeleton bones armature"),
+    _rule("forge_animate_character", "Add walk, run, jump and other clips.",
+          f"{CHARACTER} walk walking run running jump dance idle attack"),
+    _rule("forge_animate_object", "Make an object spin, hover, swing or open.",
+          "animate animated animation spin spinning hover floating door coin"),
+    _rule("forge_set_keyframes", "Write a movement that the ready-made clips do not have.",
+          "keyframe keyframes custom animate animated animation", optional=True),
+    _rule("forge_create_vfx", "Draw an effect sheet for the engine's particles.",
+          "vfx effect effects explosion fire smoke sparks magic slash portal lightning flipbook"),
+    _rule("forge_create_sprite", "Draw icons and 2D pictures pixel by pixel.",
+          "sprite sprites pixel pixelart icon icons 2d tile"),
+    _rule("forge_create_sound", "Make the sound effects.",
+          "sound sounds sfx audio noise explosion jump laser"),
+    _rule("forge_create_music", "Compose a tune that loops.", "music song tune soundtrack background"),
     _rule("forge_set_pivot", "Put the origin where the engine will place the object.",
           "game roblox unity unreal godot engine door wheel prop", optional=True),
     _rule("forge_validate_scale", "Check the size against real-world or engine units.",
@@ -90,8 +115,7 @@ RULES: tuple[Rule, ...] = (
 )  # fmt: skip
 
 MISSING: tuple[tuple[str, str], ...] = (
-    ("rig rigged rigging skeleton bones armature", "Rigging is not available in Forge yet."),
-    ("animate animated animation walk walking run running", "Animation is not available in Forge yet."),
+    ("voice voices speech singing", "Forge's sounds are synthesized; it makes no voices."),
     ("sculpt sculpted sculpting", "There is no sculpting; build organic shapes from primitives, "
      "subdivision and remesh."),
     ("photo image picture reference scan", "Forge cannot build a model from an image. Describe the "

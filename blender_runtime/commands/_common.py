@@ -188,3 +188,11 @@ def get_or_create_collection(name: str | None) -> bpy.types.Collection:
 def update_depsgraph() -> bpy.types.Depsgraph:
     bpy.context.view_layer.update()
     return bpy.context.evaluated_depsgraph_get()
+
+
+def carrier(obj: bpy.types.Object) -> bpy.types.Object:
+    """What has to move so that ``obj`` moves: for the mesh of a character, its skeleton."""
+    rig = obj.parent
+    if rig is None or rig.type != "ARMATURE":
+        return obj
+    return rig if any(m.type == "ARMATURE" and m.object == rig for m in obj.modifiers) else obj

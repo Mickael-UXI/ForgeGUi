@@ -43,6 +43,13 @@ EXPECTED_PHASE2_TOOLS = {
 }  # fmt: skip
 
 
+EXPECTED_CREATION_TOOLS = {
+    "forge_create_character", "forge_add_rig", "forge_animate_character", "forge_animate_object",
+    "forge_set_keyframes", "forge_list_animations", "forge_manage_animation",
+    "forge_create_prop", "forge_create_terrain", "forge_scatter_objects", "forge_create_map",
+    "forge_create_sound", "forge_create_music", "forge_create_sprite", "forge_create_vfx",
+    "forge_list_media",
+}  # fmt: skip
 EXPECTED_META_TOOLS = {
     "forge_describe_capabilities", "forge_search_tools", "forge_explain_tool",
     "forge_recommend_pipeline", "forge_get_workspace_state", "forge_call_tool",
@@ -50,7 +57,12 @@ EXPECTED_META_TOOLS = {
 
 
 def test_tool_set_is_exactly_what_the_docs_promise() -> None:
-    assert NAMES == EXPECTED_PHASE1_TOOLS | EXPECTED_PHASE2_TOOLS | EXPECTED_META_TOOLS
+    assert NAMES == (
+        EXPECTED_PHASE1_TOOLS
+        | EXPECTED_PHASE2_TOOLS
+        | EXPECTED_META_TOOLS
+        | EXPECTED_CREATION_TOOLS
+    )
 
 
 @pytest.mark.parametrize("tool", TOOLS, ids=lambda t: t.name)

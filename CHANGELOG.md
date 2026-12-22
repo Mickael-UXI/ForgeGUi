@@ -14,6 +14,10 @@ while the version is 0.x the tool contract may still change (breaking changes ar
   are limited. English and Portuguese. New `[studio]` extra and configuration section.
 - Windows files that need no Python: an installer without administrator rights, a portable folder and a single `forge.exe`.
   Each one is tried on a Windows machine before a release is drafted. They are not signed.
+- Characters and animation: people and animals with a skeleton, nine ready-made clips, your own keyframes, a skeleton for a
+  mesh that has none, ready-made movements for objects; skeletons and clips are exported to GLB, glTF and FBX.
+- Worlds: 22 props, terrain, scattering over a surface, and whole maps (island, forest, village, mountains, canyon).
+- Sound and 2D without Blender: a synthesizer with 22 presets, looping music, pixel-art sprites, 12 effect sheets.
 - MCP server (official SDK `mcp>=2.3,<3`) over stdio and local streamable HTTP with optional bearer
   token, DNS-rebinding protection and a refusal to bind non-loopback addresses without opt-in.
 - 18 tools: server info, Blender check, project management, asset registry, primitive creation

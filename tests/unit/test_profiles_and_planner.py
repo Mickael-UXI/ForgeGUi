@@ -88,9 +88,9 @@ def test_plans_follow_the_words_in_a_sensible_order(
 
 
 def test_the_planner_says_what_forge_cannot_do() -> None:
-    plan = recommend("a rigged, animated knight from a photo, for 3D printing")
+    plan = recommend("a knight with a voice, sculpted from a photo, for 3D printing")
     text = " ".join(plan.notes)
-    assert "Rigging" in text and "Animation" in text and "image" in text and "stl" in text
+    assert "voices" in text and "sculpting" in text and "image" in text and "stl" in text
     assert "general plan" in recommend("something nice").notes[0]
 
 

@@ -7,7 +7,7 @@
 ```text
 Exports objects from the live scene to GLB, glTF, FBX, OBJ, STL or .blend, registers them as a project asset, and (by default) re-imports the file into Blender to prove triangle count, dimensions and material count match. Files are written into the project's assets/<id>/exports/ folder; an existing name gets a _v002 suffix instead of being overwritten.
 Engine: Procedural generation: deterministic Blender geometry, no AI involved.
-When to use: When the model is ready to hand to a game engine or another tool. GLB is the safest default. Engine-specific export profiles (Roblox/Unity/Unreal) and QC gates arrive in later phases; this tool applies no engine rules.
+When to use: Skeletons and animation clips are written to glb, gltf and fbx (animations=false leaves the clips out). When the model is ready to hand to a game engine or another tool. GLB is the safest default. Engine-specific export profiles (Roblox/Unity/Unreal) and QC gates arrive in later phases; this tool applies no engine rules.
 Returns: Exported file paths with size and sha256, source geometry stats, the roundtrip verification report and the registered asset record.
 Units: metres, Z-up (Blender); angles in degrees.
 ```
@@ -25,6 +25,7 @@ Units: metres, Z-up (Blender); angles in degrees.
 | `name` | string (max length 60) or null | no | `null` | Asset name (default: name of the first object). Reusing a name adds a new export to the same asset. |
 | `apply_modifiers` | boolean | no | `true` | Bake modifiers into the exported geometry. |
 | `y_up` | boolean | no | `true` | Convert to Y-up (glTF/Unity/Roblox convention). Blender itself is Z-up. |
+| `animations` | boolean | no | `true` | Include skeletons' and objects' clips (glb, gltf and fbx only). |
 | `verify` | boolean | no | `true` | Re-import the file and compare triangle count and size with the source. |
 | `overwrite` | boolean | no | `false` | Replace an existing file with the same name. Default: write name_v002.ext. |
 | `wait` | boolean | no | `true` | Wait for the export. false returns a job_id immediately. |
@@ -54,5 +55,6 @@ Every call returns the standard envelope `{ok, summary, data, warnings, artifact
 | `roundtrip` | object or null |  |
 | `job_state` | string |  |
 | `objects` | list[string] |  |
+| `animations` | list[string] | Clips in the file. |
 
 On failure `ok` is `false`, `error` holds `{code, message, hint, details}` and the MCP result has `isError: true`.

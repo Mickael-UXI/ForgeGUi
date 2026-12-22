@@ -10,6 +10,7 @@ import bpy
 
 from blender_runtime.commands import primitives as prim
 from blender_runtime.commands._common import (
+    carrier,
     get_objects,
     get_or_create_collection,
     get_or_create_simple_material,
@@ -193,7 +194,7 @@ def transform_objects(ctx: CommandContext, params: dict[str, Any]) -> dict[str, 
         raise InvalidParams("give at least one of location, rotation_deg or scale")
     objects = get_objects(params["names"])
     relative = params["mode"] == "relative"
-    for obj in objects:
+    for obj in dict.fromkeys(carrier(o) for o in objects):
         if params["location"] is not None:
             loc = params["location"]
             obj.location = [obj.location[i] + loc[i] for i in range(3)] if relative else list(loc)
@@ -219,6 +220,14 @@ def delete_objects(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any
     if not params["names"]:
         raise InvalidParams("names must contain at least one object")
     objects = get_objects(params["names"])
+    # A skeleton whose last mesh goes has no use any more.
+    for rig in dict.fromkeys(carrier(o) for o in objects):
+        if rig not in objects and all(child in objects for child in rig.children):
+            objects.append(rig)
+    clips = [
+        s.action for o in objects if o.animation_data for t in o.animation_data.nla_tracks
+        for s in t.strips if s.action
+    ]  # fmt: skip
     removed, orphan_meshes = [], 0
     for obj in objects:
         data = obj.data
@@ -227,6 +236,9 @@ def delete_objects(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any
         if isinstance(data, bpy.types.Mesh) and data.users == 0:
             bpy.data.meshes.remove(data)
             orphan_meshes += 1
+    for clip in dict.fromkeys(clips):
+        if clip.users == 0:
+            bpy.data.actions.remove(clip)
     return {"deleted": removed, "orphan_meshes_removed": orphan_meshes}
 
 

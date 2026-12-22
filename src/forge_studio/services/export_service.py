@@ -40,6 +40,7 @@ VERIFIABLE = {
 }
 # Formats that carry no material information, so a material-count comparison would be wrong.
 NO_MATERIALS = {ExportFormat.stl}
+WITH_CLIPS = {ExportFormat.glb, ExportFormat.gltf}  # FBX files list every clip once per object
 DIM_REL_TOL = 0.002  # 0.2 %: float32 storage in glTF/FBX
 DIM_ABS_TOL = 1e-4  # metres
 
@@ -71,6 +72,11 @@ def compare_roundtrip(
                 expected=exported["materials"], actual=imported["materials"],
             )
         )  # fmt: skip
+    if fmt in WITH_CLIPS and exported.get("animations"):
+        clips, back = len(exported["animations"]), len(imported.get("animations", []))
+        checks.append(
+            RoundtripCheck(name="animations", ok=clips == back, expected=clips, actual=back)
+        )
     return RoundtripReport(verified=True, ok=all(c.ok for c in checks), checks=checks)
 
 
@@ -142,7 +148,7 @@ class ExportService:
         payload = {
             "path": str(path), "format": fmt.value, "objects": params.objects,
             "apply_modifiers": params.apply_modifiers, "y_up": params.y_up,
-            "overwrite": params.overwrite,
+            "overwrite": params.overwrite, "animations": params.animations,
         }  # fmt: skip
 
         async def runner(handle: JobHandle) -> JobOutcome:
@@ -171,11 +177,16 @@ class ExportService:
                     {"path": str(main), "format": fmt.value},
                     timeout_s=params.timeout_s,
                 )
-                roundtrip = compare_roundtrip(result.data["exported"], back.data["imported"], fmt)
+                roundtrip = compare_roundtrip(
+                    {**result.data["exported"], "animations": result.data["animations"]},
+                    back.data["imported"],
+                    fmt,
+                )
             return JobOutcome(
                 {
                     "files": result.data["files"], "exported": result.data["exported"],
                     "object_names": result.data["object_names"],
+                    "animations": result.data["animations"],
                     "roundtrip": roundtrip.model_dump(), "warnings": result.warnings,
                 },
                 [Artifact.model_validate(a) for a in result.artifacts],
@@ -239,5 +250,6 @@ class ExportService:
             files=[ExportedFile(path=a.path, size_bytes=a.size_bytes, sha256=a.sha256, kind=a.kind) for a in record.artifacts],
             format=fmt.value, exported=stats, roundtrip=roundtrip,
             job_state=record.state.value, objects=result["object_names"],
+            animations=result.get("animations", []),
         )  # fmt: skip
         return data, record, record.artifacts, warnings

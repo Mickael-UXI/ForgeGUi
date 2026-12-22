@@ -43,6 +43,11 @@ GAME = (
     "forge_create_procedural_material", "forge_assign_texture", "forge_set_texture_resolution",
     "forge_inspect_material", "forge_bake_textures",
     "forge_validate_scale", "forge_qc_report",
+    "forge_create_character", "forge_add_rig", "forge_animate_character", "forge_animate_object",
+    "forge_set_keyframes", "forge_list_animations", "forge_manage_animation",
+    "forge_create_prop",
+    "forge_create_sound", "forge_create_music", "forge_create_sprite", "forge_create_vfx",
+    "forge_list_media",
 )  # fmt: skip
 SCENE = (
     *CORE,
@@ -51,6 +56,9 @@ SCENE = (
     "forge_set_pivot", "forge_join_objects", "forge_separate_objects",
     "forge_list_assets", "forge_inspect_asset", "forge_validate_scale",
     "forge_snapshot", "forge_list_snapshots", "forge_restore_snapshot",
+    "forge_create_map", "forge_create_terrain", "forge_scatter_objects", "forge_create_prop",
+    "forge_create_character", "forge_animate_character", "forge_animate_object",
+    "forge_list_animations",
 )  # fmt: skip
 
 
@@ -69,8 +77,8 @@ PROFILES: dict[str, Profile] = {
     for p in (
         Profile("core", "Create, place, colour, check and export simple objects.", frozenset(CORE)),
         Profile("modeling", "Core plus mesh editing, modifiers and booleans.", frozenset(MODELING)),
-        Profile("game", "Modeling plus UVs, textures, baking and QC reports.", frozenset(GAME)),
-        Profile("scene", "Core plus materials and tools to arrange many objects.",
+        Profile("game", "Modeling plus textures, characters, animation, sound and 2D.", frozenset(GAME)),
+        Profile("scene", "Core plus materials, maps and tools to arrange many objects.",
                 frozenset(SCENE)),
         Profile("full", "Every tool.", None),
     )

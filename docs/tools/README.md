@@ -2,7 +2,7 @@
 
 # Tool reference
 
-58 tools. Names follow `forge_<verb>_<noun>`. Click a tool for parameters, an example and the result shape.
+74 tools. Names follow `forge_<verb>_<noun>`. Click a tool for parameters, an example and the result shape.
 
 ## Discovery
 
@@ -80,6 +80,37 @@
 | [`forge_material_library_save`](forge_material_library_save.md) | Stores a scene material in the library under FORGE_HOME/library/materials/<name>/ as a versioned material.json (node graph, values, links) plus a textures/ folder with a checksum for every image. Packed and generated images are written out as PNG. Only common shader, texture, vector and colour nodes are stored; materials with script or group nodes are refused. The entry is written to a staging folder and renamed into place. Procedural storage, no AI. | procedural | no |
 | [`forge_render_material_preview`](forge_render_material_preview.md) | Renders a PNG of one material on a sphere, cube or plane in a temporary studio scene (your scene, camera, lights and render settings are not touched). Runs as a job. Default engine is Cycles on CPU, which works everywhere; Workbench and Eevee need OpenGL. Procedural rendering, no AI. | procedural | no |
 | [`forge_set_texture_resolution`](forge_set_texture_resolution.md) | Shrinks the image textures of materials (or of the materials on given objects) so no side exceeds max_size pixels, optionally rounding each side down to a power of two. Resized copies are written as new files next to a directory you choose (default: the project's textures/resized); originals are never overwritten and the materials are re-pointed to the copies. It only makes images smaller. dry_run reports the plan. Procedural resampling, no AI. | procedural | no |
+
+## Characters and animation
+
+| Tool | What it does | Engine | Read-only |
+|---|---|---|---|
+| [`forge_add_rig`](forge_add_rig.md) | Fits a humanoid or quadruped skeleton to a mesh by its size and ties the mesh to it with Blender's automatic weights. Where those fail, the nearest bones are used and a warning says so. | procedural | no |
+| [`forge_animate_character`](forge_animate_character.md) | Adds ready-made clips to a character that has a Forge skeleton: idle, walk, run, jump, attack, wave, dance, sit and fall. Feet stay on the ground. Every clip is kept next to the others and exported with the model; a clip of the same name is replaced. | procedural | no |
+| [`forge_animate_object`](forge_animate_object.md) | Adds a ready-made clip to an object without a skeleton: spin, hover, swing, pulse, bounce, shake or open. | procedural | no |
+| [`forge_create_character`](forge_create_character.md) | Builds a stylised person or animal as one coloured low-poly mesh that is already tied to a skeleton, ready for animation. It stands on the ground and faces -Y. Height, build, head size, hair, horns and colours can be set. | procedural | no |
+| [`forge_list_animations`](forge_list_animations.md) | Lists the skeletons of the scene with their bones and meshes, and every clip with its length. | procedural | yes |
+| [`forge_manage_animation`](forge_manage_animation.md) | Shows a clip at a given second, so that the next render has that pose, or renames or deletes the clip. | procedural | no |
+| [`forge_set_keyframes`](forge_set_keyframes.md) | Makes a clip from your own keyframes: location, rotation and scale of an object, or of the bones of a skeleton, at given seconds. All keyframes are checked before anything changes. | procedural | no |
+
+## Props and maps
+
+| Tool | What it does | Engine | Read-only |
+|---|---|---|---|
+| [`forge_create_map`](forge_create_map.md) | Builds a whole small place in one step: an island, forest, village, mountains or canyon with ground, water, plants, stones and buildings, all in one collection. | procedural | no |
+| [`forge_create_prop`](forge_create_prop.md) | Builds a finished, coloured low-poly prop as one mesh that stands on the ground: trees, rocks, crystals, crates, chests, houses, towers, bridges, swords, shields, potions, coins, furniture and more. A seed varies the natural ones. | procedural | no |
+| [`forge_create_terrain`](forge_create_terrain.md) | Builds a coloured low-poly landscape from noise: hills, mountains, island, canyon or plains, with grass, rock, sand and snow by height and slope, and water if wanted. | procedural | no |
+| [`forge_scatter_objects`](forge_scatter_objects.md) | Places many copies of one or more meshes on a surface, with a smallest distance, a limit for the slope and the height, and random turns and sizes. The copies share their mesh, so files stay small. | procedural | no |
+
+## Sound and 2D
+
+| Tool | What it does | Engine | Read-only |
+|---|---|---|---|
+| [`forge_create_music`](forge_create_music.md) | Composes a short tune that loops without a gap, with chords, bass, melody and drums in a chiptune style, and writes it as a WAV file. Mood, key, tempo, length and seed can be chosen. | procedural | no |
+| [`forge_create_sound`](forge_create_sound.md) | Synthesizes a game sound as a 16-bit WAV file from a preset (coin, jump, laser, explosion, hit, magic, footstep, rain and more), a seed that varies it, and optional fine settings. Same input, same sound. | procedural | no |
+| [`forge_create_sprite`](forge_create_sprite.md) | Turns rows of characters into a pixel-art PNG with a transparent background: each character is a pixel in the colour that the palette gives it. Several frames make an animation sheet. Can mirror the left half and add an outline. | procedural | no |
+| [`forge_create_vfx`](forge_create_vfx.md) | Draws an animated effect as a square PNG sheet of frames with a transparent background: explosion, fire, smoke, sparks, magic, heal, slash, portal, lightning, splash, shockwave or muzzle flash. Colours, frames and size can be chosen. | procedural | no |
+| [`forge_list_media`](forge_list_media.md) | Lists the sounds, music, sprites and effect sheets of the open project, newest first, with their recipes. | procedural | yes |
 
 ## Inspection
 

@@ -57,6 +57,8 @@ class Edit(FileName):
 
 class SkillName(ToolInput):
     skill: str = Field(max_length=64, description="Name of a skill from the list you were given.")
+    file: str | None = Field(None, max_length=300, description="A file of this skill, when its "
+                             "instructions name one. Leave it out for the instructions.")  # fmt: skip
 
 
 class Told(BaseModel):
@@ -183,7 +185,9 @@ def skill_tool(shelf: SkillShelf) -> ToolDefinition:
         skill = next((s for s in shelf.active() if s.name == p.skill), None)
         if skill is None:
             raise NotFound(f"There is no skill {p.skill} for you.")
-        return f"Read the skill {skill.name}.", Told(text=_cut(skill.body))
+        if p.file:
+            return f"Read {p.file} of {skill.name}.", Told(text=_cut(skill.read(p.file)))
+        return f"Read the skill {skill.name}.", Told(text=_cut(skill.body), names=list(skill.files))
 
     return _tool("skill_read", "Read a skill", "Reads the working instructions of a skill. Do "
                  "it before you begin work that the skill's description fits.", SkillName, READS,

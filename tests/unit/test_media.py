@@ -127,3 +127,13 @@ async def test_every_effect_has_something_in_its_frames(app: AppContext, effect:
     middle = [rgba[(y * width + x) * 4 + 3] for y in range(32, 64) for x in range(32, 64)]
     assert max(middle) > 60, "the frame in the middle of the effect is empty"
     assert min(middle) == 0, "the background has to stay transparent"
+
+
+async def test_files_do_not_start_blender_and_the_project_stays_the_same(app: AppContext) -> None:
+    await call(app, "forge_create_sound", preset="coin")
+    assert not app.backend.info().running
+    assert app.projects.active is not None and app.projects.active.slug == "scratch"
+    again = AppContext(app.settings)
+    made = await call(again, "forge_create_sound", preset="coin")
+    assert made.ok and not made.warnings, "the project of last time is used, not a new one"
+    assert again.projects.active == app.projects.active

@@ -11,11 +11,12 @@ export class Problem extends Error {
 
 export async function call(method, path, body) {
   let answer;
+  const raw = body instanceof Blob;
   try {
     answer = await fetch(path, {
       method,
-      headers: body === undefined ? {} : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined || raw ? {} : { "Content-Type": "application/json" },
+      body: body === undefined || raw ? body : JSON.stringify(body),
     });
   } catch {
     throw new Problem({ code: "OFFLINE", message: "Forge Studio is not running.", hint: "Open it again." });

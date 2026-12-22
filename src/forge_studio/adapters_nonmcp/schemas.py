@@ -155,6 +155,8 @@ def _gemini_schema(node: Schema) -> Schema:
     out: Schema = {"type": str(node.get("type", "string")).upper()}
     out |= {k: node[k] for k in GEMINI_KEYWORDS if k in node}
     notes = [str(out.get("description", ""))]  # what has no keyword is said in words
+    if out["type"] != "STRING" and "enum" in out:  # its enum may only hold text
+        notes.append(f"One of: {', '.join(json.dumps(value) for value in out.pop('enum'))}.")
     if "exclusiveMinimum" in node:
         notes.append(f"Must be greater than {node['exclusiveMinimum']}.")
     if node.get("default") is not None:

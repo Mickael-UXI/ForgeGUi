@@ -53,6 +53,7 @@ from forge_studio.studio.door import DOOR_PATH
 from forge_studio.studio.folders import places
 from forge_studio.studio.preferences import Preferences
 from forge_studio.studio.runs import To
+from forge_studio.studio.skills import MAX_PACK_BYTES
 from forge_studio.studio.toolbox import Decision
 from forge_studio.studio.vault import Vault
 from forge_studio.tools.registry import ToolDefinition
@@ -175,6 +176,15 @@ async def _read(request: Request, model: type[BodyT]) -> BodyT:
         return model.model_validate(await request.json())
     except (ValueError, ValidationError) as exc:
         raise StudioError("The app sent something it should not.", code="BAD_REQUEST") from exc
+
+
+async def _bytes(request: Request, most: int) -> bytes:
+    data = bytearray()
+    async for piece in request.stream():
+        data += piece
+        if len(data) > most:
+            raise StudioError(f"This file is too large. At most {most // 2**20} MB.")
+    return bytes(data)
 
 
 def _answering(handler: Handler) -> Handler:
@@ -438,6 +448,11 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
     @route("/api/skills", "PUT")
     async def save_skill(request: Request) -> dict[str, Any]:
         return {"name": studio.skills.save((await _read(request, SkillBody)).text).name}
+
+    @route("/api/skills/file", "POST")
+    async def install_skill(request: Request) -> dict[str, Any]:
+        data = await _bytes(request, MAX_PACK_BYTES)
+        return {"name": (await asyncio.to_thread(studio.skills.install, data)).name}
 
     @route("/api/skills/{name}", "DELETE")
     async def remove_skill(request: Request) -> None:

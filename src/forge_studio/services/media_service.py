@@ -127,7 +127,7 @@ class MediaService:
         self._projects = projects
 
     async def _folder(self) -> tuple[Path, list[str]]:
-        project, created = await self._projects.ensure_active()
+        project, created = await self._projects.ensure_folder()
         folder = self._projects.manager.directory(project) / "media"
         notes = [f"No project was active, so '{project.slug}' was created automatically."]
         return folder, notes if created else []

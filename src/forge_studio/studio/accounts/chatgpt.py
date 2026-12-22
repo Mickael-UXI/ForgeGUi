@@ -347,6 +347,8 @@ class ChatGptPlan:
 
 
 class _TokenRefused(AccountError):
+    code = "SIGN_IN_REFUSED"
+
     def __init__(self, status: int, error: str) -> None:
         super().__init__(f"ChatGPT did not accept the sign-in ({error or status}).",
                          hint="Try again.")  # fmt: skip

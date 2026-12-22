@@ -30,7 +30,8 @@ export class Area {
     this.words = "";
     root.append(
       h("div", { class: "skill-list" },
-        h("header", {}, h("h1", {}, t("Skills")), h("button", { class: "button", onclick: () => this.write() }, icon("plus"), t("New skill"))),
+        h("header", {}, h("h1", {}, t("Skills")), h("div", { class: "row" },
+          h("button", { class: "button", onclick: () => this.pick() }, icon("open"), t("Add a file")), h("button", { class: "button", onclick: () => this.write() }, icon("plus"), t("New skill")))),
         h("p", { class: "dim" }, t("A skill is a recipe that Claude, ChatGPT and the others read when a task calls for it.")),
         h("input", { type: "search", placeholder: t("Search skills"), "aria-label": t("Search skills"), oninput: (e) => { this.words = e.target.value.trim().toLowerCase(); this.drawList(); } }),
         this.list = h("div", { class: "groups" })),
@@ -76,7 +77,21 @@ export class Area {
         h("div", { class: "row" }, h("button", { class: "button main", onclick: () => { this.app.go("home"); this.app.composer.insert(t("Use the skill {name}.", { name: skill.name })); } }, t("Use it now")),
           h("button", { class: "button", onclick: () => this.write(skill) }, icon("pen"), skill.own ? t("Edit") : t("Make my own version")),
           skill.own && h("button", { class: "button bad", onclick: () => this.remove(skill) }, icon("trash"), skill.shipped ? t("Back to the original") : t("Delete")))),
+      skill.files.length > 0 && h("p", { class: "dim" }, t("Files that agents read with it: {names}", { names: skill.files.join(", ") })),
       h("article", { class: "body" }, markdown(skill.body)));
+  }
+
+  /** A .skill or .zip file. The server only unpacks it. */
+  pick() {
+    const input = h("input", { type: "file", accept: ".skill,.zip", onchange: () => this.app.attempt(async () => {
+      if (!input.files[0]) return;
+      const { name } = await call("POST", "/api/skills/file", new Blob([input.files[0]]));
+      this.box = null;
+      this.now = name;
+      await this.load();
+      toast(t("The skill is added"));
+    }) });
+    input.click();
   }
 
   write(skill) {

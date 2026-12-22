@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from forge_studio.profiles import tools_in
 from tests.cli.conftest import Forge
 
 
@@ -22,7 +23,7 @@ def test_the_command_prints_only_the_document(forge: Forge, format_: str) -> Non
 def test_the_command_does_not_replace_files_unasked(forge: Forge) -> None:
     arguments = ("schema", "export", "-f", "openai", "-o", "tools.json", "--json")
     path = forge(*arguments).json["data"]["path"]
-    assert len(json.loads(Path(path).read_text())) == 57
+    assert len(json.loads(Path(path).read_text())) == len(tools_in("full"))
     refused = forge(*arguments)
     assert refused.json["error"]["code"] == "FILE_EXISTS"
     assert forge(*arguments, "--overwrite").code == 0

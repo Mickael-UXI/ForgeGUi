@@ -16,6 +16,7 @@ from forge_studio.security.paths import PathPolicy, sha256_file
 
 log = get_logger("services.project")
 SCRATCH_NAME = "scratch"
+SCRATCH_ABOUT = "Automatically created because no project was active."
 
 
 class ProjectService:
@@ -42,16 +43,21 @@ class ProjectService:
         """A fresh worker starts with Blender's default cube scene; make it match our state.
 
         Recovery order after a crash: autosave (newest work) -> last saved blend -> empty scene.
+        A project that was opened before Blender ran gets its scene here too.
         """
         execute = getattr(self.backend, "execute_locked", None)
         if execute is None:  # a backend without a restart-safe path cannot be restored
             return
         source: Path | None = None
-        if restarted and self.active is not None:
+        if self.active is not None:
             autosave = self.manager.autosave_path(self.active)
-            source = autosave if autosave.is_file() else self.manager.current_blend(self.active)
+            source = (
+                autosave
+                if restarted and autosave.is_file()
+                else self.manager.current_blend(self.active)
+            )
         if source is not None:
-            log.warning("restoring scene after worker restart from %s", source.name)
+            log.warning("loading the project's scene into a new worker from %s", source.name)
             await execute("scene.open_blend", {"path": str(source)}, during_start=True)
         else:
             await execute("scene.reset", {}, during_start=True)
@@ -71,8 +77,23 @@ class ProjectService:
         if existing is not None:
             await self.open(existing.slug)
             return self.require_active(), False
-        await self.create(SCRATCH_NAME, "Automatically created because no project was active.")
+        await self.create(SCRATCH_NAME, SCRATCH_ABOUT)
         return self.require_active(), True
+
+    async def ensure_folder(self) -> tuple[ProjectRecord, bool]:
+        """Like :meth:`ensure_active`, for files that need no scene, such as sounds and sprites.
+
+        It does not start Blender: when that starts later, :meth:`_on_worker_ready` loads the scene.
+        """
+        if self.active is not None or self.backend.info().running:
+            return await self.ensure_active()
+        existing = self.manager.store.get_project(SCRATCH_NAME)
+        self.active = (
+            self.manager.get(existing.slug)
+            if existing is not None
+            else self.manager.create(SCRATCH_NAME, SCRATCH_ABOUT)
+        )
+        return self.active, existing is None
 
     async def _leave_active(self) -> None:
         """Never lose unsaved work when switching projects: back it up first."""

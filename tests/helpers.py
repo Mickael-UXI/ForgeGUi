@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import struct
 import zlib
 from pathlib import Path
@@ -63,3 +64,12 @@ def png_size(path: Path) -> tuple[int, int]:
     assert head[:8] == b"\x89PNG\r\n\x1a\n", f"{path} is not a PNG"
     width, height = struct.unpack(">II", head[16:24])
     return width, height
+
+
+def run_of(skill: Path) -> list[dict[str, Any]]:
+    """The calls under "A run that works" of a shipped skill."""
+    part = skill.read_text(encoding="utf-8").split("## A run that works")
+    if len(part) < 2:
+        return []
+    steps: list[dict[str, Any]] = json.loads(part[1].split("```json\n")[1].split("```")[0])
+    return steps

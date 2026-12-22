@@ -20,6 +20,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from forge_studio.errors import FileExists, PathNotAllowed
+from forge_studio.patience import patiently
 
 MAX_PATH_CHARS = 4096
 _RESERVED_WINDOWS = {
@@ -167,7 +168,7 @@ def _atomic_write(path: Path, data: bytes, *, overwrite: bool) -> None:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(tmp_name, path)
+        patiently(lambda: os.replace(tmp_name, path))
     except BaseException:
         Path(tmp_name).unlink(missing_ok=True)
         raise

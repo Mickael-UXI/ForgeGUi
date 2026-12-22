@@ -360,12 +360,12 @@ def vendor_running(port: int) -> Iterator[Vendor]:
 # --- the claude program -------------------------------------------------------------------------
 
 PROGRAM = '''\
-#!{python}
+#!{python} -X utf8
 """Stand-in for Claude Code: same flags, same output lines, real MCP calls, scripted answers."""
 import asyncio, json, os, sys
 from pathlib import Path
 
-HERE = Path(__file__).parent
+HERE = Path({folder!r})
 def out(**message):
     print(json.dumps(message), flush=True)
 
@@ -430,8 +430,20 @@ class ClaudeProgram:
         folder.mkdir(parents=True, exist_ok=True)
         self.folder = folder
         self.path = folder / "claude"
-        self.path.write_text(PROGRAM.format(python=sys.executable))
+        self.path.write_text(
+            PROGRAM.format(python=sys.executable, folder=str(folder)), encoding="utf-8"
+        )
         self.path.chmod(0o755)
+        if sys.platform == "win32":  # it starts no scripts, so wrap it the way pip does
+            from pip._vendor.distlib.scripts import ScriptMaker
+
+            source = folder / "source"
+            source.mkdir(exist_ok=True)
+            self.path.replace(source / "claude.py")
+            maker = ScriptMaker(str(source), str(folder))
+            maker.variants, maker.clobber = {""}, True
+            made = maker.make("claude.py")
+            self.path = next(Path(m) for m in made if m.endswith(".exe"))
         self.sign_in()
         self.steps({"text": "Hello from the program."})
 

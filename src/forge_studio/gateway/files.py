@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from forge_studio.errors import GatewayError
+from forge_studio.patience import patiently
 
 
 def gateway_dir(home: Path) -> Path:
@@ -27,7 +28,7 @@ def write_private_json(path: Path, data: dict[str, Any]) -> None:
             json.dump(data, handle, indent=2)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(name, path)
+        patiently(lambda: os.replace(name, path))
     except BaseException:
         Path(name).unlink(missing_ok=True)
         raise
@@ -36,7 +37,7 @@ def write_private_json(path: Path, data: dict[str, Any]) -> None:
 def read_private_json(path: Path) -> dict[str, Any] | None:
     """The content, or None when the file does not exist. A damaged file is an error, not empty."""
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(patiently(lambda: path.read_text(encoding="utf-8")))
     except FileNotFoundError:
         return None
     except (OSError, ValueError) as exc:

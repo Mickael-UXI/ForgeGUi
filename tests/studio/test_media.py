@@ -6,6 +6,8 @@ import io
 import json
 import wave
 
+import pytest
+
 from tests.studio.conftest import Window
 
 COIN = {"preset": "coin", "name": "Ching", "seed": 3}
@@ -39,6 +41,7 @@ async def test_a_sound_is_heard_before_it_is_saved(window: Window) -> None:
     assert wrong.status_code == 409
 
 
+@pytest.mark.blender
 async def test_a_file_is_read_and_thrown_away(window: Window) -> None:
     assert (await window.http.get("/api/media/sound/Ching")).status_code == 404
     project = await window.post("/api/tools/forge_create_project", arguments={"name": "Game"})

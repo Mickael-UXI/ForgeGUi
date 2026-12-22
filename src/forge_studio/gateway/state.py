@@ -14,6 +14,7 @@ from typing import Any
 
 from forge_studio.errors import GatewayError
 from forge_studio.gateway.files import gateway_dir, read_private_json, write_private_json
+from forge_studio.patience import patiently
 
 STALE_AFTER_S = 10.0
 
@@ -46,15 +47,15 @@ class RunState:
         return RunInfo(**data) if data else None
 
     def publish(self, info: RunInfo) -> None:
-        self._stop.unlink(missing_ok=True)
+        patiently(lambda: self._stop.unlink(missing_ok=True))
         write_private_json(self._state, asdict(info))
 
     def beat(self) -> None:
         os.utime(self._state)
 
     def clear(self) -> None:
-        self._state.unlink(missing_ok=True)
-        self._stop.unlink(missing_ok=True)
+        patiently(lambda: self._state.unlink(missing_ok=True))
+        patiently(lambda: self._stop.unlink(missing_ok=True))
 
     def stop_requested(self, run_id: str) -> bool:
         if not self._stop.exists():
@@ -69,7 +70,7 @@ class RunState:
         while time.monotonic() < deadline:
             running = self.current()
             if running is None or running.run_id != info.run_id:
-                self._stop.unlink(missing_ok=True)
+                patiently(lambda: self._stop.unlink(missing_ok=True))
                 return
             time.sleep(0.1)
         raise GatewayError(

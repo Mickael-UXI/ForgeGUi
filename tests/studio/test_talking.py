@@ -118,3 +118,10 @@ async def test_the_token_limit_ends_a_run(window: Window, vendor: Vendor) -> Non
     vendor.brain = lambda _i, _r, _n: Say("again", [("forge_server_info", {})])
     answer = (await window.talk("Loop", "chatgpt"))["messages"][1]
     assert "200 tokens" in answer["problem"]["message"]
+
+
+async def test_a_model_name_is_no_command(window: Window, program: ClaudeProgram) -> None:
+    await window.prefer(claude={"model": "opus & calc"})
+    messages = await window.talk("Hi", "claude")
+    assert messages["messages"][-1]["problem"]["message"] == "No model has such a name."
+    assert not (program.folder / "last.json").exists()

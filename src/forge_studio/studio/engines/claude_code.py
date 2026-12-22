@@ -10,13 +10,14 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import re
 import tempfile
 from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from forge_studio.errors import AccountError
+from forge_studio.errors import AccountError, StudioError
 from forge_studio.logging_setup import get_logger
 from forge_studio.outside import outside_program
 from forge_studio.security.secrets import redact_text
@@ -32,6 +33,7 @@ PASS_VARIABLE = "FORGE_STUDIO_TURN"  # noqa: S105 - a variable's name
 MAX_LINE = 32 * 1024 * 1024  # a line can carry a whole picture
 TOOL_CALL_MS = 6 * 60 * 60 * 1000  # a call can wait hours for the user's permission
 STOP_S = 5
+_MODEL = re.compile(r"[\w.:/@][\w.:/@\[\]-]*")
 
 # Opens the Studio's MCP address for one turn: gives (address, password, close).
 OpenDoor = Callable[[Turn, Brief], tuple[str, str, Callable[[], None]]]
@@ -93,6 +95,8 @@ class ClaudeCodeEngine:
         if effort is not None:
             command += ["--effort", effort[1]]
         if brief.model:
+            if not _MODEL.fullmatch(brief.model):  # npm's claude.cmd passes through a shell
+                raise StudioError("No model has such a name.", hint="Choose a model from the list.")
             command += ["--model", brief.model]
         return command
 

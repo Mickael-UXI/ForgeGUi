@@ -6,6 +6,8 @@ import { Chat } from "./chat.js";
 import { Composer } from "./composer.js";
 import { byId, closeMenu, fill, h, icon, toast } from "./dom.js";
 import { setLanguage, t } from "./i18n.js";
+import { achievementName } from "./medals.js";
+import { Pulse } from "./pulse.js";
 import { Tabs } from "./tabs.js";
 import { wear } from "./themes.js";
 
@@ -17,6 +19,7 @@ const AREAS = {
   pixels: { icon: "pixels", name: "Sprites and effects", talk: true, load: () => import("./areas/pixels.js") },
   code: { icon: "code", name: "Code", talk: true, load: () => import("./areas/code.js") },
   vault: { icon: "vault", name: "Obsidian vault", talk: true, load: () => import("./areas/vault.js") },
+  journey: { icon: "flame", name: "Journey", load: () => import("./areas/journey.js") },
   skills: { icon: "skill", name: "Skills", load: () => import("./areas/skills.js") },
   settings: { icon: "gear", name: "Settings", load: () => import("./areas/settings.js") },
 };
@@ -39,6 +42,7 @@ class App {
     this.drawRail();
     byId("app").hidden = false;
     this.listen(this.state.seq);
+    this.pulse = new Pulse(this);
     const last = this.state.run?.conversation ?? this.tabs.open.at(-1) ?? null;
     await this.attempt(() => this.open(last));
     byId("write")?.focus();
@@ -185,7 +189,9 @@ class App {
       }
     } else if (event.kind === "sign_in") this.signedIn(event);
     else if (event.kind === "limits") state.usage = event.limits;
-    else if (event.kind === "folders") state.folders = event.folders;
+    else if (event.kind === "achievement") {
+      toast(t("Achievement: {name}", { name: achievementName(event) }), { action: h("button", { class: "button", onclick: () => this.go("journey") }, t("Open the journey")) });
+    } else if (event.kind === "folders") state.folders = event.folders;
     else if (event.kind === "run") {
       state.run = event.run;
       if (event.run) this.moved = false;

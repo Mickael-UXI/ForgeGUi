@@ -72,6 +72,12 @@ class UltraPreferences(_Section):
     parallel: int = Field(2, ge=1, le=4)  # how many agents work at the same time
 
 
+class JourneyPreferences(_Section):
+    zone: str = Field("auto", max_length=60, pattern=r"^[A-Za-z0-9_+\-/]+$")  # as "Europe/Lisbon"
+    minutes: int = Field(30, ge=5, le=600)  # the goal of a day
+    days: int = Field(4, ge=1, le=7)  # and of a week
+
+
 class Preferences(_Section):
     claude: AgentPreferences = Field(default_factory=AgentPreferences)
     chatgpt: AgentPreferences = Field(default_factory=AgentPreferences)
@@ -80,6 +86,7 @@ class Preferences(_Section):
     ultra: UltraPreferences = Field(default_factory=UltraPreferences)
     limits: LimitPreferences = Field(default_factory=LimitPreferences)
     look: LookPreferences = Field(default_factory=LookPreferences)
+    journey: JourneyPreferences = Field(default_factory=JourneyPreferences)
     vault: FolderPreferences = Field(default_factory=FolderPreferences)
     code: FolderPreferences = Field(default_factory=FolderPreferences)
     level: Level = "medium"  # how hard the models think

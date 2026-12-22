@@ -350,6 +350,14 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
             stream, media_type="text/event-stream", headers={"Cache-Control": "no-store"}
         )
 
+    @route("/api/journey")
+    async def journey(_: Request) -> dict[str, Any]:
+        return studio.journey.state()
+
+    @route("/api/journey/beat", "POST")
+    async def beat(_: Request) -> dict[str, Any]:
+        return studio.journey.beat()
+
     # conversations
 
     @route("/api/conversations", "POST")

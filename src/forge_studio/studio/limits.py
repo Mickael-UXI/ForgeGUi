@@ -20,6 +20,7 @@ from forge_studio.gateway.files import read_private_json, write_private_json
 from forge_studio.logging_setup import get_logger
 from forge_studio.studio.conversations import Message
 from forge_studio.studio.events import EventHub
+from forge_studio.studio.journey import Journey
 
 log = get_logger("studio.limits")
 KEEP_DAYS = 60
@@ -111,27 +112,33 @@ def window_of_claude_code(info: Mapping[str, Any]) -> Window | None:
 
 
 class LimitBook:
-    def __init__(self, path: Path, hub: EventHub) -> None:
+    def __init__(self, path: Path, hub: EventHub, journey: Journey) -> None:
         self._path = path
+        self.journey = journey
         self._hub = hub
         self._file = _File()
         try:
             self._file = _File.model_validate(read_private_json(path) or {})
         except ValidationError:
             log.warning("%s is damaged; counting starts again", path)
+        if journey.is_new and self._file.days:
+            journey.take_over(self._file.days)
 
-    @staticmethod
-    def _today() -> str:
-        return datetime.now().astimezone().date().isoformat()
+    def _today(self) -> str:
+        return self.journey.today().isoformat()
 
     def used(self, agent: str, input_tokens: int, output_tokens: int) -> None:
         count = self._file.days.setdefault(self._today(), {}).setdefault(agent, Count())
         count.input_tokens += input_tokens
         count.output_tokens += output_tokens
+        self.journey.tokens(input_tokens + output_tokens)
 
     def told(self, agent: str, windows: list[Window]) -> None:
         if windows:
             self._file.windows.setdefault(agent, {}).update({w.name: w for w in windows})
+        for window in windows:
+            if window.state == "reached" and window.resets_at is not None:
+                self.journey.limit_over(window.resets_at)
 
     def finished(
         self, agent: str, message: Message | None = None, model: str | None = None
@@ -145,7 +152,9 @@ class LimitBook:
             count.input_tokens += message.usage.input_tokens
             count.output_tokens += message.usage.output_tokens
         self._file.days.setdefault(self._today(), {}).setdefault(agent, Count()).turns += 1
-        oldest = (datetime.now().astimezone().date() - timedelta(days=KEEP_DAYS)).isoformat()
+        if message is not None and message.status == "done":
+            self.journey.count("answers")
+        oldest = (self.journey.today() - timedelta(days=KEEP_DAYS)).isoformat()
         self._file.days = {day: v for day, v in self._file.days.items() if day >= oldest}
         write_private_json(self._path, self._file.model_dump(mode="json"))
         self._hub.publish("limits", limits=self.state())

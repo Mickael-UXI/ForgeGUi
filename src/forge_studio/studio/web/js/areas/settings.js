@@ -108,7 +108,7 @@ export class Area {
       today.length ? h("table", { class: "table" }, h("thead", {}, h("tr", {}, [t("Agent"), t("Turns"), t("Tokens read"), t("Tokens written")].map((x) => h("th", {}, x)))),
         h("tbody", {}, today.map(([agent, c]) => h("tr", {}, h("td", {}, nameOf(agent)), [c.turns, c.input_tokens, c.output_tokens].map((n) => h("td", {}, number(n)))))))
         : h("p", { class: "dim" }, t("Nothing was used today.")),
-      this.week(usage),
+      tokenBars(usage.today, (day) => Object.values(usage.days[day] ?? {}).reduce((sum, c) => sum + c.input_tokens + c.output_tokens, 0)),
       h("h3", {}, t("Your own limits")),
       h("p", { class: "dim" }, t("A run stops when it reaches one of them.")),
       h("div", { class: "three" }, field("steps", t("Tool calls in one turn"), limits.max_steps), field("run_tokens", t("Tokens in one run"), limits.max_tokens), field("day_tokens", t("Tokens in one day"))),
@@ -122,37 +122,6 @@ export class Area {
     const left = w.left !== null ? t("{left} of {limit} left", { left: short(w.left), limit: short(w.limit ?? 0) }) : used !== null ? t("{n}% left", { n: Math.round((1 - used) * 100) }) : { ok: t("There is room"), close: t("Almost used up"), reached: t("Used up") }[w.state];
     return h("div", { class: `window ${w.state}` }, h("div", {}, h("span", {}, t(WINDOWS[w.name] ?? w.name)), h("b", {}, left)),
       used !== null && h("meter", { min: 0, max: 1, value: used, "aria-label": t(WINDOWS[w.name] ?? w.name) }), when && h("small", {}, when));
-  }
-
-  /** Two weeks as bars, one colour: the sum of the day. */
-  week(usage) {
-    const days = [...Array(14).keys()].map((n) => {
-      const day = new Date(`${usage.today}T12:00`);
-      day.setDate(day.getDate() - 13 + n);
-      const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
-      const all = Object.values(usage.days[key] ?? {}).reduce((sum, c) => sum + c.input_tokens + c.output_tokens, 0);
-      return { day, all };
-    });
-    const most = Math.max(...days.map((d) => d.all));
-    if (!most) return null;
-    const SVG = "http://www.w3.org/2000/svg";
-    const make = (tag, props, text) => {
-      const el = document.createElementNS(SVG, tag);
-      for (const [k, v] of Object.entries(props)) el.setAttribute(k, v);
-      if (text) el.textContent = text;
-      return el;
-    };
-    const chart = make("svg", { viewBox: "0 0 560 120", class: "bars", role: "img", "aria-label": t("Tokens of the last 14 days, at most {n} in one day", { n: number(most) }) });
-    days.forEach(({ day, all }, i) => {
-      const high = all ? Math.max((all / most) * 76, 2) : 0;
-      const group = make("g", {});
-      group.append(make("title", {}, `${day.toLocaleDateString(language)}: ${number(all)}`), make("rect", { x: i * 40, y: 0, width: 40, height: 120, fill: "transparent" }),
-        make("rect", { x: i * 40 + 6, y: 100 - high, width: 28, height: high, rx: 3, class: "bar" }),
-        make("text", { x: i * 40 + 20, y: 115, "text-anchor": "middle" }, String(day.getDate())));
-      if (all === most) group.append(make("text", { x: i * 40 + 20, y: 94 - high, "text-anchor": "middle", class: "value" }, short(all)));
-      chart.append(group);
-    });
-    return h("figure", {}, h("figcaption", { class: "dim" }, t("Tokens of the last 14 days")), chart);
   }
 
   drawLook() {

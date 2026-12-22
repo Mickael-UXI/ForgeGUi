@@ -113,7 +113,8 @@ async def work(runs: Runs, run: Run) -> None:
     if not any(t.status == "done" for t in lead.tasks):
         return
     await _validate(runs, run, pool, parallel)
-    await runs.turn(run, first, "lead", 2, order=JOIN)
+    if await runs.turn(run, first, "lead", 2, order=JOIN) is not None:
+        runs.count("ultra")
 
 
 async def _do_all(runs: Runs, run: Run, lead: Message, parallel: int) -> None:

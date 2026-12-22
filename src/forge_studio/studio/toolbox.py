@@ -71,6 +71,7 @@ class Toolbox:
         # The Studio's own tools, for what is open beside the scene.
         self.extra: Callable[[], list[ToolDefinition]] = list
         self.on_extra_change: Callable[[], None] = lambda: None
+        self.on_export: Callable[[], None] = lambda: None
         self.on_media: Callable[[], None] = lambda: None  # a sound or a picture was made
 
     @property
@@ -150,6 +151,8 @@ class Toolbox:
         turn.show_action(action)
         if risk != "read":
             changed()
+        if result.ok and definition.name.startswith("forge_export"):
+            self.on_export()
         return outcome
 
     def _changed_by(self, definition: ToolDefinition) -> Callable[[], None]:
@@ -243,4 +246,6 @@ class Toolbox:
         result = await run_tool(definition, self.app, params, client=USER)
         if risk_of(definition) != "read":
             self._changed_by(definition)()
+        if result.ok and definition.name.startswith("forge_export"):
+            self.on_export()
         return result

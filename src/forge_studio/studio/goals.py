@@ -195,6 +195,7 @@ async def _pursue(runs: Runs, run: Run, goal: Goal) -> None:
             last.tokens = goal.used - sum(r.tokens for r in goal.rounds[:-1])
             if goal.met == len(goal.criteria) and last.check is not False:
                 goal.status = "met"
+                runs.count("goals")
             elif number >= goal.max_rounds:
                 goal.status, goal.reason = "limit", "The most rounds you allowed are used up."
             elif _stands_still(goal.rounds[begun:]):

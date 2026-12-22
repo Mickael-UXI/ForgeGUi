@@ -145,6 +145,7 @@ class Runs:
         if preferences.limits.day_tokens:
             left = preferences.limits.day_tokens - self._book.today()
             if left <= 0:
+                self._book.journey.limit_over()
                 raise StudioError("Today's token limit is used up.", code="LIMIT_REACHED",
                                   hint="You set it under Settings, Limits.")  # fmt: skip
             allowed = min(allowed, left)
@@ -282,6 +283,11 @@ class Runs:
             )  # fmt: skip
         finally:
             self._store.save(run.conversation)
+            plan = agent in VENDORS and run.preferences.of(agent).via == "account"
+            ended = message.problem is not None and message.problem.code == "USAGE_LIMIT"
+            most = run.preferences.limits.day_tokens
+            if (plan and ended) or (most and self._book.today() >= most):
+                self._book.journey.limit_over()  # not for a key: its limits are often per minute
             self._book.finished(agent, message, brief.model)
             self.publish(run, message)
         return message if message.status == "done" else None
@@ -306,6 +312,10 @@ class Runs:
             if not working.done():
                 working.cancel()
                 await asyncio.gather(working, return_exceptions=True)
+
+    def count(self, what: str) -> None:
+        """For the achievements."""
+        self._book.journey.count(what)
 
     def save(self, conversation: Conversation) -> None:
         self._store.save(conversation)

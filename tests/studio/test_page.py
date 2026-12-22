@@ -324,3 +324,33 @@ async def test_a_result_is_corrected_and_marked_code_is_asked_about(
     await expect(page.get_by_label("Message")).to_have_value(
         re.compile(r"main\.lua[\s\S]*coins = 1")
     )
+
+
+async def test_the_journey_shows_days_time_and_goals(
+    window: Window, vendor: Vendor, page: Any
+) -> None:
+    expect = playwright.expect
+    await window.prefer(chatgpt={"via": "key", "model": "gpt-9"})
+    await window.send("PUT", "/api/accounts/chatgpt/key", key="sk-good")
+    vendor.brain = lambda _i, _r, _n: Say("Done.")
+    await page.get_by_role("button", name="Journey", exact=True).click()
+    await expect(page.get_by_role("heading", level=1)).to_have_text("0 days in a row")
+    await window.talk("Hello", "chatgpt")
+    await expect(page.locator("#toasts")).to_contain_text("First answer")
+    await expect(page.get_by_role("heading", level=1)).to_have_text("1 day in a row")
+    await expect(page.locator(".about-day")).to_contain_text("1 answer")
+    await expect(page.locator(".day.today")).to_have_class(re.compile("active"))
+    await expect(page.locator(".medals li.got")).to_have_count(1)
+
+    window.studio.journey.limit_over()
+    await expect(page.locator(".streak")).to_contain_text("frozen")
+    await page.locator(".days").focus()
+    await page.keyboard.press("ArrowUp")
+    await expect(page.locator(".about-day")).to_contain_text("No activity.")
+
+    await page.get_by_label("Minutes a day").fill("60")
+    await page.get_by_label("Minutes a day").press("Tab")
+    await expect(page.locator(".goals")).to_contain_text("0 of 60 min")
+    await page.get_by_label("Time zone").select_option("America/Sao_Paulo")
+    await expect(page.get_by_label("Time zone")).to_have_value("America/Sao_Paulo")
+    assert window.studio.preferences.value.journey.zone == "America/Sao_Paulo"

@@ -25,6 +25,7 @@ from forge_studio.studio.engines.claude_code import ClaudeCodeEngine
 from forge_studio.studio.enhance import Improved, improve
 from forge_studio.studio.events import EventHub
 from forge_studio.studio.folders import Folder
+from forge_studio.studio.journey import Journey
 from forge_studio.studio.limits import LimitBook
 from forge_studio.studio.preferences import PreferenceFile, Preferences
 from forge_studio.studio.providers import LOCAL_HOSTS, PROVIDERS
@@ -86,12 +87,16 @@ class Studio:
             **{p.id: ApiKey(p.variable) for p in PROVIDERS.values() if p.variable},
         }  # fmt: skip
         self.skills = SkillShelf(app.home / "skills", lambda: self.preferences.value.skills_off)
-        self.book = LimitBook(folder / "usage.json", self.hub)
+        self.journey = Journey(
+            folder / "journey.json", self.hub, lambda: self.preferences.value.journey.zone
+        )
+        self.book = LimitBook(folder / "usage.json", self.hub, self.journey)
         self.vault: Vault | None = None
         self.code: Folder | None = None
         self._open_folders()
         self.toolbox.extra = self._own_tools
         self.toolbox.on_extra_change = lambda: self.hub.publish("files")
+        self.toolbox.on_export = lambda: self.journey.count("exports")
         self.toolbox.on_media = lambda: self.hub.publish("media")
         self.runs = Runs(
             self.conversations, self.hub, self.toolbox, self.engine, lambda: self.preferences.value,
@@ -118,6 +123,7 @@ class Studio:
 
     async def stop(self) -> None:
         self.hub.close()
+        self.journey.save()
         if self._checking is not None:
             self._checking.cancel()
             await asyncio.gather(self._checking, return_exceptions=True)

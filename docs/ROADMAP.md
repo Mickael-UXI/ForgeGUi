@@ -8,7 +8,7 @@ None of these appear in the MCP tool list until they work and are tested.
 | 3 | Game pipeline | Decimate and LOD chains, collision proxies, naming conventions, export profiles (Unity, Unreal, Godot, Roblox-style limits), atlas/baking where Blender allows, batch export |
 | 4 | AI providers (optional, off by default) | Provider abstraction, cost estimate and explicit confirmation before any paid call, secrets only from env/keyring, strict import validation and a QC gate for everything generated. Always labelled `Engine: AI`, never mixed up with procedural output |
 | 5 | Animation and environments | Rig/pose helpers, simple animation clips, procedural props and environment kits |
-| 6 | Dashboard | Local read-only web view of projects, assets and jobs (loopback, token) |
+| 6 | Dashboard | Browsing all projects, assets and jobs inside [Forge Studio](studio.md) |
 | 7 | Release | Signed releases, PyPI publication, docs site, security review, `pip-audit` gate |
 
 The multi-AI hub extension is built in its own phases ([findings](hub-phase0-findings.md), ADRs 0005-0007).
@@ -19,7 +19,7 @@ The `forge` command and the client adapters exist; still to come, in this order:
 | 3 | Guided steps for ChatGPT |
 | 4 | Pipelines, import, texture conversion, scene helpers, engine bundles, observability tools |
 | 5 | Skill pack with validator, exporters and evaluations; `forge_list_skills` and `forge_get_skill`; a `character` tool profile once rigging tools exist |
-| 6 | Full-screen terminal dashboard, optional agent loop |
+| 6 | Full-screen terminal dashboard; the agent loop of [Forge Studio](studio.md) in the terminal, with Gemini and local models |
 | 7 | Executables, installers, checksums, updater |
 | 8 | Hardening and full documentation |
 

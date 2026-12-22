@@ -1,12 +1,18 @@
 # Forge Studio MCP
 
 An open-source [Model Context Protocol](https://modelcontextprotocol.io) server that lets an AI
-**model, texture, check, render and export 3D assets with Blender**, plus a `forge` command for your
-own terminal. The AI calls validated, tested tools; the tools drive a real headless Blender and
+**model, texture, check, render and export 3D assets with Blender**, plus a desktop app and a `forge`
+command for your own terminal. The AI calls validated, tested tools; the tools drive a real headless Blender and
 report real results: triangle counts, quality findings, file hashes, a re-import check of every export.
 
 > **Status: alpha.** [`docs/SUPPORT_MATRIX.md`](docs/SUPPORT_MATRIX.md) states, row by row, what is
 > verified, what is only implemented, and what is planned. Nothing planned appears in the tool list.
+
+![Forge Studio: a stool built by two agents, with the conversation beside it](docs/images/studio.jpg)
+
+[**Forge Studio**](docs/studio.md) is the app: your 3D scene beside a conversation with Claude and ChatGPT. Connect one
+account or both, let one plan and the other build and review, and decide yourself about risky edits.
+(Real app and scene; the replies in the picture were scripted.)
 
 ## What you can do today
 
@@ -22,6 +28,7 @@ report real results: triangle counts, quality findings, file hashes, a re-import
 | Export GLB / glTF / FBX / OBJ / STL / .blend, each re-imported and compared | Verified (STL needs Blender 4.2+) |
 | Projects, versioned saves, backups, asset registry, persistent job history | Verified |
 | stdio and local HTTP (bearer token) transports | Verified |
+| Forge Studio, the desktop app, with Claude and ChatGPT | Works against stand-ins of both services; **not verified** with real accounts ([matrix](docs/SUPPORT_MATRIX.md#forge-studio)) |
 | The `forge` command: setup, doctor, config, run any tool, themes, `--json` | Verified on Linux ([docs](docs/cli.md)) |
 | `forge connect` for Claude Code and Gemini CLI | Verified with the real programs on Linux |
 | `forge connect` for Claude Desktop, Codex CLI, VS Code | Format verified; not used from inside those applications |
@@ -57,6 +64,8 @@ own entry changes:
 forge clients                  # what is installed here, and what is connected
 forge connect claude-desktop   # or claude-code, gemini-cli, codex-cli, vscode
 ```
+
+Or open the app: `pip install -e ".[studio]"`, then `forge studio`.
 
 Details per client: [`docs/clients/`](docs/clients/README.md). HTTP mode and manual setup:
 [`docs/mcp-connection.md`](docs/mcp-connection.md). Problems: [`docs/troubleshooting.md`](docs/troubleshooting.md).

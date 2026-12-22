@@ -129,6 +129,21 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 | Other programs' secrets hidden in the difference | Verified for common names and token shapes | `test_the_diff_never_shows_other_programs_secrets` |
 | Third-party adapters through entry points | Verified | `test_plugins_can_add_clients_but_not_replace_or_break_ours` |
 
+## Forge Studio
+
+"Stand-in" means a local server or program written for the tests from the vendor's documentation. **No real Claude or ChatGPT
+account was ever used.**
+
+| Feature | Status | Proof |
+|---|---|---|
+| The page in Chromium: connect, ask, permission, object list, export, reload | Verified with stand-ins and a real Blender | `tests/studio/test_page.py` |
+| Claude, ChatGPT, both and team runs; stop, step and token limits; permission before risky tools | Verified with stand-ins | `tests/studio/test_talking.py`, `tests/studio/test_working.py` |
+| Claude through Claude Code | The real program 2.1.354 (Linux) drove our tools against a stand-in of Anthropic's API; **UNVERIFIED** with a real plan | manual run, `tests/studio/test_accounts.py` |
+| Sign in with ChatGPT | **UNVERIFIED** with OpenAI; written from its documentation, tested against a stand-in that signs real tokens | `tests/studio/test_accounts.py` |
+| Anthropic and OpenAI API keys | **UNVERIFIED** with the vendors; the official SDKs talk to stand-ins | `tests/studio/test_talking.py` |
+| Local access control: one-time address, cookie, Host, Origin, content security policy | Verified | `tests/studio/test_server.py` |
+| The native window (`pywebview`) | Implemented, unverified | no display here; the browser is the tested way |
+
 ## Remote gateway
 
 | Feature | Status | Proof |

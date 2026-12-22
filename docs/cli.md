@@ -29,6 +29,7 @@ forge doctor
 | `forge disconnect CLIENT` | removes only Forge's entry |
 | `forge schema export` | the tools as definitions for APIs without MCP: `--format openai`, `openai-chat`, `gemini`, `anthropic`, `openapi` or `jsonschema`, `--profile`, `--output` ([details](schemas.md)) |
 | `forge serve` | runs the MCP server: `--transport stdio` (default) or `http`, `--host`, `--port`, `--profile` ([tool profiles](tool-profiles.md)) |
+| `forge studio` | the [desktop app](studio.md): a 3D scene and a conversation with Claude and ChatGPT: `--browser`, `--no-open`, `--port` |
 | `forge gateway start` | a URL for clients that need one ([details](gateway.md)): `--expose`, `--tunnel`, `--public-url`, `--host`, `--port`, `--profile`, `--oauth`, `--yes` |
 | `forge gateway stop` | stops it and its tunnel |
 | `forge gateway status` | whether it runs, where, and which tunnel programs are installed |

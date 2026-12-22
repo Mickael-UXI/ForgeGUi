@@ -1,0 +1,84 @@
+# Forge Studio, the desktop app
+
+A window with your 3D scene on the left and a conversation with Claude and ChatGPT on the right. They build with
+the same tools every other client uses; you see each step in the scene and decide about the risky ones.
+
+![A stool built by two agents, with the conversation beside it](images/studio.jpg)
+
+*Real app, real Blender. The replies in this picture were scripted, so that it can be reproduced.*
+
+## Start
+
+```bash
+pip install -e ".[studio]"
+forge studio               # a window of its own
+forge studio --browser     # the web browser instead
+forge studio --no-open     # only print the address
+```
+
+Blender must be installed (it is free: <https://www.blender.org/download/>). If the app does not find it, it asks where
+it is. Without a system web view the app opens in your browser. It speaks English and Portuguese.
+
+## Connect your accounts
+
+Open **Accounts**. You can use one, both, or an API key for either.
+
+| Account | How | What it uses |
+|---|---|---|
+| Claude, your plan | Install [Claude Code](https://code.claude.com/docs/en/overview), run `claude auth login` once, choose **Check again** | Your Claude plan, through Anthropic's own program |
+| Claude, an API key | Paste a key from the Claude Console | Billed by use |
+| ChatGPT, your plan | **Continue with ChatGPT**, then allow it in the browser | What your ChatGPT plan includes; **Manage usage** opens OpenAI's page |
+| ChatGPT, an API key | Paste a key from the OpenAI platform | Billed by use |
+
+**Why Claude needs its own program.** Anthropic [does not let other apps offer a claude.ai login](https://code.claude.com/docs/en/legal-and-compliance).
+You sign in to the unmodified Claude Code on your computer and Forge Studio runs it. Forge Studio never sees that sign-in.
+The same page has the terms that apply to products that run Claude Code; read it if you distribute your own version of
+this app.
+
+The app never changes how you pay by itself: when a plan reaches its limit it stops and says so.
+
+The default Claude model for API keys, `claude-opus-5-6`, needs 30-day data retention in your Anthropic organisation.
+Choose another model under Accounts if yours does not allow that.
+
+## Who answers
+
+- **Claude** or **ChatGPT**: one agent.
+- **Both**: Claude first, then ChatGPT, who sees what Claude did.
+- **Team**: one plans, one builds, one reviews. The reviewer looks at renders and either approves or asks for changes; then
+  the builder has another round, up to the number you set. **Change the team** decides who does what. If only one account
+  is connected, it can have all three roles.
+
+The strip between the scene and the conversation shows the turns: straw for Claude, blue for ChatGPT, violet while it waits
+for you.
+
+## What agents may do
+
+- They have Forge's tools and nothing else: no shell, no files outside Forge's folders, no web.
+- Edits that delete or rewrite something ask first. **Allow all edits** lasts for that one message.
+- A turn has a limit of tool calls and a run has a limit of tokens; **Stop** ends it at once.
+- **Undo** goes back one edit.
+
+## What leaves your computer
+
+Your messages, the scene's details and the previews go to the accounts you chose, and only while an agent works. There is no
+telemetry. Keys and the ChatGPT sign-in are kept in the system's password store (Windows Credential Manager, macOS
+Keychain, Secret Service), never in a file. Conversations are stored in `FORGE_HOME/studio`.
+
+The window is served at `127.0.0.1` with a new key at every start, so other computers and other web pages cannot use it.
+
+## Settings
+
+`[studio]` in `forge.toml`; every setting is also an environment variable ([list](env-vars.md)).
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `port` | `0` | Port on 127.0.0.1; 0 takes a free one |
+| `profile` | `modeling` | Which tools the agents have ([profiles](tool-profiles.md)) |
+| `max_steps` | `40` | Tool calls in one turn |
+| `max_tokens_per_run` | `2000000` | Tokens after which a run stops |
+| `claude_path` | | The `claude` program, when it is not found |
+
+## Not tried
+
+The app was tested against stand-ins for both vendors, because the project has no accounts to test with: see the
+[support matrix](SUPPORT_MATRIX.md#forge-studio).

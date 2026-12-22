@@ -6,6 +6,7 @@ import { byId, dialog, fill, h, icon, toast } from "./dom.js";
 import { number, t } from "./i18n.js";
 import { markdown } from "./markdown.js";
 import { portrait } from "./sprites.js";
+import { GoalCard, TeamBoard } from "./work.js";
 
 const NEAR_END = 80;
 const IDEAS = [
@@ -17,6 +18,8 @@ const IDEAS = [
 export const roleInWords = (message) => ({
   planner: t("planning"), builder: message.round > 1 ? t("building, round {n}", { n: message.round }) : t("building"),
   reviewer: message.round > 1 ? t("reviewing, round {n}", { n: message.round }) : t("reviewing"),
+  tester: message.round > 1 ? t("testing, round {n}", { n: message.round }) : t("testing"),
+  lead: message.round > 1 ? t("putting it together") : t("leading"),
 }[message.role]);
 
 /** Put one event into a list of messages. Says which message and part changed. */
@@ -35,6 +38,7 @@ export function follow(messages, event) {
     message.parts[event.part].text += event.delta;
   } else if (event.kind === "action") message.parts[event.part] = event.action;
   else if (event.kind === "usage") message.usage = event.usage;
+  else if (event.kind === "tasks") message.tasks = event.tasks;
   else return null;
   return { message, part: event.part };
 }
@@ -49,6 +53,7 @@ export class Chat {
     this.views = new Map(); // message id -> { el, parts: [el] }
     this.waiting = null; // events that arrive while a conversation loads
     this.stale = new Set();
+    this.goal = new GoalCard(app);
   }
 
   // --- opening ---
@@ -57,9 +62,10 @@ export class Chat {
     this.waiting = [];
     this.id = id;
     try {
-      const found = id ? await get(`/api/conversations/${id}`) : { messages: [], seq: 0 };
+      const found = id ? await get(`/api/conversations/${id}`) : { messages: [], goal: null, seq: 0 };
       if (this.id !== id) return;
       this.messages = found.messages;
+      this.goal.take(id, found.goal);
       this.render();
       const missed = this.waiting;
       this.waiting = null;
@@ -68,6 +74,7 @@ export class Chat {
       this.waiting = null;
       this.id = null;
       this.messages = [];
+      this.goal.take(null, null);
       this.render();
       throw error;
     }
@@ -78,15 +85,21 @@ export class Chat {
   take(event) {
     if (this.waiting) return void this.waiting.push(event);
     if (event.kind === "message" && event.conversation !== this.id) return;
+    if (event.kind === "goal") {
+      if (event.conversation === this.id) this.keepEnd(() => this.goal.take(this.id, event.goal));
+      return;
+    }
+    if (event.kind === "run") return this.drawBoard();
     const first = !this.messages.length;
     const before = this.asking;
     const changed = follow(this.messages, event);
     if (!changed) return;
     if (event.kind === "message") this.put(changed.message, first);
-    else if (event.kind !== "usage") {
+    else if (event.kind === "text" || event.kind === "action") {
       this.later(changed.message, changed.part);
       if (event.kind === "action") this.drawSeam();
     }
+    if (event.kind !== "text") this.drawBoard();
     if (before !== this.asking) {
       this.app.drawRail();
       document.querySelector(".box")?.classList.toggle("asking", this.asking);
@@ -108,7 +121,7 @@ export class Chat {
       const view = this.view(message);
       const old = this.views.get(message.id);
       if (old) old.el.replaceWith(view.el);
-      else this.box.append(view.el);
+      else this.box.insertBefore(view.el, this.goal.el);
       this.views.set(message.id, view);
     });
     this.drawSeam();
@@ -149,8 +162,9 @@ export class Chat {
         const view = this.view(m);
         this.views.set(m.id, view);
         return view.el;
-      }));
+      }), this.goal.el);
     }
+    this.drawBoard();
     this.box.scrollTop = this.messages.length ? this.box.scrollHeight : 0;
     this.drawSeam();
   }
@@ -169,10 +183,45 @@ export class Chat {
     const parts = message.parts.map((part) => this.part(part));
     const holder = h("div", { class: "parts" }, parts);
     const role = roleInWords(message);
-    const el = h("article", { class: `message ${tint(message.author)}`, "aria-label": nameOf(message.author) },
-      h("div", { class: "who", title: message.model ?? "" }, portrait(message.author), h("b", {}, nameOf(message.author)), role && h("span", { class: "dim" }, role)),
-      holder, this.ending(message));
-    return { el, parts, holder };
+    const who = [portrait(message.author), h("b", {}, nameOf(message.author)), role && h("span", { class: "dim" }, message.task ? `${role}: ${message.task}` : role)];
+    const about = { class: `message ${tint(message.author)}`, "aria-label": nameOf(message.author) };
+    if (this.ofBoard(message)) { // the board shows them all; each opens for the details
+      const open = this.views.get(message.id)?.el.open || waits(message);
+      const el = h("details", { ...about, class: `${about.class} folded`, open }, h("summary", { class: "who", title: message.model ?? "" }, who), holder, this.ending(message));
+      return { el, parts, holder };
+    }
+    const board = message.tasks?.length ? h("div", { class: "board-place" }) : null;
+    const el = h("article", about, h("div", { class: "who", title: message.model ?? "" }, who), holder, board, this.ending(message));
+    return { el, parts, holder, board };
+  }
+
+  /** The turns between the lead's division of the work and its last word. */
+  ofBoard(message) {
+    const at = this.messages.indexOf(message);
+    const lead = this.messages.findLastIndex((m, i) => i < at && (m.author === "you" || m.tasks?.length));
+    return lead >= 0 && this.messages[lead].author !== "you" && message.role !== "lead";
+  }
+
+  drawBoard() {
+    if (this.boardFrame) return;
+    this.boardFrame = requestAnimationFrame(() => {
+      this.boardFrame = 0;
+      for (const message of this.messages) {
+        const place = message.tasks?.length && this.views.get(message.id)?.board;
+        if (!place) continue;
+        const from = this.messages.indexOf(message);
+        const to = this.messages.findIndex((m, i) => i > from && m.author === "you");
+        const begun = this.messages.findLastIndex((m, i) => i < from && m.author === "you");
+        fill(place, TeamBoard(this.app, message, this.messages.slice(begun + 1, to < 0 ? undefined : to), to < 0, (id) => this.show(id)));
+      }
+    });
+  }
+
+  show(id) {
+    const el = this.views.get(id)?.el;
+    if (!el) return;
+    if (el.tagName === "DETAILS") el.open = true;
+    el.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
   drawPart(message, index) {
@@ -187,6 +236,7 @@ export class Chat {
       if (focus) byId("write")?.focus();
     } else view.holder.append(fresh);
     view.parts[index] = fresh;
+    if (waits(message) && view.el.tagName === "DETAILS") view.el.open = true;
     view.el.querySelector(".waiting-text")?.remove();
   }
 
@@ -237,7 +287,7 @@ export class Chat {
     if (message.problem) return this.problem(message);
     if (message.verdict === "approved") return h("p", { class: "verdict" }, icon("check"), t("Approved"));
     if (message.verdict === "changes") return h("p", { class: "verdict" }, icon("pen"), t("Asks for changes"));
-    if (message.role === "reviewer") return h("p", { class: "stopped-note" }, t("The review ended without a clear verdict, so the team stopped. You decide what is next."));
+    if (message.role === "reviewer" && !this.ofBoard(message)) return h("p", { class: "stopped-note" }, t("The review ended without a clear verdict, so the team stopped. You decide what is next."));
     if (!message.parts.length) return h("p", { class: "stopped-note" }, t("No answer came."));
     return null;
   }
@@ -272,6 +322,8 @@ export class Chat {
     }));
   }
 }
+
+const waits = (message) => message.status === "working" && message.parts.some((p) => p.state === "waiting");
 
 /** The arguments, or null when they were shortened and are only good as text. */
 function read(part) {

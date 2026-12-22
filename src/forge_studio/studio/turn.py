@@ -33,6 +33,10 @@ class RunScope:
     max_tokens: int
     used: int = 0
     allow_edits: bool = False  # the user said yes to every edit of this run
+    going: asyncio.Event = field(default_factory=asyncio.Event)  # not set: the user paused it
+
+    def __post_init__(self) -> None:
+        self.going.set()
 
     @property
     def spent(self) -> bool:
@@ -86,6 +90,7 @@ class Turn:
     # --- tools ----------------------------------------------------------------------------
 
     async def call_tool(self, name: str, arguments: dict[str, object]) -> ToolOutcome:
+        await self.scope.going.wait()
         self.steps += 1
         if self.steps > self.max_steps:
             if self.steps > self.max_steps + 2:  # it was told and goes on anyway

@@ -7,6 +7,11 @@ import { t } from "./i18n.js";
 import { Meter, brainPicture, levelName } from "./meter.js";
 import { ember, still } from "./sprites.js";
 
+const MODES = {
+  talk: { icon: "chat", name: "Direct", about: "They answer once. The team plans, builds and reviews." },
+  ultra: { icon: "bolt", name: "Ultra Code", about: "One agent divides the work, several do it at the same time, two others check it." },
+  goal: { icon: "flag", name: "Persistent", about: "You confirm what has to be true. They work and check until it is." },
+};
 const MOST = { side: 180, home: 240 };
 
 export class Composer {
@@ -17,6 +22,7 @@ export class Composer {
     this.chosen = null;
     this.better = null; // {before, text, changes}
     this.sitters = [];
+    this.mode = "talk";
     setInterval(() => this.moveSitters(), 260);
   }
 
@@ -73,7 +79,7 @@ export class Composer {
       onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.send(); } } });
     write.value = text;
     const who = run ? members(run.to, this.app.state.preferences) : [];
-    const heat = !run ? "box" : who.length > 1 ? "box hot" : `box hot by-${tint(who[0])}`;
+    const heat = !run || run.paused ? "box" : who.length > 1 ? "box hot" : `box hot by-${tint(who[0])}`;
     this.sitters = alone && empty ? ["left", "right"].map((side) => {
       const canvas = h("canvas", { class: `sitter ${side}`, width: 66, height: 60, "aria-hidden": "true" });
       return { side, canvas };
@@ -84,10 +90,11 @@ export class Composer {
         h("div", { class: "bar-row" },
           h("div", { class: "menu-holder" }, this.plus = h("button", { class: "quiet square", title: t("Mention something"), "aria-label": t("Mention something"), "aria-haspopup": "true", "aria-expanded": "false",
             onclick: (e) => this.mentions(e.currentTarget) }, icon("plus"))),
-          this.whoButton(), this.modelButton(), this.levelButton(),
+          this.whoButton(), this.modelButton(), this.modeButton(), this.levelButton(),
           h("div", { class: "push" }),
           h("button", { class: "quiet square", id: "improve", title: t("Improve the prompt"), "aria-label": t("Improve the prompt"), disabled: Boolean(run) || this.improving,
             onclick: () => this.improve() }, this.improving ? h("span", { class: "spin" }) : icon("wand")),
+          run && h("button", { class: "quiet square", title: run.paused ? t("Go on") : t("Pause"), "aria-label": run.paused ? t("Go on") : t("Pause the agents"), onclick: () => this.app.attempt(() => post("/api/run/pause", { paused: !run.paused })) }, icon(run.paused ? "play" : "pause")),
           run ? h("button", { class: "go", title: t("Stop"), "aria-label": t("Stop the agents"), onclick: () => this.app.attempt(() => post("/api/run/stop")) }, icon("stop"))
             : h("button", { class: "go", title: t("Send"), "aria-label": t("Send"), onclick: () => this.send() }, icon("send")))),
       this.under = h("div", { class: "under" }),
@@ -135,6 +142,19 @@ export class Composer {
         listed.filter((m) => `${m.name} ${m.id}`.toLowerCase().includes(words)).slice(0, 120).map((m) => h("button", { "aria-current": m.id === now && "true", title: m.id, onclick: pick(m.id) }, h("span", {}, m.name)))];
       toggleMenu(button, lines("").flat(), { find: listed.length > 10 && lines, hint: t("Search the models"), up: this.app.area !== "home" || this.app.chat.messages.length > 0 });
     } }, h("span", {}, now ? this.nameOfModel(now) : t("Default model")), icon("down")));
+  }
+
+  modeButton() {
+    const { run, preferences } = this.app.state;
+    const now = MODES[this.mode];
+    const open = (e) => toggleMenu(e.currentTarget, [
+      Object.entries(MODES).map(([id, mode]) => h("button", { "aria-current": this.mode === id && "true", onclick: () => { this.mode = id; this.draw(); byId("write").focus(); } },
+        icon(mode.icon), h("span", {}, t(mode.name), h("small", {}, t(mode.about))))),
+      h("hr"), h("fieldset", { class: "parallel" }, h("legend", {}, t("Agents at the same time in Ultra Code")), [1, 2, 3, 4].map((n) => h("label", {},
+        h("input", { type: "radio", name: "parallel", value: n, checked: preferences.ultra.parallel === n, onchange: () => this.app.prefer({ ultra: { parallel: n } }) }), h("span", {}, String(n))))),
+    ].flat(), { up: this.app.area !== "home" || this.app.chat.messages.length > 0 });
+    return h("div", { class: "menu-holder" }, h("button", { class: `pick${this.mode === "talk" ? "" : " on"}`, id: "mode", disabled: Boolean(run), title: t(now.about), "aria-label": t("How they work: {mode}", { mode: t(now.name) }), "aria-haspopup": "true", "aria-expanded": "false", onclick: open },
+      icon(now.icon), h("span", { class: "long" }, t(now.name)), icon("down")));
   }
 
   levelButton() {
@@ -246,7 +266,9 @@ export class Composer {
     app.attempt(async () => {
       const id = app.chat.id ?? (await post("/api/conversations")).id;
       if (!app.chat.id) await app.open(id);
-      await post(`/api/conversations/${id}/messages`, { text, to: this.to });
+      if (app.chat.goal.asks) await post(`/api/conversations/${id}/goal/go-on`, { answer: text });
+      else await post(`/api/conversations/${id}/messages`, { text, to: this.to, mode: this.mode });
+      if (this.mode === "goal") this.mode = "talk"; // what comes next is a remark, not another goal
       byId("write").value = "";
       this.better = null;
       this.grow();

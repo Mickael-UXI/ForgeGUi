@@ -89,6 +89,8 @@ class Toolbox:
         shown = [*shown, *self.extra()]
         if role in (None, "builder"):
             return shown
+        if role == "lead":  # it hands out the work and does none of it
+            return [t for t in shown if risk_of(t) == "read"]
         return [t for t in shown if risk_of(t) == "read" or t.name in LOOKING]
 
     # --- a call of an agent ---------------------------------------------------------------

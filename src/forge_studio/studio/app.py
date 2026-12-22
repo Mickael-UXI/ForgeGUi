@@ -93,7 +93,8 @@ class Studio:
         self.toolbox.on_media = lambda: self.hub.publish("media")
         self.runs = Runs(
             self.conversations, self.hub, self.toolbox, self.engine, lambda: self.preferences.value,
-            self._scene_in_words, self.book, self._extras_in_words, max_steps=settings.max_steps,
+            self._scene_in_words, self.book, self._extras_in_words,
+            lambda: self.code.root if self.code else None, max_steps=settings.max_steps,
             max_tokens=settings.max_tokens_per_run,
         )  # fmt: skip
         self._anthropic_url = anthropic_url

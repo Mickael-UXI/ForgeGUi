@@ -68,11 +68,16 @@ class TeamPreferences(_Section):
     rounds: int = Field(2, ge=1, le=5)
 
 
+class UltraPreferences(_Section):
+    parallel: int = Field(2, ge=1, le=4)  # how many agents work at the same time
+
+
 class Preferences(_Section):
     claude: AgentPreferences = Field(default_factory=AgentPreferences)
     chatgpt: AgentPreferences = Field(default_factory=AgentPreferences)
     providers: dict[str, ProviderPreferences] = Field(default_factory=dict)
     team: TeamPreferences = Field(default_factory=TeamPreferences)
+    ultra: UltraPreferences = Field(default_factory=UltraPreferences)
     limits: LimitPreferences = Field(default_factory=LimitPreferences)
     look: LookPreferences = Field(default_factory=LookPreferences)
     vault: FolderPreferences = Field(default_factory=FolderPreferences)

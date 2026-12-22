@@ -3,16 +3,17 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
-from typing import Annotated
+from collections.abc import Awaitable, Callable, Coroutine
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator
 
 from forge_studio.errors import ForgeError, StudioError
 from forge_studio.ids import new_ulid
 from forge_studio.logging_setup import get_logger
-from forge_studio.studio import crew
+from forge_studio.studio import crew, goals, ultra
 from forge_studio.studio.conversations import (
     AGENT_NAMES,
     VENDORS,
@@ -22,6 +23,7 @@ from forge_studio.studio.conversations import (
     Message,
     Problem,
     Role,
+    Task,
     TextPart,
     title_from,
 )
@@ -43,6 +45,7 @@ def _known(to: str) -> str:
 
 
 To = Annotated[str, AfterValidator(_known)]  # an agent, both or team
+Mode = Literal["talk", "ultra", "goal"]
 
 
 @dataclass
@@ -52,6 +55,8 @@ class Run:
     to: To
     scope: RunScope
     preferences: Preferences  # as they were at the start
+    mode: Mode = "talk"
+    engines: dict[Agent, Engine] = field(default_factory=dict)
     task: asyncio.Task[None] | None = None
 
 
@@ -77,6 +82,7 @@ class Runs:
         scene: Callable[[], str],
         book: LimitBook,
         extras: Callable[[], tuple[str, str]],
+        code_folder: Callable[[], Path | None],
         *,
         max_steps: int,
         max_tokens: int,
@@ -89,20 +95,49 @@ class Runs:
         self._scene = scene
         self._book = book
         self._extras = extras  # the skills, and what is open beside the scene
+        self.code_folder = code_folder
         self._max_steps = max_steps
         self._max_tokens = max_tokens
         self.current: Run | None = None
 
-    def status(self) -> dict[str, str] | None:
+    def status(self) -> dict[str, Any] | None:
         run = self.current
-        return {"id": run.id, "conversation": run.conversation.id, "to": run.to} if run else None
+        if run is None:
+            return None
+        return {
+            "id": run.id, "conversation": run.conversation.id, "to": run.to, "mode": run.mode,
+            "paused": not run.scope.going.is_set(),
+        }  # fmt: skip
 
-    async def start(self, conversation: Conversation, text: str, to: To) -> Message:
+    async def start(
+        self, conversation: Conversation, text: str, to: To, mode: Mode = "talk"
+    ) -> Message:
         text = text.strip()
         if not text:
             raise StudioError("Write a message first.")
         if len(text) > MAX_MESSAGE_CHARS:
             raise StudioError(f"A message can have {MAX_MESSAGE_CHARS:,} characters at most.")
+        run = await self.begin(conversation, to, mode)
+        message = Message(author="you", to=to, parts=[TextPart(text=text)])
+        conversation.messages.append(message)
+        if not conversation.title:
+            conversation.title = title_from(text)
+        self._store.save(conversation)
+        self.publish(run, message)
+        self._hub.publish("conversation", **conversation.head())
+        if mode == "ultra":
+            work = ultra.work(self, run)
+        elif mode == "goal":
+            work = goals.ask_for_criteria(self, run)
+        else:
+            work = self._talk(run)
+        self.go(run, work)
+        return message
+
+    async def begin(
+        self, conversation: Conversation, to: To, mode: Mode, most: int | None = None
+    ) -> Run:
+        """Make a run ready, with everybody's account. Nothing is said or saved yet."""
         if self.current is not None:
             raise StudioError("The agents are still working.", hint="Wait, or stop them first.")
         preferences = self._preferences()
@@ -113,23 +148,32 @@ class Runs:
                 raise StudioError("Today's token limit is used up.", code="LIMIT_REACHED",
                                   hint="You set it under Settings, Limits.")  # fmt: skip
             allowed = min(allowed, left)
-        run = Run(new_ulid(), conversation, to, RunScope(allowed), preferences)
+        if most is not None:  # a goal has its own limit
+            allowed = most if not preferences.limits.day_tokens else min(most, allowed)
+        run = Run(new_ulid(), conversation, to, RunScope(allowed), preferences, mode)
         self.current = run
         try:
-            engines = {agent: await self._engine_for(agent) for agent in members(to, preferences)}
+            for agent in members(to, preferences):
+                run.engines[agent] = await self._engine_for(agent)
         except BaseException:  # nothing was said yet; the page keeps the text
             self.current = None
             raise
-        message = Message(author="you", to=to, parts=[TextPart(text=text)])
-        conversation.messages.append(message)
-        if not conversation.title:
-            conversation.title = title_from(text)
-        self._store.save(conversation)
-        self._hub.publish("message", conversation=conversation.id, message=message.model_dump())
-        self._hub.publish("conversation", **conversation.head())
+        return run
+
+    def go(self, run: Run, work: Coroutine[Any, Any, None]) -> None:
         self._hub.publish("run", run=self.status())
-        run.task = asyncio.create_task(self._work(run, engines))
-        return message
+        run.task = asyncio.create_task(self._work(work))
+
+    def pause(self, paused: bool) -> None:
+        """Nobody begins a turn or a tool call while a run is paused."""
+        run = self.current
+        if run is None:
+            raise StudioError("Nobody is working.")
+        if paused:
+            run.scope.going.clear()
+        else:
+            run.scope.going.set()
+        self._hub.publish("run", run=self.status())
 
     async def stop(self) -> None:
         run = self.current
@@ -139,14 +183,9 @@ class Runs:
 
     # --- the work -------------------------------------------------------------------------
 
-    async def _work(self, run: Run, engines: dict[Agent, Engine]) -> None:
+    async def _work(self, work: Coroutine[Any, Any, None]) -> None:
         try:
-            if run.to == "team":
-                await self._team(run, engines)
-            else:
-                for agent in engines:
-                    if not await self._turn(run, engines, agent):
-                        break
+            await work
         except asyncio.CancelledError:
             pass  # the user pressed Stop; every message already says so
         except Exception:
@@ -155,28 +194,44 @@ class Runs:
             self.current = None
             self._hub.publish("run", run=None)
 
-    async def _team(self, run: Run, engines: dict[Agent, Engine]) -> None:
+    async def _talk(self, run: Run) -> None:
+        if run.to == "team":
+            await self._team(run)
+            return
+        for agent in run.engines:
+            if not await self.turn(run, agent):
+                break
+
+    async def _team(self, run: Run) -> None:
         team = run.preferences.team
-        if team.planner and not await self._turn(run, engines, team.planner, "planner"):
+        if team.planner and not await self.turn(run, team.planner, "planner"):
             return
         for number in range(1, team.rounds + 1):
-            built = await self._turn(run, engines, team.builder, "builder", number)
+            built = await self.turn(run, team.builder, "builder", number)
             if built is None or team.reviewer is None:
                 return
-            review = await self._turn(run, engines, team.reviewer, "reviewer", number)
+            review = await self.turn(run, team.reviewer, "reviewer", number)
             if review is None or review.verdict != "changes":
                 return  # approved, or a reviewer that gave no clear verdict: the user decides
 
-    async def _turn(
+    async def turn(
         self,
         run: Run,
-        engines: dict[Agent, Engine],
         agent: Agent,
         role: Role | None = None,
         number: int | None = None,
+        *,
+        order: str = "",
+        task: Task | None = None,
+        finish: Callable[[Message], None] = lambda _: None,
     ) -> Message | None:
-        """The finished message, or None when it ended in another way."""
-        others = [a for a in engines if a != agent] or [
+        """The finished message, or None when it ended in another way.
+
+        ``finish`` reads the answer before it is saved and shown for the last time."""
+        await run.scope.going.wait()
+        if run.scope.spent:
+            return None
+        others = [a for a in run.engines if a != agent] or [
             m.author for m in run.conversation.messages if m.author not in ("you", agent)
         ]
         other = next((a for a in AGENT_NAMES if a in others), None)
@@ -184,24 +239,31 @@ class Runs:
         tools = self._toolbox.tools_for(role, amount)
         brief = Brief(
             instructions=crew.instructions(agent, role, other, *self._extras()),
-            prompt=crew.prompt(run.conversation, agent, role, self._scene()),
+            prompt=crew.prompt(run.conversation, agent, role, self._scene(), order),
             tools=tools,
             model=run.preferences.model_of(agent),
             level=run.preferences.level,
         )
-        message = Message(author=agent, role=role, round=number, status="working")
+        message = Message(
+            author=agent, role=role, round=number, status="working", task=task and task.title
+        )
+        if task is not None:
+            task.message = message.id
+            messages = run.conversation.messages
+            self.tell_tasks(next(m for m in messages if any(t is task for t in m.tasks)))
         run.conversation.messages.append(message)
-        self._publish(run, message)
+        self.publish(run, message)
         turn = Turn(
             message, self._hub, run.scope, tools=frozenset(t.name for t in tools),
             max_steps=run.preferences.limits.steps or self._max_steps,
             run_tool=self._toolbox.call, book=self._book,
         )  # fmt: skip
         try:
-            await self._until_done(engines[agent], brief, turn)
+            await self._until_done(run.engines[agent], brief, turn)
             message.status = "done"
-            if role == "reviewer":
+            if role in ("reviewer", "tester"):
                 message.verdict = crew.take_verdict(message)
+            finish(message)
         except asyncio.CancelledError:
             message.status = "stopped"
             raise
@@ -221,7 +283,7 @@ class Runs:
         finally:
             self._store.save(run.conversation)
             self._book.finished(agent, message, brief.model)
-            self._publish(run, message)
+            self.publish(run, message)
         return message if message.status == "done" else None
 
     @staticmethod
@@ -245,5 +307,19 @@ class Runs:
                 working.cancel()
                 await asyncio.gather(working, return_exceptions=True)
 
-    def _publish(self, run: Run, message: Message) -> None:
+    def save(self, conversation: Conversation) -> None:
+        self._store.save(conversation)
+
+    def tell_tasks(self, lead: Message) -> None:
+        self._hub.publish("tasks", message=lead.id, tasks=[t.model_dump() for t in lead.tasks])
+
+    def tell_goal(self, conversation: Conversation) -> None:
+        """Save it too: a goal has to survive the end of the app."""
+        self._store.save(conversation)
+        goal = conversation.goal
+        self._hub.publish(
+            "goal", conversation=conversation.id, goal=goal.model_dump() if goal else None
+        )
+
+    def publish(self, run: Run, message: Message) -> None:
         self._hub.publish("message", conversation=run.conversation.id, message=message.model_dump())

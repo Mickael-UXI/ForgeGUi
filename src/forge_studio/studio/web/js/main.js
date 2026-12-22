@@ -191,6 +191,7 @@ class App {
       if (event.run) this.moved = false;
       this.composer.draw();
       this.drawRail();
+      this.chat.take(event);
     } else if (event.kind === "conversation") {
       const { id, title, updated_at } = event;
       state.conversations = [{ id, title, updated_at }, ...state.conversations.filter((c) => c.id !== id)];

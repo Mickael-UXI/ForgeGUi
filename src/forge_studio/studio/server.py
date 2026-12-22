@@ -12,7 +12,7 @@ import subprocess
 import sys
 from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
-from typing import Any, Literal, TypeVar
+from typing import Annotated, Any, Literal, TypeVar
 
 import uvicorn
 from pydantic import BaseModel, ConfigDict, Field, RootModel, ValidationError
@@ -45,14 +45,15 @@ from forge_studio.services.media_service import (
     recipe_for,
     tempo_of,
 )
+from forge_studio.studio import goals
 from forge_studio.studio.accounts.chatgpt import CALLBACK_PATH
 from forge_studio.studio.accounts.keys import ApiKey
 from forge_studio.studio.app import Studio
-from forge_studio.studio.conversations import AGENT_NAMES, Agent
+from forge_studio.studio.conversations import AGENT_NAMES, Agent, Conversation
 from forge_studio.studio.door import DOOR_PATH
 from forge_studio.studio.folders import places
 from forge_studio.studio.preferences import Preferences
-from forge_studio.studio.runs import To, members
+from forge_studio.studio.runs import Mode, To, members
 from forge_studio.studio.skills import MAX_PACK_BYTES
 from forge_studio.studio.toolbox import Decision
 from forge_studio.studio.vault import Vault
@@ -82,6 +83,22 @@ class _Body(BaseModel):
 class SendBody(_Body):
     text: str
     to: To
+    mode: Mode = "talk"
+
+
+class PauseBody(_Body):
+    paused: bool
+
+
+class ConfirmBody(_Body):
+    criteria: list[Annotated[str, Field(max_length=500)]] = Field(max_length=goals.MAX_CRITERIA)
+    check: str | None = Field(None, max_length=500)
+    max_rounds: int = Field(8, ge=1, le=50)
+    max_tokens: int = Field(1_000_000, ge=1_000, le=100_000_000)
+
+
+class AnswerBody(_Body):
+    answer: str | None = Field(None, max_length=20_000)
 
 
 class TitleBody(_Body):
@@ -352,11 +369,36 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
     async def send(request: Request) -> dict[str, Any]:
         body = await _read(request, SendBody)
         conversation = studio.conversations.get(request.path_params["id"])
-        return (await studio.runs.start(conversation, body.text, body.to)).model_dump()
+        return (await studio.runs.start(conversation, body.text, body.to, body.mode)).model_dump()
 
     @route("/api/run/stop", "POST")
     async def stop(_: Request) -> None:
         await studio.runs.stop()
+
+    @route("/api/run/pause", "POST")
+    async def pause(request: Request) -> None:
+        studio.runs.pause((await _read(request, PauseBody)).paused)
+
+    def conversation_of(request: Request) -> Conversation:
+        return studio.conversations.get(request.path_params["id"])
+
+    @route("/api/conversations/{id}/goal", "POST")
+    async def confirm_goal(request: Request) -> None:
+        body = await _read(request, ConfirmBody)
+        await goals.confirm(studio.runs, conversation_of(request), **body.model_dump())
+
+    @route("/api/conversations/{id}/goal/go-on", "POST")
+    async def go_on(request: Request) -> None:
+        body = await _read(request, AnswerBody)
+        await goals.go_on(studio.runs, conversation_of(request), body.answer)
+
+    @route("/api/conversations/{id}/goal/approve", "POST")
+    async def approve_goal(request: Request) -> None:
+        await goals.approve(studio.runs, conversation_of(request))
+
+    @route("/api/conversations/{id}/goal", "DELETE")
+    async def drop_goal(request: Request) -> None:
+        goals.drop(studio.runs, conversation_of(request))
 
     @route("/api/approvals/{id}", "POST")
     async def approve(request: Request) -> None:

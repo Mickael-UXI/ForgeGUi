@@ -242,3 +242,45 @@ async def test_the_reasoning_meter_and_the_themes(window: Window, page: Any) -> 
     await page.get_by_role("button", name="Look and language").click()
     await page.locator(".themes label", has_text="Your colour").click()
     await expect(page.locator("#theme-color")).to_be_visible()
+
+
+async def test_ultra_code_and_a_goal(window: Window, vendor: Vendor, page: Any) -> None:
+    expect = playwright.expect
+    await window.prefer(claude={"via": "key"}, chatgpt={"via": "key", "model": "gpt-9"})
+    for agent, key in (("claude", "sk-ant-good"), ("chatgpt", "sk-good")):
+        await window.send("PUT", f"/api/accounts/{agent}/key", key=key)
+
+    def brain(instructions: str, request: str, _n: int) -> Say:
+        now = request.rsplit("The scene now:", 1)[-1]
+        if "is the lead" in instructions:
+            if "acceptance criteria" in now:
+                return Say('Yes.\n```json\n{"criteria": ["It has a lid"]}\n```')
+            if "All work has ended" in now:
+                return Say("The box is ready.")
+            return Say('One part.\n```json\n{"tasks": [{"title": "Lid", "brief": "A lid"}]}\n```')
+        if "is the tester" in instructions:
+            proof = (
+                '```json\n{"criteria": [{"n": 1, "met": true, "evidence": "Lid is there"}]}\n```'
+            )
+            return Say(proof if "criteria" in now else "Measured.\nVERDICT: APPROVED")
+        return Say("Made.\nVERDICT: APPROVED")
+
+    vendor.brain = brain
+    await page.get_by_role("button", name="How they work: Direct").click()
+    await page.locator(".menu button", has_text="Ultra Code").click()
+    await page.get_by_label("Message").fill("A box")
+    await page.keyboard.press("Enter")
+    await expect(page.get_by_text("The box is ready.")).to_be_visible()
+    await expect(page.locator(".board li")).to_have_count(5)
+    await page.locator(".board button", has_text="Lid").click()
+    await expect(page.locator("details.folded[open]")).to_contain_text("Made.")
+
+    await page.get_by_role("button", name="New conversation").first.click()
+    await page.locator("#mode").click()
+    await page.locator(".menu button", has_text="Persistent").click()
+    await page.get_by_label("Message").fill("A box")
+    await page.keyboard.press("Enter")
+    await expect(page.get_by_label("Criterion", exact=True)).to_have_value("It has a lid")
+    await page.reload()  # the goal waits for the user, also after the window was closed
+    await page.get_by_role("button", name="Confirm and start").click()
+    await expect(page.locator(".goal.met")).to_contain_text("Lid is there")

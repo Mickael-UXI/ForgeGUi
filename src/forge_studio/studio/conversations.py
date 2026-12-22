@@ -28,7 +28,7 @@ def _known(agent: str) -> str:
 
 
 Agent = Annotated[str, AfterValidator(_known)]
-Role = Literal["planner", "builder", "reviewer"]
+Role = Literal["lead", "planner", "builder", "reviewer", "tester"]
 TITLE_CHARS = 60
 _ID = re.compile(r"^[0-9A-Z]{26}$")
 
@@ -65,6 +65,19 @@ class Usage(BaseModel):
         return self.input_tokens + self.output_tokens
 
 
+class Task(BaseModel):
+    """A piece of work that the lead gave to one agent."""
+
+    id: str
+    title: str
+    role: Role
+    brief: str
+    agent: str
+    after: list[str] = Field(default_factory=list)
+    status: Literal["waiting", "working", "done", "failed", "skipped"] = "waiting"
+    message: str | None = None  # the turn that does it
+
+
 class Problem(BaseModel):
     code: str
     message: str
@@ -81,6 +94,8 @@ class Message(BaseModel):
     round: int | None = None
     model: str | None = None
     level: Level | None = None  # how hard it thought, when the model could be told
+    task: str | None = None  # title of the task that this turn does
+    tasks: list[Task] = Field(default_factory=list)  # of the lead
     parts: list[Part] = Field(default_factory=list)
     status: Literal["working", "done", "stopped", "failed"] = "done"
     verdict: Literal["approved", "changes"] | None = None  # of a reviewer
@@ -93,6 +108,45 @@ class Message(BaseModel):
         return "\n\n".join(p.text for p in self.parts if isinstance(p, TextPart) and p.text.strip())
 
 
+class Criterion(BaseModel):
+    text: str
+    met: bool = False
+    evidence: str = ""  # what the verifier saw
+
+
+class GoalRound(BaseModel):
+    number: int
+    met: int
+    check: bool | None = None  # whether the user's command passed; None: there is none
+    check_said: str = ""
+    tokens: int = 0
+
+
+GoalStatus = Literal[
+    "asking", "draft", "working", "paused", "question", "limit", "stuck", "met", "approved"
+]
+
+
+class Goal(BaseModel):
+    """What has to be true before the agents may stop."""
+
+    to: str  # who works on it
+    status: GoalStatus = "asking"
+    criteria: list[Criterion] = Field(default_factory=list)
+    check: str | None = None  # a command that only the user can write
+    max_rounds: int = 8
+    max_tokens: int = 1_000_000
+    used: int = 0
+    rounds: list[GoalRound] = Field(default_factory=list)
+    question: str | None = None
+    reason: str | None = None  # why it stopped
+    output: str = ""  # what the check printed last
+
+    @property
+    def met(self) -> int:
+        return sum(c.met for c in self.criteria)
+
+
 class Conversation(BaseModel):
     version: Literal[1] = 1
     id: str = Field(default_factory=new_ulid)
@@ -100,6 +154,7 @@ class Conversation(BaseModel):
     created_at: str = Field(default_factory=now_iso)
     updated_at: str = Field(default_factory=now_iso)
     messages: list[Message] = Field(default_factory=list)
+    goal: Goal | None = None
 
     def head(self) -> dict[str, str]:
         return {"id": self.id, "title": self.title, "updated_at": self.updated_at}
@@ -162,10 +217,17 @@ def _settle(conversation: Conversation) -> Conversation:
     for message in conversation.messages:
         if message.status == "working":
             message.status = "stopped"
+        for task in message.tasks:
+            if task.status in ("waiting", "working"):
+                task.status = "skipped"
         for part in message.parts:
             if isinstance(part, ActionPart) and part.state in ("waiting", "running"):
                 part.state = "failed"
                 part.summary = "The app was closed before this finished."
+    goal = conversation.goal
+    if goal is not None and goal.status in ("asking", "working"):
+        goal.status = "paused"
+        goal.reason = "The app was closed while the agents worked."
     return conversation
 
 

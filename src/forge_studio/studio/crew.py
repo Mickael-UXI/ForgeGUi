@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import re
-from typing import Literal
+from typing import Any, Literal
 
 from forge_studio.studio.conversations import (
     AGENT_NAMES,
@@ -17,8 +18,12 @@ from forge_studio.studio.conversations import (
 )
 
 MAX_TRANSCRIPT_CHARS = 60_000
-ROLE_NAMES: dict[Role, str] = {"planner": "planner", "builder": "builder", "reviewer": "reviewer"}
+ROLE_NAMES: dict[Role, str] = {
+    "lead": "lead", "planner": "planner", "builder": "builder", "reviewer": "reviewer",
+    "tester": "tester",
+}  # fmt: skip
 Verdict = Literal["approved", "changes"]
+_FENCE = re.compile(r"```(?:json)?\s*\n(.*?)\n?```", re.S)
 _VERDICT = re.compile(r"^\W*verdict\W+(approved|changes(?: needed)?)\W*$", re.I | re.M)
 
 COMMON = """\
@@ -60,6 +65,20 @@ End your answer with exactly one of these lines, in English:
 VERDICT: APPROVED
 VERDICT: CHANGES
 """,
+    "lead": """
+Your role in this team is the lead. You divide the work, hand it to the other agents, and tell the
+user what came out of it. You only look: you change nothing yourself.
+""",
+    "tester": """
+Your role in this team is the tester. Another agent judges how the result looks and fits the
+request. You measure: run the quality checks on every object or file that was made, compare sizes,
+counts and names with what was asked, and read the code that was written line by line for mistakes.
+You cannot change anything. Report only what you measured, with the numbers. If you could not test
+something, say so.
+End your answer with exactly one of these lines, in English:
+VERDICT: APPROVED
+VERDICT: CHANGES
+""",
 }
 
 
@@ -93,8 +112,12 @@ def _entry(message: Message) -> str:
     return f"### {who}\n" + "\n".join(lines or ["[nothing]"])
 
 
-def prompt(conversation: Conversation, agent: Agent, role: Role | None, scene: str) -> str:
-    """The conversation so far as one message. Oldest entries go first when it is too long."""
+def prompt(
+    conversation: Conversation, agent: Agent, role: Role | None, scene: str, order: str = ""
+) -> str:
+    """The conversation so far as one message. Oldest entries go first when it is too long.
+
+    ``order`` is what this turn has to do, when that is more than the work of the role."""
     entries = [_entry(m) for m in conversation.messages if m.status != "working"]
     kept: list[str] = []
     size = 0
@@ -105,10 +128,36 @@ def prompt(conversation: Conversation, agent: Agent, role: Role | None, scene: s
             break
         kept.append(entry[-MAX_TRANSCRIPT_CHARS:])
     task = f"You are {ROLE_NAMES[role]}. Do your part now." if role else "Answer the user now."
+    if order:
+        task = f"{task}\n\n{order}"
     return (
         "The conversation so far:\n\n" + "\n\n".join(reversed(kept))
         + f"\n\n---\nThe scene now: {scene}\nYou are {AGENT_NAMES[agent]}. {task}"
     )  # fmt: skip
+
+
+def take_data(message: Message) -> dict[str, Any] | None:
+    """The JSON object at the end of an answer. It leaves the text that the user sees."""
+    for part in reversed(message.parts):
+        if not isinstance(part, TextPart):
+            continue
+        for match in reversed(list(_FENCE.finditer(part.text))):
+            if (found := _object(match[1])) is not None:
+                part.text = (part.text[: match.start()] + part.text[match.end() :]).strip()
+                return found
+        start = part.text.find("{")
+        if start >= 0 and (found := _object(part.text[start : part.text.rfind("}") + 1])):
+            part.text = part.text[:start].strip()
+            return found
+    return None
+
+
+def _object(text: str) -> dict[str, Any] | None:
+    try:
+        found = json.loads(text)
+    except ValueError:
+        return None
+    return found if isinstance(found, dict) else None
 
 
 def take_verdict(message: Message) -> Verdict | None:

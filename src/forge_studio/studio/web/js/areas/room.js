@@ -110,7 +110,7 @@ export class Area {
     fill(this.panel,
       h("h2", {}, t("Team"), h("span", { class: "size" }, busy ? t("{n} working", { n: busy }) : t("all rest"))),
       h("ul", { class: "crew" }, crew.map((c) => h("li", { class: c.working ? "working" : "" }, portrait(c.agent), h("div", {}, h("b", {}, nameOf(c.agent)), h("p", {}, c.words)),
-        h("span", { class: "size" }, { planner: t("Plans"), builder: t("Builds"), reviewer: t("Reviews") }[c.role])))),
+        h("span", { class: "size" }, { planner: t("Plans"), builder: t("Builds"), reviewer: t("Reviews"), tester: t("Tests"), lead: t("Leads") }[c.role])))),
       ...(ask ? [h("h3", {}, t("Task")), h("p", { class: "task" }, ask)] : []),
       h("dl", {}, crew.filter((c) => c.message?.model).map((c) => [h("dt", {}, t("Model of {name}", { name: nameOf(c.agent) })), h("dd", {}, c.message.model)]).flat(),
         h("dt", {}, t("Tokens")), h("dd", {}, short(used)), h("dt", {}, t("Rounds")), h("dd", {}, String(preferences.team.rounds))),
@@ -125,7 +125,8 @@ export class Area {
     const now = new Set(crew.map((c) => c.agent));
     for (const agent of this.people.keys()) if (!now.has(agent)) { this.people.get(agent).label.remove(); this.people.delete(agent); }
     crew.forEach((c, i) => {
-      const kind = c.working ? (c.role in taken ? c.role : "builder") : "rest";
+      const place = { lead: "planner", tester: "reviewer" }[c.role] ?? c.role;
+      const kind = c.working ? (place in taken ? place : "builder") : "rest";
       const [x, y] = PLACES[kind][taken[kind]++ % PLACES[kind].length];
       let one = this.people.get(c.agent);
       if (!one) {

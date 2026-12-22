@@ -17,6 +17,7 @@ from openapi_spec_validator import validate
 from forge_studio.errors import GatewayError, TunnelNotFound
 from forge_studio.gateway.server import Exposure
 from forge_studio.profiles import tools_in
+from tests.conftest import LAUNCHERS
 from tests.gateway.conftest import Gateway
 
 
@@ -38,12 +39,21 @@ async def test_tools_can_be_listed_described_and_run(gateway: Gateway) -> None:
         assert full["count"] == len(tools_in("full"))
         one = await gw.http.get("/v1/tools/forge_create_project", headers=gw.auth)
         assert one.json()["name"] == "forge_create_project"
+        ran = await gw.http.post("/v1/tools/forge_server_info/invoke", headers=gw.auth)
+        assert ran.status_code == 200 and ran.json()["data"]["active_project"] is None
+
+
+@pytest.mark.blender
+async def test_a_tool_that_needs_blender_runs_and_its_result_stays(gateway: Gateway) -> None:
+    if not LAUNCHERS:
+        pytest.skip("no Blender launcher available (install Blender or `pip install .[bpy]`)")
+    async with gateway() as gw:
         made = await gw.http.post(
             "/v1/tools/forge_create_project/invoke", json={"name": "Remote"}, headers=gw.auth
         )
         assert made.status_code == 200 and made.json()["ok"] is True
-        empty = await gw.http.post("/v1/tools/forge_server_info/invoke", headers=gw.auth)
-        assert empty.json()["data"]["active_project"] is not None
+        after = await gw.http.post("/v1/tools/forge_server_info/invoke", headers=gw.auth)
+        assert after.json()["data"]["active_project"] is not None
 
 
 async def test_the_served_description_is_valid(gateway: Gateway) -> None:

@@ -48,7 +48,7 @@ GAME = (
     "forge_create_prop",
     "forge_create_sound", "forge_create_ambience", "forge_create_music", "forge_compose_song",
     "forge_create_sprite", "forge_create_vfx", "forge_create_ui_kit", "forge_create_ui_screen",
-    "forge_list_media",
+    "forge_create_thumbnail", "forge_render_video", "forge_edit_video", "forge_list_media",
 )  # fmt: skip
 SCENE = (
     *CORE,
@@ -59,7 +59,7 @@ SCENE = (
     "forge_snapshot", "forge_list_snapshots", "forge_restore_snapshot",
     "forge_create_map", "forge_create_terrain", "forge_scatter_objects", "forge_create_prop",
     "forge_create_character", "forge_animate_character", "forge_animate_object",
-    "forge_list_animations",
+    "forge_list_animations", "forge_render_video",
 )  # fmt: skip
 
 
@@ -78,7 +78,7 @@ PROFILES: dict[str, Profile] = {
     for p in (
         Profile("core", "Create, place, colour, check and export simple objects.", frozenset(CORE)),
         Profile("modeling", "Core plus mesh editing, modifiers and booleans.", frozenset(MODELING)),
-        Profile("game", "Modeling plus textures, characters, animation, sound and 2D.", frozenset(GAME)),
+        Profile("game", "Modeling plus textures, characters, animation, sound, 2D, covers and videos.", frozenset(GAME)),
         Profile("scene", "Core plus materials, maps and tools to arrange many objects.",
                 frozenset(SCENE)),
         Profile("full", "Every tool.", None),

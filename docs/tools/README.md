@@ -2,7 +2,7 @@
 
 # Tool reference
 
-78 tools. Names follow `forge_<verb>_<noun>`. Click a tool for parameters, an example and the result shape.
+81 tools. Names follow `forge_<verb>_<noun>`. Click a tool for parameters, an example and the result shape.
 
 ## Discovery
 
@@ -111,10 +111,13 @@
 | [`forge_create_music`](forge_create_music.md) | Composes and plays a tune by rules, with chords, bass, melody and drums, and writes it as a stereo WAV file with its MIDI score. 15 moods (adventure, battle, boss, shop, horror, victory and more) meet 13 styles (chiptune, orchestral, lofi, synthwave, ambient, rock, folk, forro, samba, phonk, house, piano, music box). As a loop or a whole piece; stems on request. | procedural | no |
 | [`forge_create_sound`](forge_create_sound.md) | Synthesizes a game sound as a 16-bit WAV file from one of 65 presets for interfaces, rewards, movement, fighting, magic, the world, creatures and machines. A seed varies it, fine settings change it, more layers go on top, a room can be put around it, and several takes that differ a little can be made at once. | procedural | no |
 | [`forge_create_sprite`](forge_create_sprite.md) | Turns rows of characters into a pixel-art PNG with a transparent background: each character is a pixel in the colour that the palette gives it. Several frames make an animation sheet. Can mirror the left half and add an outline. | procedural | no |
+| [`forge_create_thumbnail`](forge_create_thumbnail.md) | Puts together a thumbnail, cover or icon from renders of the project: background with rays, light or a picture, subjects cut out with an outline and a glow, large outlined words, labels, arrows and sparkles. Eight templates give every part its place; change what you like. It measures the result at the size at which people see it in a list: words too small or hard to read, over a face, at the edge or cut off, too many words, a subject that is too small or soft. | procedural | no |
 | [`forge_create_ui_kit`](forge_create_ui_kit.md) | Draws all parts of a game's interface in one style: buttons in four colours with normal, hover, pressed and disabled states, windows, headers, cards, slots, bars, tabs, switches, fields, badges and 50 icons. Parts are PNG files with their 9-slice borders in kit.json, so that an engine stretches the middle and not the corners. Styles: cartoon, fantasy, scifi, pixel, minimal, wood and spooky, each with your own colours if you like. | procedural | no |
 | [`forge_create_ui_screen`](forge_create_ui_screen.md) | Lays out a whole screen for a phone, tablet or computer and draws it. Start from a template (main_menu, hud, inventory, shop, settings, quests, leaderboard, reward, dialog, loading) and change parts of it by their id, or describe all parts yourself. It measures what people stumble over: things too small for a finger, too close or on top of each other, off the safe area, text that is cut, too small or hard to read, more than one main action. It writes a Roblox module (Luau, builds everything with Instance.new and adapts to the screen), a web page, and screen.json with all parts. | procedural | no |
 | [`forge_create_vfx`](forge_create_vfx.md) | Draws an animated effect as a square PNG sheet of frames with a transparent background: explosion, fire, smoke, sparks, magic, heal, slash, portal, lightning, splash, shockwave or muzzle flash. Colours, frames and size can be chosen. | procedural | no |
+| [`forge_edit_video`](forge_edit_video.md) | Puts a film together from shots, renders, pictures and title cards of the project: cuts, fades, slow moves over pictures, captions that suit the shape of the film, music that fades out and sounds at the right second. It measures what loses people: captions too short to read or too small on a phone, a slow start, soft or cut off pictures, black moments, no sound. | procedural | no |
 | [`forge_list_media`](forge_list_media.md) | Lists the sounds, music, sprites, effect sheets, interface parts, pictures and videos of the open project, newest first, with their recipes. | procedural | yes |
+| [`forge_render_video`](forge_render_video.md) | Films the scene or some objects as an MP4: the camera goes around, closer, away, sideways, up, over a map, with a moving object, or shakes, while animation clips play. Eight kinds of light, wide, vertical or square. It is rendered frame by frame on the processor unless a graphics card is there, so it can take minutes; it says how long is left and can be cancelled. | procedural | no |
 
 ## Inspection
 

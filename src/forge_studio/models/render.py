@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -24,6 +24,9 @@ class RenderView(StrEnum):
     top = "top"
 
 
+Look = Literal["plain", "studio", "hero", "day", "sunset", "night", "horror", "neon", "scene"]
+
+
 class RenderPreviewInput(ToolInput):
     name: str | None = Field(
         None,
@@ -41,6 +44,24 @@ class RenderPreviewInput(ToolInput):
         16, ge=1, le=4096, description="Path-tracing samples (cycles_cpu only). 16 = quick preview."
     )
     view: RenderView = Field(RenderView.iso, description="Camera direction relative to the scene.")
+    look: Look = Field(
+        "plain",
+        description="Light and background: plain (neutral, for checking), studio, hero (warm front, blue and pink edges; for "
+        "covers), day, sunset, night, horror, neon, or scene (the project's own lights and world).",
+    )
+    turn: float | None = Field(
+        None, ge=-360, le=360,
+        description="Camera around the subject, in degrees, instead of view: 0 front, 90 its left side, 180 back. "
+        "20 to 40 suits portraits.",
+    )  # fmt: skip
+    rise: float | None = Field(
+        None, ge=-89, le=89,
+        description="Camera height in degrees: 0 level, 15 usual, 35 for maps, -15 from below makes it look big.",
+    )  # fmt: skip
+    zoom: float = Field(1.0, ge=0.1, le=20, description="2 is half as far away.")
+    lens: float = Field(50.0, ge=8, le=300, description="Focal length in mm. 24 exaggerates depth, 85 flattens it.")  # fmt: skip
+    tilt: float = Field(0.0, ge=-90, le=90, description="Leans the horizon; 5 to 12 adds energy.")
+    floor: bool = Field(False, description="Catch the shadow on an invisible floor (cycles_cpu).")
     objects: list[str] | None = Field(
         None, max_length=1000, description="Frame only these objects (default: everything)."
     )

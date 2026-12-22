@@ -15,6 +15,7 @@ import json
 import os
 import re
 import tempfile
+import unicodedata
 from collections.abc import Iterable
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
@@ -32,9 +33,15 @@ _SAFE_CHARS = re.compile(r"[^A-Za-z0-9._-]+")
 _VERSION_SUFFIX = re.compile(r"^(?P<base>.*)_v(?P<num>\d{3,})$")
 
 
+def _plain_letters(name: str) -> str:
+    """'Órbita' becomes 'Orbita', so that a name keeps its letters when only its accents go."""
+    parts = unicodedata.normalize("NFKD", name)
+    return "".join(c for c in parts if not unicodedata.combining(c))
+
+
 def sanitize_filename(name: str, *, max_len: int = 100, fallback: str = "unnamed") -> str:
     """Return a filesystem-safe file name (no separators, no reserved names, no leading dots)."""
-    cleaned = _SAFE_CHARS.sub("_", name.strip()).strip("._-")
+    cleaned = _SAFE_CHARS.sub("_", _plain_letters(name).strip()).strip("._-")
     cleaned = re.sub(r"_{2,}", "_", cleaned)[:max_len].strip("._-")
     if not cleaned:
         return fallback
@@ -45,7 +52,7 @@ def sanitize_filename(name: str, *, max_len: int = 100, fallback: str = "unnamed
 
 def slugify(name: str, *, max_len: int = 60) -> str:
     """Lowercase ``a-z0-9-`` slug used for project directory names."""
-    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:max_len].strip("-")
+    slug = re.sub(r"[^a-z0-9]+", "-", _plain_letters(name).lower()).strip("-")[:max_len].strip("-")
     return slug or "project"
 
 

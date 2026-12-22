@@ -57,7 +57,7 @@ def inline_refs(schema: Schema) -> Schema:
 def _walk(schema: Schema, change: Callable[[Schema], Schema]) -> Schema:
     """Apply ``change`` to every subschema, innermost first (property names are not schemas)."""
     node = dict(schema)
-    for key in ("properties", "$defs"):
+    for key in ("properties", "patternProperties", "$defs"):
         if key in node:
             node[key] = {name: _walk(child, change) for name, child in node[key].items()}
     for key in ("items", "additionalProperties", "propertyNames"):
@@ -167,7 +167,7 @@ def _gemini_schema(node: Schema) -> Schema:
         out["items"] = _gemini_schema(node.get("items", {}))
     if out["type"] == "OBJECT":
         properties = node.get("properties") or _named_keys(node)
-        if not properties and "additionalProperties" in node and node["additionalProperties"]:
+        if not properties and (node.get("additionalProperties") or "patternProperties" in node):
             return _object_as_text(out)
         out["properties"] = {name: _gemini_schema(child) for name, child in properties.items()}
         if node.get("required"):

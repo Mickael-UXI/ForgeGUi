@@ -10,7 +10,6 @@ the project's saved look. Engines:
 
 from __future__ import annotations
 
-import math
 import os
 from typing import Any
 
@@ -19,12 +18,12 @@ from mathutils import Vector
 
 from blender_runtime.commands._common import (
     MESH_LIKE,
-    enable_nodes,
     get_objects,
     round_list,
     scene_bounds,
     update_depsgraph,
 )
+from blender_runtime.commands._stage import LOOKS, SCENE, VIEWS, Stage, direction, use_engine
 from blender_runtime.registry import CommandContext, CommandError, S, check_path, command
 
 ENGINES = {
@@ -32,17 +31,6 @@ ENGINES = {
     "workbench": "BLENDER_WORKBENCH",
     "eevee": None,  # resolved at runtime: BLENDER_EEVEE (4.2+) or BLENDER_EEVEE_NEXT
 }
-VIEWS = {
-    "iso": (1.0, -1.0, 0.8),
-    "front": (0.0, -1.0, 0.25),
-    "back": (0.0, 1.0, 0.25),
-    "side": (1.0, 0.0, 0.25),
-    "top": (0.0, -0.001, 1.0),
-}
-_RENDER_ATTRS = (
-    "engine", "resolution_x", "resolution_y", "resolution_percentage", "film_transparent",
-    "filepath", "use_file_extension",
-)  # fmt: skip
 
 
 def _resolve_eevee() -> str:
@@ -51,68 +39,6 @@ def _resolve_eevee() -> str:
         if candidate in items:
             return candidate
     raise CommandError("no Eevee engine available in this Blender build")
-
-
-def _snapshot(scene: bpy.types.Scene) -> dict[str, Any]:
-    return {
-        "render": {a: getattr(scene.render, a) for a in _RENDER_ATTRS},
-        "image": (scene.render.image_settings.file_format, scene.render.image_settings.color_mode),
-        "view": scene.view_settings.view_transform,
-        "camera": scene.camera,
-        "world": scene.world,
-        "cycles": (scene.cycles.samples, scene.cycles.device, scene.cycles.use_denoising)
-        if hasattr(scene, "cycles")
-        else None,
-    }
-
-
-def _restore(scene: bpy.types.Scene, snap: dict[str, Any]) -> None:
-    for attr, value in snap["render"].items():
-        setattr(scene.render, attr, value)
-    scene.render.image_settings.file_format, scene.render.image_settings.color_mode = snap["image"]
-    scene.view_settings.view_transform = snap["view"]
-    scene.camera = snap["camera"]
-    scene.world = snap["world"]
-    if snap["cycles"] is not None:
-        scene.cycles.samples, scene.cycles.device, scene.cycles.use_denoising = snap["cycles"]
-
-
-def _add_camera(scene, centre: Vector, radius: float, *, view: str, width: int, height: int):
-    data = bpy.data.cameras.new("_forge_preview_cam")
-    data.lens = 50.0
-    data.clip_start = 0.01
-    data.clip_end = max(1000.0, radius * 50.0)
-    cam = bpy.data.objects.new("_forge_preview_cam", data)
-    scene.collection.objects.link(cam)
-    direction = Vector(VIEWS[view]).normalized()
-    # The tighter of the horizontal/vertical fields of view limits how close we may be.
-    hfov = data.angle_x
-    vfov = 2.0 * math.atan(math.tan(hfov / 2.0) * height / width) if width >= height else hfov
-    fov = min(hfov, vfov)
-    distance = radius / math.sin(fov / 2.0) * 1.15
-    cam.location = centre + direction * distance
-    cam.rotation_euler = (centre - cam.location).to_track_quat("-Z", "Y").to_euler()
-    return cam, data
-
-
-def _add_lights(scene, centre: Vector, radius: float) -> list[tuple[Any, Any]]:
-    made = []
-    rig = (
-        ("sun", "SUN", (0.6, -0.8, 1.0), 3.0, {"angle": math.radians(10)}),
-        ("fill", "AREA", (-1.0, -0.6, 0.5), 150.0, {"size": max(radius * 2.0, 1.0)}),
-    )
-    for name, kind, direction, energy, props in rig:
-        data = bpy.data.lights.new("_forge_preview_" + name, kind)
-        data.energy = energy
-        for key, value in props.items():
-            setattr(data, key, value)
-        light = bpy.data.objects.new("_forge_preview_" + name, data)
-        scene.collection.objects.link(light)
-        d = Vector(direction).normalized()
-        light.location = centre + d * max(radius * 4.0, 3.0)
-        light.rotation_euler = (centre - light.location).to_track_quat("-Z", "Y").to_euler()
-        made.append((light, data))
-    return made
 
 
 def _image_stats(path: str, transparent: bool) -> dict[str, Any]:
@@ -147,9 +73,16 @@ def _image_stats(path: str, transparent: bool) -> dict[str, Any]:
         "engine": S.str(default="cycles_cpu", choices=tuple(ENGINES)),
         "samples": S.int(default=16, minimum=1, maximum=4096),
         "view": S.str(default="iso", choices=tuple(VIEWS)),
+        "turn": S.num(default=None, minimum=-360, maximum=360),
+        "rise": S.num(default=None, minimum=-89, maximum=89),
+        "zoom": S.num(default=1.0, minimum=0.1, maximum=20),
+        "lens": S.num(default=50.0, minimum=8, maximum=300),
+        "tilt": S.num(default=0.0, minimum=-90, maximum=90),
+        "look": S.str(default="plain", choices=(*LOOKS, SCENE)),
+        "floor": S.bool(default=False),
         "objects": S.list_of(S.str(max_len=63), default=None, max_items=100000),
         "transparent": S.bool(default=False),
-        "background": S.vec(3, default=[0.18, 0.18, 0.2]),
+        "background": S.vec(3, default=None),
     },
 )
 def preview(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
@@ -171,66 +104,44 @@ def preview(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
     radius = max((hi - lo).length / 2.0, 0.05)
 
     engine = ENGINES[params["engine"]] or _resolve_eevee()
-    snap = _snapshot(scene)
-    cam = cam_data = world = None
-    lights: list[tuple[Any, Any]] = []
-    tmp = path[: -len(".png")] + ".forge-tmp.png"
-    try:
-        ctx.progress(0.1, "preparing studio rig")
-        scene.render.engine = engine
-        scene.render.resolution_x = params["width"]
-        scene.render.resolution_y = params["height"]
-        scene.render.resolution_percentage = 100
-        scene.render.film_transparent = params["transparent"]
-        scene.render.image_settings.file_format = "PNG"
-        scene.render.image_settings.color_mode = "RGBA"
-        scene.view_settings.view_transform = "Standard"
-        scene.render.use_file_extension = False
-        scene.render.filepath = tmp
-        if engine == "CYCLES":
-            scene.cycles.device = "CPU"
-            scene.cycles.samples = params["samples"]
-            scene.cycles.use_denoising = False
-
-        world = bpy.data.worlds.new("_forge_preview_world")
-        enable_nodes(world)
-        bg = world.node_tree.nodes.get("Background")
-        if bg is not None:
-            bg.inputs["Color"].default_value = (*params["background"], 1.0)
-            bg.inputs["Strength"].default_value = 1.0
-        scene.world = world
-
-        cam, cam_data = _add_camera(
-            scene,
-            centre,
-            radius,
-            view=params["view"],
-            width=params["width"],
-            height=params["height"],
+    if params["look"] == SCENE and not any(o.type == "LIGHT" for o in scene.objects):
+        ctx.warn(
+            "The project has no lights of its own, so the picture is dark; another look has them."
         )
-        scene.camera = cam
-        lights = _add_lights(scene, centre, radius)
-        update_depsgraph()
-
-        ctx.progress(0.3, "rendering (%s)" % params["engine"])
-        ctx.check_cancelled()
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        bpy.ops.render.render(write_still=True)
-        if not os.path.isfile(tmp):
-            raise CommandError("renderer produced no output file", {"path": path})
-        os.replace(tmp, path)
-        ctx.progress(0.9, "measuring result")
-        stats = _image_stats(path, params["transparent"])
+    tmp = path[: -len(".png")] + ".forge-tmp.png"
+    ctx.progress(0.1, "preparing studio rig")
+    stage = Stage(
+        scene, params["look"], centre, radius, width=params["width"], height=params["height"],
+        lens=params["lens"], background=params["background"], floor=lo.z if params["floor"] else None,
+    )  # fmt: skip
+    try:
+        with stage:
+            way = Vector(VIEWS[params["view"]])
+            if params["turn"] is not None or params["rise"] is not None:
+                way = direction(
+                    params["turn"] or 0.0, 15.0 if params["rise"] is None else params["rise"]
+                )
+            if params["look"] != "plain":
+                stage.fit(bounds, [way])
+            stage.look_from(way, params["zoom"], tilt=params["tilt"])
+            scene.render.film_transparent = params["transparent"]
+            scene.render.image_settings.file_format = "PNG"
+            scene.render.image_settings.color_mode = "RGBA"
+            scene.render.use_file_extension = False
+            scene.render.filepath = tmp
+            # The plain look is as it always was. The others have dark corners, where noise shows.
+            use_engine(scene, engine, params["samples"], denoise=params["look"] != "plain")
+            update_depsgraph()
+            ctx.progress(0.3, "rendering (%s)" % params["engine"])
+            ctx.check_cancelled()
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            bpy.ops.render.render(write_still=True)
+            if not os.path.isfile(tmp):
+                raise CommandError("renderer produced no output file", {"path": path})
+            os.replace(tmp, path)
+            ctx.progress(0.9, "measuring result")
+            stats = _image_stats(path, params["transparent"])
     finally:
-        _restore(scene, snap)
-        for light, data in lights:
-            bpy.data.objects.remove(light)
-            bpy.data.lights.remove(data)
-        if cam is not None:
-            bpy.data.objects.remove(cam)
-            bpy.data.cameras.remove(cam_data)
-        if world is not None:
-            bpy.data.worlds.remove(world)
         if os.path.exists(tmp):
             os.remove(tmp)
 
@@ -240,6 +151,7 @@ def preview(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
         "engine": params["engine"],
         "blender_engine": engine,
         "view": params["view"],
+        "look": params["look"],
         "samples": params["samples"] if engine == "CYCLES" else None,
         "image": stats,
         "framed_objects": [o.name for o in targets][:100],

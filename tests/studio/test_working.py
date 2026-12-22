@@ -102,6 +102,25 @@ async def test_edits_can_be_allowed_for_the_whole_run(window: Window, vendor: Ve
     assert [a["state"] for a in actions(messages[1])] == ["done"] * 5
 
 
+async def test_drawing_with_ai_is_asked_for_every_time(window: Window, vendor: Vendor) -> None:
+    """It costs money, so an answer for one picture is no answer for the next."""
+    await window.sign_in_chatgpt()
+    await window.send("PUT", "/api/accounts/chatgpt/key", key="sk-good")
+    draw = [("picture_draw_with_ai", {"name": n, "prompt": "a red castle"}) for n in ("A", "B")]
+    steps = {0: Say("", [NEW_PROJECT, draw[0]]), 2: Say("", [draw[1]]), 3: Say("Finished.")}
+    vendor.brain = lambda _i, _r, done: steps[done]
+    id_ = await start(window, "Two castles", "chatgpt")
+    for number, decision in enumerate(("allow_edits", "refuse")):
+        action = await wait_for(lambda: next(iter(window.studio.toolbox._waiting), None))
+        assert len(vendor.drawings) == number  # nothing is sent before the answer
+        await window.post(f"/api/approvals/{action}", decision=decision)
+        await wait_for(lambda now=action: now not in window.studio.toolbox._waiting)
+    messages = await finished(window, id_)
+    assert [a["state"] for a in actions(messages[1])] == ["done", "done", "refused"]
+    assert len(vendor.drawings) == 1
+    assert actions(messages[1])[1]["image"]  # the agent sees what was drawn
+
+
 async def test_stop_while_a_question_is_open(window: Window, vendor: Vendor) -> None:
     await window.sign_in_chatgpt()
     vendor.brain = lambda _i, _r, _d: Say(

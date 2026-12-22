@@ -14,6 +14,7 @@ from forge_studio.backends.discovery import probe_version
 from forge_studio.cli.userconfig import set_value
 from forge_studio.errors import AccountError, ForgeError, NotFound, StudioError
 from forge_studio.logging_setup import get_logger
+from forge_studio.models.media import MediaFile
 from forge_studio.studio.accounts.chatgpt import ChatGptPlan, Endpoints
 from forge_studio.studio.accounts.claude_code import ClaudeCode
 from forge_studio.studio.accounts.keys import ApiKey
@@ -27,6 +28,7 @@ from forge_studio.studio.events import EventHub
 from forge_studio.studio.folders import Folder
 from forge_studio.studio.journey import Journey
 from forge_studio.studio.limits import LimitBook
+from forge_studio.studio.painting import PaintInput, paint, paint_tool
 from forge_studio.studio.preferences import PreferenceFile, Preferences
 from forge_studio.studio.providers import LOCAL_HOSTS, PROVIDERS
 from forge_studio.studio.reasoning import estimate
@@ -98,6 +100,9 @@ class Studio:
         self.toolbox.on_extra_change = lambda: self.hub.publish("files")
         self.toolbox.on_export = lambda: self.journey.count("exports")
         self.toolbox.on_media = lambda: self.hub.publish("media")
+        self.toolbox.on_progress = lambda tool, part, words: self.hub.publish(
+            "progress", tool=tool, part=round(part, 3), words=words
+        )
         self.runs = Runs(
             self.conversations, self.hub, self.toolbox, self.engine, lambda: self.preferences.value,
             self._scene_in_words, self.book, self._extras_in_words,
@@ -291,11 +296,18 @@ class Studio:
     def _own_tools(self) -> list[ToolDefinition]:
         chosen = self.preferences.value
         tools = [skill_tool(self.skills)] if self.skills.active() else []
+        if self.keys["chatgpt"].source():
+            tools.append(paint_tool(self.keys["chatgpt"], self.chatgpt.endpoints.api))
         if self.vault is not None and chosen.vault.agents:
             tools += vault_tools(self.vault)
         if self.code is not None and chosen.code.agents:
             tools += code_tools(self.code)
         return tools
+
+    async def paint(self, params: PaintInput) -> MediaFile:
+        file, _, _ = await paint(self.app, self.keys["chatgpt"], params, self.chatgpt.endpoints.api)
+        self.hub.publish("media")
+        return file
 
     def _extras_in_words(self) -> tuple[str, str]:
         chosen, place = self.preferences.value, ""

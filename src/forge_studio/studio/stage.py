@@ -7,11 +7,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from forge_studio.errors import BlenderNotFound, ForgeError
+from forge_studio.ids import new_ulid
 from forge_studio.logging_setup import get_logger
 from forge_studio.studio.events import EventHub
 
 if TYPE_CHECKING:
     from forge_studio.context import AppContext
+    from forge_studio.models.render import RenderPreviewInput
 
 log = get_logger("studio.stage")
 WAIT_S = 0.12  # several changes in a row become one export
@@ -65,6 +67,30 @@ class Stage:
             }
         self.state = {**self.state, **state, "version": self.state["version"] + 1}
         self._hub.publish("stage", **self.state)
+
+    async def view(self, params: RenderPreviewInput) -> bytes:
+        self._app.limits.render_resolution(params.width, params.height)
+        self._app.limits.render_samples(params.samples)
+        if params.clip:
+            await self._app.backend.execute(
+                "animation.manage",
+                {"clip": params.clip, "action": "show", "time": params.clip_time},
+            )
+        path = self.path.with_name(f"view-{new_ulid()}.png")
+        try:
+            await self._app.backend.execute(
+                "render.preview",
+                {
+                    "path": str(path), "engine": params.engine.value, "view": params.view.value,
+                    **params.model_dump(
+                        include={"width", "height", "samples", "objects", "transparent", "look", "turn", "rise",
+                                 "zoom", "lens", "tilt", "floor"}
+                    ),
+                },
+            )  # fmt: skip
+            return await asyncio.to_thread(path.read_bytes)
+        finally:
+            path.unlink(missing_ok=True)
 
     async def _read(self) -> dict[str, Any]:
         found = await self._app.backend.execute(

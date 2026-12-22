@@ -64,7 +64,7 @@ class OpenAIEngine:
                     ]
                 found = [model.id async for model in client.models.list()]
             except openai.OpenAIError as exc:
-                raise _explain(exc, self._plan) from exc
+                raise explain(exc, self._plan) from exc
         chat = [id_ for id_ in found if id_.startswith("gpt-")]
         return [{"id": id_, "name": id_} for id_ in sorted(chat, reverse=True)]
 
@@ -158,7 +158,7 @@ class OpenAIEngine:
                     elif event.type == "error":
                         raise _from_code(event.code or "", event.message, self._plan)
         except openai.OpenAIError as exc:
-            raise _explain(exc, self._plan) from exc
+            raise explain(exc, self._plan) from exc
         raise AccountError("The connection to ChatGPT ended early.", hint="Try again.")
 
     @staticmethod
@@ -206,7 +206,7 @@ def _from_code(code: str, message: str, plan: bool) -> AccountError:
     return AccountError(f"{who} could not answer: {(message or code or 'unknown error')[:300]}")
 
 
-def _explain(exc: openai.OpenAIError, plan: bool) -> AccountError:
+def explain(exc: openai.OpenAIError, plan: bool) -> AccountError:
     if isinstance(exc, openai.APIConnectionError):
         return AccountError("OpenAI cannot be reached.", hint="Check the internet connection.")
     if not isinstance(exc, openai.APIStatusError):

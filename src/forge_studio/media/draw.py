@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 from functools import lru_cache
+from itertools import pairwise
 from pathlib import Path
 from typing import Any, Literal
 
@@ -154,6 +155,36 @@ def resized(pixels: Pixels, width: int, height: int, *, sharp: bool = False) -> 
     cover = small[..., 3:]
     small[..., :3] = np.where(cover > 0, np.minimum(1, small[..., :3] / np.maximum(cover, 1e-6)), 0)
     return small
+
+
+def softened(pixels: Pixels, radius: float) -> Pixels:
+    return pixels_of(image_of(pixels).filter(ImageFilter.GaussianBlur(radius)))
+
+
+def turned(pixels: Pixels, degrees: float) -> Pixels:
+    """Turned to the left, with as much room as that needs."""
+    return pixels_of(image_of(pixels).rotate(degrees, Image.Resampling.BICUBIC, expand=True))
+
+
+Point = tuple[float, float]
+
+
+def shape(
+    width: int, height: int, *, lines: list[tuple[list[Point], float]], fills: list[list[Point]]
+) -> Pixels:
+    """A mask of thick lines with round ends and of filled outlines, drawn twice as large."""
+    image = Image.new("L", (width * 2, height * 2))
+    pen = ImageDraw.Draw(image)
+    for points, thick in lines:
+        r = thick
+        for x, y in points:
+            pen.ellipse((x * 2 - r, y * 2 - r, x * 2 + r, y * 2 + r), fill=255)
+        for (x, y), (x2, y2) in pairwise(points):
+            pen.line((x * 2, y * 2, x2 * 2, y2 * 2), fill=255, width=round(thick * 2))
+    for points in fills:
+        pen.polygon([(x * 2, y * 2) for x, y in points], fill=255)
+    small = image.resize((width, height), Image.Resampling.BOX)
+    return np.asarray(small, dtype=np.float64) / 255
 
 
 def png(pixels: Pixels) -> bytes:

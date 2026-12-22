@@ -23,6 +23,14 @@ while the version is 0.x the tool contract may still change (breaking changes ar
   templates. A check measures touch sizes, gaps, contrast, cut text and the safe area. Screens come out as a Roblox module
   and as a web page. In the desktop app every part is changed by clicking on it.
 - Pixel-art sprites and 12 effect sheets.
+- Covers: thumbnails, game icons and banners from eight templates and six sizes, with renders cut out by themselves. A check
+  measures the size and contrast of the words, covered faces and cut edges at the size of a list.
+- Videos: shots of the scene with nine camera moves, and films from shots, pictures and titles with captions, music and
+  sounds. A check finds captions that are too short to read. Everything is drawn on the processor, so large ones take time.
+- In the desktop app, areas for both: drag the parts of a cover, look through the camera, put a trailer together. With an
+  OpenAI API key it can also draw pictures with AI, and asks before each one.
+- Renders have eight looks (studio, hero, day, sunset, night, horror, neon, scene).
+- Files keep the letters of names with accents ("Órbita" becomes "Orbita").
 - MCP server (official SDK `mcp>=2.3,<3`) over stdio and local streamable HTTP with optional bearer
   token, DNS-rebinding protection and a refusal to bind non-loopback addresses without opt-in.
 - 18 tools: server info, Blender check, project management, asset registry, primitive creation

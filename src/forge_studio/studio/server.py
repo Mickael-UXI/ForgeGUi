@@ -34,9 +34,10 @@ from forge_studio.context import AppContext
 from forge_studio.errors import ForgeError, NotFound, StudioError
 from forge_studio.gateway.server import _listen, _Server
 from forge_studio.logging_setup import get_logger
-from forge_studio.media import audio, draw, uikit
+from forge_studio.media import audio, draw, poster, uikit
 from forge_studio.media.ambience import ELEMENTS, PLACES
 from forge_studio.media.audio import SPACES
+from forge_studio.media.draw import FontName
 from forge_studio.media.icons import ICONS
 from forge_studio.media.music import FORMS, MOODS, STYLES
 from forge_studio.media.screen import DEVICES
@@ -44,10 +45,13 @@ from forge_studio.media.screens import TEMPLATES
 from forge_studio.media.sounds import SOUNDS
 from forge_studio.models.audio import CreateAmbienceInput, CreateMusicInput, CreateSoundInput
 from forge_studio.models.media import CreateVfxInput
+from forge_studio.models.picture import CreateThumbnailInput
+from forge_studio.models.render import Look, RenderPreviewInput
 from forge_studio.models.ui import CreateUiKitInput, CreateUiScreenInput, Role
+from forge_studio.models.video import Move
 from forge_studio.outside import outside_program
 from forge_studio.profiles import DISPATCHER, tools_in
-from forge_studio.services import audio_making, ui_making
+from forge_studio.services import audio_making, poster_making, ui_making
 from forge_studio.services.media_service import draw_effect, effect_facts
 from forge_studio.studio import goals
 from forge_studio.studio.accounts.chatgpt import CALLBACK_PATH
@@ -56,6 +60,7 @@ from forge_studio.studio.app import Studio
 from forge_studio.studio.conversations import AGENT_NAMES, Agent, Conversation, FixReason
 from forge_studio.studio.door import DOOR_PATH
 from forge_studio.studio.folders import places
+from forge_studio.studio.painting import PaintInput
 from forge_studio.studio.preferences import Preferences
 from forge_studio.studio.runs import Mode, To, members
 from forge_studio.studio.skills import MAX_PACK_BYTES
@@ -197,9 +202,20 @@ class TryScreenBody(_Body):
     arguments: CreateUiScreenInput
 
 
+class TryThumbnailBody(_Body):
+    kind: Literal["thumbnail"]
+    arguments: CreateThumbnailInput
+
+
 class TryBody(
     RootModel[
-        TrySoundBody | TryAmbienceBody | TryMusicBody | TryVfxBody | TryKitBody | TryScreenBody
+        TrySoundBody
+        | TryAmbienceBody
+        | TryMusicBody
+        | TryVfxBody
+        | TryKitBody
+        | TryScreenBody
+        | TryThumbnailBody
     ]
 ):
     """Something that is only listened to or looked at."""
@@ -649,11 +665,34 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
             "looks": {k: {role: getattr(v, role) for role in get_args(Role)} for k, v in uikit.LOOKS.items()},
             "templates": list(TEMPLATES), "icons": list(ICONS),
             "devices": {k: [w, h] for k, (w, h, _) in DEVICES.items()},
+            "formats": poster.FORMATS, "covers": list(poster.TEMPLATES), "backs": list(poster.BACKS),
+            "effects": list(poster.EFFECTS), "marks": list(poster.MARKS), "fonts": list(get_args(FontName)),
+            "moves": list(get_args(Move)), "lights": list(get_args(Look)),
         }  # fmt: skip
 
     @route("/api/media/screen/{name}")
     async def screen_recipe(request: Request) -> Any:
         return studio.app.media.recipe_of_screen(request.path_params["name"])
+
+    @route("/api/media/pictures")
+    async def pictures(_: Request) -> Any:
+        """Everything that can stand in a thumbnail or a film, renders included."""
+        return {"names": await asyncio.to_thread(studio.app.media.picture_names)}
+
+    @route("/api/media/picture/any/{name}")
+    async def any_picture(request: Request) -> Response:
+        path = studio.app.media.picture_file(request.path_params["name"])
+        return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+    @route("/api/media/view", "POST")
+    async def view(request: Request) -> Response:
+        """A look at the scene for trying out a camera. It leaves no file in the project."""
+        data = await studio.stage.view(await _read(request, RenderPreviewInput))
+        return Response(data, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+    @route("/api/media/paint", "POST")
+    async def paint(request: Request) -> Any:
+        return (await studio.paint(await _read(request, PaintInput))).model_dump(mode="json")
 
     @route("/api/media/bin", "POST")
     async def throw_media_away(request: Request) -> None:
@@ -664,7 +703,7 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
     @route("/api/media/{kind}/{name}")
     async def media(request: Request) -> Response:
         path = studio.app.media.find(request.path_params["kind"], request.path_params["name"])
-        type_ = "audio/wav" if path.suffix == ".wav" else "image/png"
+        type_ = {".wav": "audio/wav", ".mp4": "video/mp4"}.get(path.suffix, "image/png")
         return FileResponse(path, media_type=type_, headers={"Cache-Control": "no-store"})
 
     # the scene
@@ -716,7 +755,8 @@ def _make(
     | CreateMusicInput
     | CreateVfxInput
     | CreateUiKitInput
-    | CreateUiScreenInput,
+    | CreateUiScreenInput
+    | CreateThumbnailInput,
     picture: ui_making.Finder,
 ) -> tuple[bytes, str, dict[str, Any]]:
     """The file, its type, and what the page needs to know to show it."""
@@ -731,6 +771,15 @@ def _make(
         findings = [f.model_dump() for f in it.findings]
         facts = {"findings": findings, "places": it.places, "parts": it.written}
         return draw.png(it.drawn), "image/png", facts
+    if isinstance(params, CreateThumbnailInput):
+        made = poster_making.made(
+            params, picture, shrink=1 if params.format == "roblox_icon" else 2
+        )
+        about = {
+            "findings": [vars(f) for f in made.findings], "placed": made.placed,
+            **poster_making.settled(made.plan),
+        }  # fmt: skip
+        return draw.png(made.picture), "image/png", about
     if isinstance(params, CreateMusicInput):
         samples, _, facts = audio_making.played(audio_making.arranged(params))
     elif isinstance(params, CreateAmbienceInput):

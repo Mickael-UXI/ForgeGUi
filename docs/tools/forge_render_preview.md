@@ -25,6 +25,13 @@ Returns: The image path (versioned, never overwritten), engine used, and measure
 | `engine` | `cycles_cpu` \| `workbench` \| `eevee` | no | `"cycles_cpu"` | 'cycles_cpu' works everywhere (default). 'workbench' is fast but needs OpenGL (a display or Xvfb on headless Linux). 'eevee' needs OpenGL and is slow on software GL. |
 | `samples` | integer (≥ 1, ≤ 4096) | no | `16` | Path-tracing samples (cycles_cpu only). 16 = quick preview. |
 | `view` | `iso` \| `front` \| `back` \| `side` \| `top` | no | `"iso"` | Camera direction relative to the scene. |
+| `look` | `plain` \| `studio` \| `hero` \| `day` \| `sunset` \| `night` \| `horror` \| `neon` \| `scene` | no | `"plain"` | Light and background: plain (neutral, for checking), studio, hero (warm front, blue and pink edges; for covers), day, sunset, night, horror, neon, or scene (the project's own lights and world). |
+| `turn` | number (≥ -360, ≤ 360) or null | no | `null` | Camera around the subject, in degrees, instead of view: 0 front, 90 its left side, 180 back. 20 to 40 suits portraits. |
+| `rise` | number (≥ -89, ≤ 89) or null | no | `null` | Camera height in degrees: 0 level, 15 usual, 35 for maps, -15 from below makes it look big. |
+| `zoom` | number (≥ 0.1, ≤ 20) | no | `1.0` | 2 is half as far away. |
+| `lens` | number (≥ 8, ≤ 300) | no | `50.0` | Focal length in mm. 24 exaggerates depth, 85 flattens it. |
+| `tilt` | number (≥ -90, ≤ 90) | no | `0.0` | Leans the horizon; 5 to 12 adds energy. |
+| `floor` | boolean | no | `false` | Catch the shadow on an invisible floor (cycles_cpu). |
 | `objects` | list[string] or null | no | `null` | Frame only these objects (default: everything). |
 | `clip` | string (max length 63) or null | no | `null` | Show this animation clip first (names: forge_list_animations). |
 | `clip_time` | number (≥ 0, ≤ 600) | no | `0.0` | Second of the clip to render, with clip. |

@@ -49,7 +49,7 @@ EXPECTED_CREATION_TOOLS = {
     "forge_create_prop", "forge_create_terrain", "forge_scatter_objects", "forge_create_map",
     "forge_create_sound", "forge_create_ambience", "forge_create_music", "forge_compose_song",
     "forge_create_sprite", "forge_create_vfx", "forge_create_ui_kit", "forge_create_ui_screen",
-    "forge_list_media",
+    "forge_create_thumbnail", "forge_render_video", "forge_edit_video", "forge_list_media",
 }  # fmt: skip
 EXPECTED_META_TOOLS = {
     "forge_describe_capabilities", "forge_search_tools", "forge_explain_tool",

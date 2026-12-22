@@ -29,11 +29,10 @@ from blender_runtime.commands._matutil import (
     wire_texture,
 )
 from blender_runtime.commands._meshutil import mesh_objects
+from blender_runtime.commands._stage import add_camera, add_lights
 from blender_runtime.commands.meshops import select_faces
 from blender_runtime.commands.render import (
     ENGINES,
-    _add_camera,
-    _add_lights,
     _image_stats,
     _resolve_eevee,
 )
@@ -575,7 +574,7 @@ def preview_material(ctx: CommandContext, params: dict[str, Any]) -> dict[str, A
             bg.inputs["Color"].default_value = (*params["background"], 1.0)
             bg.inputs["Strength"].default_value = 1.0
         scene.world = world
-        cam, cam_data = _add_camera(
+        cam, cam_data = add_camera(
             scene,
             Vector((0, 0, 0)),
             radius,
@@ -584,7 +583,7 @@ def preview_material(ctx: CommandContext, params: dict[str, Any]) -> dict[str, A
             height=params["height"],
         )
         scene.camera = cam
-        lights = _add_lights(scene, Vector((0, 0, 0)), radius)
+        lights = add_lights(scene, Vector((0, 0, 0)), radius)
         ctx.progress(0.3, "rendering (%s)" % params["engine"])
         ctx.check_cancelled()
         os.makedirs(os.path.dirname(path), exist_ok=True)

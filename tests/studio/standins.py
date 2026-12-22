@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import io
 import json
 import secrets
 import sys
@@ -24,6 +25,7 @@ from urllib.parse import urlencode
 import jwt
 import uvicorn
 from cryptography.hazmat.primitives.asymmetric import rsa
+from PIL import Image
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response, StreamingResponse
@@ -55,6 +57,7 @@ class Vendor:
         self.brain: Brain = quiet
         self.url = ""
         self.requests: list[tuple[str, dict[str, Any], dict[str, str]]] = []
+        self.drawings: list[dict[str, Any]] = []
         self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         self.scope = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"
         self.subject = "user-1"
@@ -163,6 +166,30 @@ class Vendor:
                 ]
             }
         )
+
+    async def images(self, request: Request) -> Response:
+        """A picture of one colour, with the use that the documentation shows."""
+        if request.headers["content-type"].startswith("multipart/"):
+            form = await request.form()
+            asked: dict[str, Any] = {k: v for k, v in form.items() if isinstance(v, str)}
+            files = [v for v in form.values() if not isinstance(v, str)]
+            asked["sent"] = [(f.filename, (await f.read())[:4]) for f in files]
+        else:
+            asked = await request.json()
+        self.drawings.append(asked)
+        if "forbidden" in asked["prompt"]:
+            error = {
+                "message": "It was refused by the safety system.",
+                "code": "moderation_blocked",
+            }
+            return JSONResponse({"error": error}, status_code=400)
+        width, height = (int(n) for n in asked["size"].split("x"))
+        out = io.BytesIO()
+        Image.new("RGB", (width, height), (200, 40, 40)).save(out, "PNG")
+        used = {"input_tokens": 50, "output_tokens": 824, "total_tokens": 874,
+                "input_tokens_details": {"text_tokens": 50, "image_tokens": 0}}  # fmt: skip
+        data = [{"b64_json": base64.b64encode(out.getvalue()).decode()}]
+        return JSONResponse({"created": 1, "data": data, "usage": used})
 
     async def responses(self, request: Request) -> Response:
         body = await request.json()
@@ -339,6 +366,8 @@ def vendor_running(port: int) -> Iterator[Vendor]:
             Route("/openai/revoke", vendor.revoke, methods=["POST"]),
             Route("/openai/v1/models", vendor.openai_models),
             Route("/openai/v1/responses", vendor.responses, methods=["POST"]),
+            Route("/openai/v1/images/generations", vendor.images, methods=["POST"]),
+            Route("/openai/v1/images/edits", vendor.images, methods=["POST"]),
             Route("/chat/v1/models", vendor.chat_models),
             Route("/chat/v1/chat/completions", vendor.chat, methods=["POST"]),
             Route("/anthropic/v1/models", vendor.anthropic_models),

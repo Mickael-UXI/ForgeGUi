@@ -194,8 +194,8 @@ async def test_notes_and_code_are_changed_on_the_disk(
 async def test_every_area_fits_its_window(window: Window, page: Any, width: int) -> None:
     await page.set_viewport_size({"width": width, "height": 700})
     places = page.locator(".rail .place")
-    assert await places.count() == 11
-    for index in range(11):
+    assert await places.count() == 13
+    for index in range(13):
         await places.nth(index).click()
         wide = await page.evaluate("document.documentElement.scrollWidth")
         assert wide <= width, await places.nth(index).get_attribute("aria-label")
@@ -354,3 +354,49 @@ async def test_the_journey_shows_days_time_and_goals(
     await page.get_by_label("Time zone").select_option("America/Sao_Paulo")
     await expect(page.get_by_label("Time zone")).to_have_value("America/Sao_Paulo")
     assert window.studio.preferences.value.journey.zone == "America/Sao_Paulo"
+
+
+@pytest.mark.blender
+async def test_a_cover_is_put_together_and_saved(window: Window, page: Any) -> None:
+    expect = playwright.expect
+    await window.post("/api/tools/forge_create_project", arguments={"name": "Game"})
+    await window.post(
+        "/api/tools/forge_create_3d_object", arguments={"primitive": "torus", "name": "Ring"}
+    )
+    await page.get_by_role("button", name="Covers and pictures", exact=True).click()
+    area = page.locator("#area-covers")
+    await area.get_by_role("button", name="Take a picture of the scene").click()
+    photo = page.get_by_role("dialog")
+    await expect(photo.locator("img")).to_be_visible(timeout=30_000)
+    await photo.get_by_role("button", name="Take the picture").click()
+    await expect(photo).to_have_count(0, timeout=30_000)
+    await expect(area.locator(".shelf [aria-pressed=true]")).to_have_count(1)
+    await area.get_by_label("Large, 1 to 4 words").fill("Big fight")
+    await expect(area.get_by_role("button", name="Big fight")).to_be_visible(timeout=15_000)
+    await area.get_by_role("button", name="Save to the project").click()
+    await expect(page.get_by_text("Saved as")).to_be_visible(timeout=20_000)
+    pictures = (await window.post("/api/tools/forge_list_media"))["data"]["files"]
+    kept = [m["info"] for m in pictures if m["kind"] == "picture"]
+    assert [info["texts"][0]["text"] for info in kept] == ["Big fight"]
+
+
+@pytest.mark.blender
+async def test_a_film_is_made_from_a_title_and_a_tune(window: Window, page: Any) -> None:
+    expect = playwright.expect
+    await window.post("/api/tools/forge_create_project", arguments={"name": "Game"})
+    tune = {"mood": "adventure", "name": "tune", "bars": 4}
+    await window.post("/api/tools/forge_create_music", arguments=tune)
+    await page.get_by_role("button", name="Videos", exact=True).click()
+    area = page.locator("#area-video")
+    await area.get_by_role("tab", name="Film", exact=True).click()
+    await area.get_by_role("button", name="Title", exact=True).click()
+    await area.get_by_label("Quality").select_option("draft")
+    await area.get_by_label("Tune").select_option("tune")
+    await area.get_by_role("button", name="Make the film").click()
+    await expect(area.locator("video[controls]")).to_be_visible(timeout=40_000)
+    films = [
+        m
+        for m in (await window.post("/api/tools/forge_list_media"))["data"]["files"]
+        if m["kind"] == "video"
+    ]
+    assert len(films) == 1

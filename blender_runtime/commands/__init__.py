@@ -19,5 +19,6 @@ from blender_runtime.commands import (  # noqa: F401
     render,
     scene,
     uv,
+    video,
     world,
 )

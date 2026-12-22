@@ -4842,6 +4842,716 @@
     },
     "output_schema_sha256": "e047bc1097cb3b5a2001b47888d5a76936cc72a6116b8bc69c85abc7ddc06202"
   },
+  "forge_create_thumbnail": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Create a thumbnail"
+    },
+    "description": "Puts together a thumbnail, cover or icon from renders of the project: background with rays, light or a picture, subjects cut out with an outline and a glow, large outlined words, labels, arrows and sparkles. Eight templates give every part its place; change what you like. It measures the result at the size at which people see it in a list: words too small or hard to read, over a face, at the edge or cut off, too many words, a subject that is too small or soft.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For the page of a game, a video or a post. First render the subject with forge_render_preview (transparent=true, look 'hero', 900 pixels or more, turn 20 to 35, an expressive clip), then make this, read the findings and make it again.\nReturns: The picture, a second one that shows it small on a light and a dark page, the findings, and where every part is.",
+    "input_schema": {
+      "$defs": {
+        "PosterBack": {
+          "additionalProperties": false,
+          "properties": {
+            "blur": {
+              "default": 0.0,
+              "description": "For a picture; 0.01 keeps eyes on the subject.",
+              "maximum": 0.1,
+              "minimum": 0,
+              "title": "Blur",
+              "type": "number"
+            },
+            "color": {
+              "anyOf": [
+                {
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "At the top, in the middle, or the left half.",
+              "title": "Color"
+            },
+            "dark": {
+              "default": 0.0,
+              "description": "Darker, so that words stand out.",
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Dark",
+              "type": "number"
+            },
+            "kind": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "rays",
+                    "gradient",
+                    "split",
+                    "bokeh",
+                    "halftone",
+                    "speed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "rays, gradient (light in the middle), split (two halves), bokeh, halftone or speed.",
+              "title": "Kind"
+            },
+            "picture": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "A render or picture of the project that fills everything instead.",
+              "title": "Picture"
+            },
+            "second_color": {
+              "anyOf": [
+                {
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "At the bottom, outside, or the right half.",
+              "title": "Second Color"
+            }
+          },
+          "title": "PosterBack",
+          "type": "object"
+        },
+        "PosterMark": {
+          "additionalProperties": false,
+          "properties": {
+            "color": {
+              "default": "#FFD91F",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "title": "Color",
+              "type": "string"
+            },
+            "kind": {
+              "description": "arrow (from x, y to to_x, to_y), circle, burst, or an icon by its name.",
+              "enum": [
+                "arrow",
+                "circle",
+                "burst",
+                "close",
+                "check",
+                "plus",
+                "minus",
+                "arrow_left",
+                "arrow_right",
+                "arrow_up",
+                "arrow_down",
+                "play",
+                "pause",
+                "menu",
+                "settings",
+                "home",
+                "heart",
+                "star",
+                "coin",
+                "gem",
+                "lock",
+                "unlock",
+                "bag",
+                "cart",
+                "sword",
+                "shield",
+                "trophy",
+                "gift",
+                "clock",
+                "bolt",
+                "search",
+                "sound_on",
+                "sound_off",
+                "music",
+                "person",
+                "friends",
+                "map",
+                "quest",
+                "egg",
+                "paw",
+                "trash",
+                "edit",
+                "info",
+                "warning",
+                "sparkles",
+                "skull",
+                "potion",
+                "leaf",
+                "fire",
+                "chat",
+                "crown",
+                "bell",
+                "camera"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "size": {
+              "default": 0.2,
+              "description": "Part of the picture's height.",
+              "exclusiveMinimum": 0.01,
+              "maximum": 2,
+              "title": "Size",
+              "type": "number"
+            },
+            "to_x": {
+              "default": 0.5,
+              "maximum": 1.5,
+              "minimum": -0.5,
+              "title": "To X",
+              "type": "number"
+            },
+            "to_y": {
+              "default": 0.5,
+              "maximum": 1.5,
+              "minimum": -0.5,
+              "title": "To Y",
+              "type": "number"
+            },
+            "x": {
+              "maximum": 1.5,
+              "minimum": -0.5,
+              "title": "X",
+              "type": "number"
+            },
+            "y": {
+              "maximum": 1.5,
+              "minimum": -0.5,
+              "title": "Y",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "x",
+            "y"
+          ],
+          "title": "PosterMark",
+          "type": "object"
+        },
+        "PosterSubject": {
+          "additionalProperties": false,
+          "description": "What is left out comes from the template's place for it.",
+          "properties": {
+            "flip": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Mirror it, so that it looks into the picture.",
+              "title": "Flip"
+            },
+            "front": {
+              "default": false,
+              "description": "In front of the words.",
+              "title": "Front",
+              "type": "boolean"
+            },
+            "glow": {
+              "anyOf": [
+                {
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "type": "string"
+                },
+                {
+                  "const": "none",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Light behind it.",
+              "title": "Glow"
+            },
+            "height": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0.02,
+                  "maximum": 3,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Part of the picture's height. More than 1 cuts it on purpose, such as only a face.",
+              "title": "Height"
+            },
+            "opacity": {
+              "default": 1.0,
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Opacity",
+              "type": "number"
+            },
+            "outline": {
+              "anyOf": [
+                {
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "type": "string"
+                },
+                {
+                  "const": "none",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Line around it. White is usual; 'none' for no line.",
+              "title": "Outline"
+            },
+            "picture": {
+              "description": "Name of a render, sprite or picture of the project. Render it with transparent=true, look 'hero' and at least 900 pixels high.",
+              "maxLength": 80,
+              "title": "Picture",
+              "type": "string"
+            },
+            "tilt": {
+              "anyOf": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Degrees to the left.",
+              "title": "Tilt"
+            },
+            "x": {
+              "anyOf": [
+                {
+                  "maximum": 1.5,
+                  "minimum": -0.5,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Its middle, from 0 (left) to 1 (right).",
+              "title": "X"
+            },
+            "y": {
+              "anyOf": [
+                {
+                  "maximum": 1.5,
+                  "minimum": -0.5,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Its middle, from 0 (top) to 1 (bottom).",
+              "title": "Y"
+            }
+          },
+          "required": [
+            "picture"
+          ],
+          "title": "PosterSubject",
+          "type": "object"
+        },
+        "PosterText": {
+          "additionalProperties": false,
+          "properties": {
+            "box": {
+              "anyOf": [
+                {
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "type": "string"
+                },
+                {
+                  "const": "none",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "A filled label behind it.",
+              "title": "Box"
+            },
+            "color": {
+              "anyOf": [
+                {
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Color"
+            },
+            "font": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "Fredoka",
+                    "LilitaOne",
+                    "Bungee",
+                    "RussoOne",
+                    "Cinzel",
+                    "PressStart2P",
+                    "Creepster",
+                    "Inter"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "LilitaOne and Bungee are loud, RussoOne technical, Cinzel old, Creepster scary.",
+              "title": "Font"
+            },
+            "low_color": {
+              "anyOf": [
+                {
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "type": "string"
+                },
+                {
+                  "const": "none",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The colour runs into this one at the bottom.",
+              "title": "Low Color"
+            },
+            "outline": {
+              "anyOf": [
+                {
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "type": "string"
+                },
+                {
+                  "const": "none",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Outline"
+            },
+            "role": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "title",
+                    "label",
+                    "vs"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Which place of the template it takes. Left out: the next one.",
+              "title": "Role"
+            },
+            "size": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0.02,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Height of its letters as part of the picture's height; 0.15 to 0.25 for the main word.",
+              "title": "Size"
+            },
+            "text": {
+              "description": "1 to 4 words. A line break is kept.",
+              "maxLength": 80,
+              "minLength": 1,
+              "title": "Text",
+              "type": "string"
+            },
+            "tilt": {
+              "anyOf": [
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Tilt"
+            },
+            "width": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0.05,
+                  "maximum": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Part of the picture's width that it may use; it breaks into lines or gets smaller.",
+              "title": "Width"
+            },
+            "x": {
+              "anyOf": [
+                {
+                  "maximum": 1.5,
+                  "minimum": -0.5,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Its middle, from 0 to 1.",
+              "title": "X"
+            },
+            "y": {
+              "anyOf": [
+                {
+                  "maximum": 1.5,
+                  "minimum": -0.5,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Its middle, from 0 to 1.",
+              "title": "Y"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "title": "PosterText",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "background": {
+          "$ref": "#/$defs/PosterBack",
+          "description": "Left out: the template's."
+        },
+        "effects": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "sparkles",
+                  "embers",
+                  "snow",
+                  "confetti"
+                ],
+                "type": "string"
+              },
+              "maxItems": 4,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Instead of the template's; [] for none.",
+          "title": "Effects"
+        },
+        "format": {
+          "default": "roblox",
+          "description": "roblox 1920x1080 (game page), roblox_icon 512x512, youtube 1280x720, square 1080, vertical 1080x1920, banner 1500x500.",
+          "enum": [
+            "roblox",
+            "roblox_icon",
+            "youtube",
+            "square",
+            "vertical",
+            "banner"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "marks": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/PosterMark"
+              },
+              "maxItems": 12,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Instead of the template's.",
+          "title": "Marks"
+        },
+        "name": {
+          "description": "Name of the file.",
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "seed": {
+          "default": 1,
+          "description": "Another number, other sparkles.",
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "subjects": {
+          "description": "Who is in it: names of renders with a transparent background. The first is the largest.",
+          "items": {
+            "$ref": "#/$defs/PosterSubject"
+          },
+          "maxItems": 8,
+          "title": "Subjects",
+          "type": "array"
+        },
+        "subtitle": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A small label, such as UPDATE 2.",
+          "title": "Subtitle"
+        },
+        "template": {
+          "default": "hero",
+          "description": "hero: one subject, big words. versus: two halves and VS. update: subject beside NEW. before_after: small and grey to large and bright with an arrow. reward: gold and confetti. scene: a picture of the map behind it. horror. icon: one face, no words.",
+          "enum": [
+            "hero",
+            "versus",
+            "update",
+            "before_after",
+            "reward",
+            "scene",
+            "horror",
+            "icon"
+          ],
+          "title": "Template",
+          "type": "string"
+        },
+        "texts": {
+          "description": "More words, or the title and the label with other settings: they take the template's places in order.",
+          "items": {
+            "$ref": "#/$defs/PosterText"
+          },
+          "maxItems": 8,
+          "title": "Texts",
+          "type": "array"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The large words, 1 to 4 of them.",
+          "title": "Title"
+        },
+        "vignette": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Dark corners.",
+          "title": "Vignette"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "CreateThumbnailInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "5c8dfae5487e8f489f7d09afd371dd55eaa29880cb41b35ab99f6e17e87aea16"
+  },
   "forge_create_ui_kit": {
     "annotations": {
       "destructive_hint": false,
@@ -5945,6 +6655,521 @@
       "type": "object"
     },
     "output_schema_sha256": "f0128153015cd6be2fa3e303e1e3a167ef64dc1575c366064a8d1fa786835dc1"
+  },
+  "forge_edit_video": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Edit a video"
+    },
+    "description": "Puts a film together from shots, renders, pictures and title cards of the project: cuts, fades, slow moves over pictures, captions that suit the shape of the film, music that fades out and sounds at the right second. It measures what loses people: captions too short to read or too small on a phone, a slow start, soft or cut off pictures, black moments, no sound.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For a trailer, a short or a devlog, when the shots, the pictures and the tune are there. Read the findings, look at the sheet and make it again.\nReturns: The video with facts read back from the file, when each scene starts and ends, the findings, and a sheet with a moment of every scene.",
+    "input_schema": {
+      "$defs": {
+        "Caption": {
+          "additionalProperties": false,
+          "properties": {
+            "color": {
+              "default": "#FFFFFF",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "title": "Color",
+              "type": "string"
+            },
+            "place": {
+              "default": "bottom",
+              "enum": [
+                "top",
+                "middle",
+                "bottom"
+              ],
+              "title": "Place",
+              "type": "string"
+            },
+            "size": {
+              "anyOf": [
+                {
+                  "maximum": 0.5,
+                  "minimum": 0.02,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Height of the letters as part of the shorter side.",
+              "title": "Size"
+            },
+            "style": {
+              "default": "bold",
+              "description": "bold: large with an outline. box: on a dark label. plain: small and quiet.",
+              "enum": [
+                "bold",
+                "box",
+                "plain"
+              ],
+              "title": "Style",
+              "type": "string"
+            },
+            "text": {
+              "description": "Up to 6 words are read at a glance.",
+              "maxLength": 120,
+              "minLength": 1,
+              "title": "Text",
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "title": "Caption",
+          "type": "object"
+        },
+        "FilmScene": {
+          "additionalProperties": false,
+          "description": "A shot, a picture or a title card.",
+          "properties": {
+            "caption": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Caption"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Shown while the scene lasts."
+            },
+            "card": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/TitleCard"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Words on a background instead of a source."
+            },
+            "fit": {
+              "default": "cover",
+              "description": "cover cuts the edges, contain adds black.",
+              "enum": [
+                "cover",
+                "contain"
+              ],
+              "title": "Fit",
+              "type": "string"
+            },
+            "kind": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "video",
+                    "picture"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Only if both have the name.",
+              "title": "Kind"
+            },
+            "move": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "none",
+                    "zoom_in",
+                    "zoom_out",
+                    "left",
+                    "right",
+                    "up",
+                    "down"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Slow move over a picture (zoom_in unless you say so) or a video (none).",
+              "title": "Move"
+            },
+            "seconds": {
+              "anyOf": [
+                {
+                  "maximum": 120,
+                  "minimum": 0.2,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Left out: all of a video, 3 for a picture, 2.5 for a card.",
+              "title": "Seconds"
+            },
+            "skip": {
+              "default": 0.0,
+              "description": "Leave out this much at the start of a video.",
+              "maximum": 600,
+              "minimum": 0,
+              "title": "Skip",
+              "type": "number"
+            },
+            "sound": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "A sound of the project, at the start of the scene.",
+              "title": "Sound"
+            },
+            "source": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Name of a video, render or picture of the project.",
+              "title": "Source"
+            },
+            "transition": {
+              "default": "cut",
+              "description": "From the scene before: fade mixes both, dip goes through black.",
+              "enum": [
+                "cut",
+                "fade",
+                "dip"
+              ],
+              "title": "Transition",
+              "type": "string"
+            },
+            "transition_s": {
+              "default": 0.4,
+              "maximum": 3,
+              "minimum": 0.05,
+              "title": "Transition S",
+              "type": "number"
+            }
+          },
+          "title": "FilmScene",
+          "type": "object"
+        },
+        "FilmSound": {
+          "additionalProperties": false,
+          "properties": {
+            "fade_in": {
+              "default": 0.0,
+              "maximum": 30,
+              "minimum": 0,
+              "title": "Fade In",
+              "type": "number"
+            },
+            "fade_out": {
+              "default": 0.0,
+              "maximum": 30,
+              "minimum": 0,
+              "title": "Fade Out",
+              "type": "number"
+            },
+            "name": {
+              "maxLength": 80,
+              "minLength": 1,
+              "title": "Name",
+              "type": "string"
+            },
+            "skip": {
+              "default": 0.0,
+              "maximum": 600,
+              "minimum": 0,
+              "title": "Skip",
+              "type": "number"
+            },
+            "start": {
+              "default": 0.0,
+              "maximum": 600,
+              "minimum": 0,
+              "title": "Start",
+              "type": "number"
+            },
+            "volume": {
+              "default": 1.0,
+              "maximum": 2,
+              "minimum": 0,
+              "title": "Volume",
+              "type": "number"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "title": "FilmSound",
+          "type": "object"
+        },
+        "TimedCaption": {
+          "additionalProperties": false,
+          "properties": {
+            "color": {
+              "default": "#FFFFFF",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "title": "Color",
+              "type": "string"
+            },
+            "end": {
+              "exclusiveMinimum": 0,
+              "maximum": 600,
+              "title": "End",
+              "type": "number"
+            },
+            "place": {
+              "default": "bottom",
+              "enum": [
+                "top",
+                "middle",
+                "bottom"
+              ],
+              "title": "Place",
+              "type": "string"
+            },
+            "size": {
+              "anyOf": [
+                {
+                  "maximum": 0.5,
+                  "minimum": 0.02,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Height of the letters as part of the shorter side.",
+              "title": "Size"
+            },
+            "start": {
+              "description": "Second of the film.",
+              "maximum": 600,
+              "minimum": 0,
+              "title": "Start",
+              "type": "number"
+            },
+            "style": {
+              "default": "bold",
+              "description": "bold: large with an outline. box: on a dark label. plain: small and quiet.",
+              "enum": [
+                "bold",
+                "box",
+                "plain"
+              ],
+              "title": "Style",
+              "type": "string"
+            },
+            "text": {
+              "description": "Up to 6 words are read at a glance.",
+              "maxLength": 120,
+              "minLength": 1,
+              "title": "Text",
+              "type": "string"
+            }
+          },
+          "required": [
+            "text",
+            "start",
+            "end"
+          ],
+          "title": "TimedCaption",
+          "type": "object"
+        },
+        "TitleCard": {
+          "additionalProperties": false,
+          "properties": {
+            "background": {
+              "default": "gradient",
+              "enum": [
+                "rays",
+                "gradient",
+                "split",
+                "bokeh",
+                "halftone",
+                "speed"
+              ],
+              "title": "Background",
+              "type": "string"
+            },
+            "color": {
+              "default": "#1B2350",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "title": "Color",
+              "type": "string"
+            },
+            "second_color": {
+              "default": "#070A1C",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "title": "Second Color",
+              "type": "string"
+            },
+            "subtitle": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Subtitle"
+            },
+            "text_color": {
+              "default": "#FFFFFF",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "title": "Text Color",
+              "type": "string"
+            },
+            "title": {
+              "maxLength": 60,
+              "minLength": 1,
+              "title": "Title",
+              "type": "string"
+            }
+          },
+          "required": [
+            "title"
+          ],
+          "title": "TitleCard",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "captions": {
+          "description": "At times of your own, over the scenes.",
+          "items": {
+            "$ref": "#/$defs/TimedCaption"
+          },
+          "maxItems": 60,
+          "title": "Captions",
+          "type": "array"
+        },
+        "music": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FilmSound"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A tune of the project. It fades out at the end by itself."
+        },
+        "name": {
+          "description": "Name of the film.",
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "quality": {
+          "default": "high",
+          "description": "Shorter side: draft 180, normal 360, high 720, full 1080 pixels.",
+          "enum": [
+            "draft",
+            "normal",
+            "high",
+            "full"
+          ],
+          "title": "Quality",
+          "type": "string"
+        },
+        "rate": {
+          "default": 30,
+          "description": "Frames in a second.",
+          "enum": [
+            24,
+            30,
+            60
+          ],
+          "title": "Rate",
+          "type": "integer"
+        },
+        "scenes": {
+          "description": "In order. The best moment first, the title last.",
+          "items": {
+            "$ref": "#/$defs/FilmScene"
+          },
+          "maxItems": 40,
+          "minItems": 1,
+          "title": "Scenes",
+          "type": "array"
+        },
+        "shape": {
+          "default": "wide",
+          "description": "wide for YouTube and game pages, vertical for Shorts, Reels and TikTok, square.",
+          "enum": [
+            "wide",
+            "vertical",
+            "square"
+          ],
+          "title": "Shape",
+          "type": "string"
+        },
+        "sounds": {
+          "description": "Sounds at seconds of your own.",
+          "items": {
+            "$ref": "#/$defs/FilmSound"
+          },
+          "maxItems": 20,
+          "title": "Sounds",
+          "type": "array"
+        },
+        "timeout_s": {
+          "default": 600.0,
+          "description": "How long to wait when wait=true.",
+          "exclusiveMinimum": 0,
+          "maximum": 3600,
+          "title": "Timeout S",
+          "type": "number"
+        },
+        "wait": {
+          "default": true,
+          "description": "false returns a job_id immediately.",
+          "title": "Wait",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "scenes"
+      ],
+      "title": "EditVideoInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "79f4c81e1353696a82c60f92a6709a5726c9a66c2c8eb14a3a014551a90ae243"
   },
   "forge_explain_tool": {
     "annotations": {
@@ -7523,6 +8748,12 @@
           "default": "cycles_cpu",
           "description": "'cycles_cpu' works everywhere (default). 'workbench' is fast but needs OpenGL (a display or Xvfb on headless Linux). 'eevee' needs OpenGL and is slow on software GL."
         },
+        "floor": {
+          "default": false,
+          "description": "Catch the shadow on an invisible floor (cycles_cpu).",
+          "title": "Floor",
+          "type": "boolean"
+        },
         "height": {
           "default": 512,
           "description": "Pixels.",
@@ -7530,6 +8761,31 @@
           "minimum": 16,
           "title": "Height",
           "type": "integer"
+        },
+        "lens": {
+          "default": 50.0,
+          "description": "Focal length in mm. 24 exaggerates depth, 85 flattens it.",
+          "maximum": 300,
+          "minimum": 8,
+          "title": "Lens",
+          "type": "number"
+        },
+        "look": {
+          "default": "plain",
+          "description": "Light and background: plain (neutral, for checking), studio, hero (warm front, blue and pink edges; for covers), day, sunset, night, horror, neon, or scene (the project's own lights and world).",
+          "enum": [
+            "plain",
+            "studio",
+            "hero",
+            "day",
+            "sunset",
+            "night",
+            "horror",
+            "neon",
+            "scene"
+          ],
+          "title": "Look",
+          "type": "string"
         },
         "name": {
           "anyOf": [
@@ -7562,6 +8818,21 @@
           "description": "Frame only these objects (default: everything).",
           "title": "Objects"
         },
+        "rise": {
+          "anyOf": [
+            {
+              "maximum": 89,
+              "minimum": -89,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Camera height in degrees: 0 level, 15 usual, 35 for maps, -15 from below makes it look big.",
+          "title": "Rise"
+        },
         "samples": {
           "default": 16,
           "description": "Path-tracing samples (cycles_cpu only). 16 = quick preview.",
@@ -7569,6 +8840,14 @@
           "minimum": 1,
           "title": "Samples",
           "type": "integer"
+        },
+        "tilt": {
+          "default": 0.0,
+          "description": "Leans the horizon; 5 to 12 adds energy.",
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Tilt",
+          "type": "number"
         },
         "timeout_s": {
           "default": 120.0,
@@ -7583,6 +8862,21 @@
           "description": "Transparent background (PNG alpha).",
           "title": "Transparent",
           "type": "boolean"
+        },
+        "turn": {
+          "anyOf": [
+            {
+              "maximum": 360,
+              "minimum": -360,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Camera around the subject, in degrees, instead of view: 0 front, 90 its left side, 180 back. 20 to 40 suits portraits.",
+          "title": "Turn"
         },
         "view": {
           "$ref": "#/$defs/RenderView",
@@ -7602,12 +8896,281 @@
           "minimum": 16,
           "title": "Width",
           "type": "integer"
+        },
+        "zoom": {
+          "default": 1.0,
+          "description": "2 is half as far away.",
+          "maximum": 20,
+          "minimum": 0.1,
+          "title": "Zoom",
+          "type": "number"
         }
       },
       "title": "RenderPreviewInput",
       "type": "object"
     },
     "output_schema_sha256": "73b0a9256d4f09ce70607f272c96c8593fb64ada121446d3b8e9581a9f59508e"
+  },
+  "forge_render_video": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Film a shot"
+    },
+    "description": "Films the scene or some objects as an MP4: the camera goes around, closer, away, sideways, up, over a map, with a moving object, or shakes, while animation clips play. Eight kinds of light, wide, vertical or square. It is rendered frame by frame on the processor unless a graphics card is there, so it can take minutes; it says how long is left and can be cancelled.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For a turntable, a trailer or to judge an animation in motion. Start with quality 'draft' and rate 12, look at the pictures it returns, then film it well. Then forge_edit_video.\nReturns: The video with facts read back from the file, and a sheet of six moments of it to look at.",
+    "input_schema": {
+      "$defs": {
+        "RenderEngine": {
+          "enum": [
+            "cycles_cpu",
+            "workbench",
+            "eevee"
+          ],
+          "title": "RenderEngine",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "anyOf": [
+            {
+              "maximum": 720,
+              "minimum": -720,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Degrees for orbit (360), rise (55) and follow (0); times closer for push_in and pull_out (1.7); part of the distance for slide (0.5), of the size for flyover (1.1), of shaking (0.012).",
+          "title": "Amount"
+        },
+        "clips": {
+          "description": "Animation clips that play, one for each object (names: forge_list_animations). Loops repeat until the end.",
+          "items": {
+            "maxLength": 63,
+            "type": "string"
+          },
+          "maxItems": 50,
+          "title": "Clips",
+          "type": "array"
+        },
+        "ease": {
+          "default": false,
+          "description": "Soft start and end for orbit and flyover. The others have it.",
+          "title": "Ease",
+          "type": "boolean"
+        },
+        "engine": {
+          "$ref": "#/$defs/RenderEngine",
+          "default": "cycles_cpu",
+          "description": "'eevee' is many times faster but needs a graphics card or a display."
+        },
+        "floor": {
+          "default": true,
+          "description": "A shadow on the ground. Leave out for maps.",
+          "title": "Floor",
+          "type": "boolean"
+        },
+        "follow": {
+          "anyOf": [
+            {
+              "maxLength": 63,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The object for the move 'follow'.",
+          "title": "Follow"
+        },
+        "lens": {
+          "default": 50.0,
+          "description": "24 is dramatic, 85 is calm.",
+          "maximum": 300,
+          "minimum": 8,
+          "title": "Lens",
+          "type": "number"
+        },
+        "look": {
+          "default": "studio",
+          "description": "Light and background, as in forge_render_preview.",
+          "enum": [
+            "plain",
+            "studio",
+            "hero",
+            "day",
+            "sunset",
+            "night",
+            "horror",
+            "neon",
+            "scene"
+          ],
+          "title": "Look",
+          "type": "string"
+        },
+        "max_minutes": {
+          "default": 30.0,
+          "description": "It gives up after three frames if it would take longer.",
+          "exclusiveMinimum": 0,
+          "maximum": 720,
+          "title": "Max Minutes",
+          "type": "number"
+        },
+        "move": {
+          "default": "orbit",
+          "description": "What the camera does. orbit: around it (loops when amount is 360). push_in: closer, for tension. pull_out: reveals. slide: sideways, for depth. rise: up. flyover: over a map. follow: stays with a moving object. shake: a hit that dies away. still.",
+          "enum": [
+            "still",
+            "orbit",
+            "push_in",
+            "pull_out",
+            "slide",
+            "rise",
+            "flyover",
+            "follow",
+            "shake"
+          ],
+          "title": "Move",
+          "type": "string"
+        },
+        "name": {
+          "description": "Name of the shot, such as 'hero_orbit'.",
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "objects": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 1000,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Frame only these.",
+          "title": "Objects"
+        },
+        "quality": {
+          "default": "normal",
+          "description": "Shorter side: draft 180, normal 360, high 720, full 1080 pixels. A frame takes about 0.7 s, 3 s, 10 s and 20 s on four processor cores. Look at a draft first.",
+          "enum": [
+            "draft",
+            "normal",
+            "high",
+            "full"
+          ],
+          "title": "Quality",
+          "type": "string"
+        },
+        "rate": {
+          "default": 24,
+          "description": "Frames in a second. 24 for films, 12 for a draft.",
+          "enum": [
+            8,
+            12,
+            15,
+            24,
+            30,
+            60
+          ],
+          "title": "Rate",
+          "type": "integer"
+        },
+        "rise": {
+          "default": 12.0,
+          "description": "Height of the camera in degrees; -10 makes it look big.",
+          "maximum": 89,
+          "minimum": -89,
+          "title": "Rise",
+          "type": "number"
+        },
+        "samples": {
+          "default": 6,
+          "description": "6 with noise removal is enough for most shots.",
+          "maximum": 1024,
+          "minimum": 1,
+          "title": "Samples",
+          "type": "integer"
+        },
+        "seconds": {
+          "default": 3.0,
+          "description": "2 to 4 is a usual shot of a trailer.",
+          "maximum": 60,
+          "minimum": 0.2,
+          "title": "Seconds",
+          "type": "number"
+        },
+        "shape": {
+          "default": "wide",
+          "description": "wide 16:9, vertical 9:16 or square.",
+          "enum": [
+            "wide",
+            "vertical",
+            "square"
+          ],
+          "title": "Shape",
+          "type": "string"
+        },
+        "tilt": {
+          "default": 0.0,
+          "description": "Leans the camera to a side, in degrees.",
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Tilt",
+          "type": "number"
+        },
+        "timeout_s": {
+          "default": 600.0,
+          "description": "How long to wait when wait=true.",
+          "exclusiveMinimum": 0,
+          "maximum": 3600,
+          "title": "Timeout S",
+          "type": "number"
+        },
+        "turn": {
+          "default": 30.0,
+          "description": "Where the camera starts: 0 front, 90 its left side.",
+          "maximum": 360,
+          "minimum": -360,
+          "title": "Turn",
+          "type": "number"
+        },
+        "wait": {
+          "default": true,
+          "description": "false returns a job_id immediately; better for long shots.",
+          "title": "Wait",
+          "type": "boolean"
+        },
+        "zoom": {
+          "default": 1.0,
+          "description": "Above 1 is closer.",
+          "maximum": 20,
+          "minimum": 0.1,
+          "title": "Zoom",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "RenderVideoInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "79f4c81e1353696a82c60f92a6709a5726c9a66c2c8eb14a3a014551a90ae243"
   },
   "forge_restore_snapshot": {
     "annotations": {

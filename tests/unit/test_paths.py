@@ -130,6 +130,12 @@ def test_sanitize_filename_avoids_windows_reserved_names(name: str) -> None:
 def test_slugify() -> None:
     assert slugify("Sci-Fi Props!! 2") == "sci-fi-props-2"
     assert slugify("###") == "project"
+    assert slugify("Poção de Ação") == "pocao-de-acao"
+
+
+def test_accents_go_but_their_letters_stay() -> None:
+    assert sanitize_filename("Órbita da raposa") == "Orbita_da_raposa"
+    assert sanitize_filename("Coração é ñandú") == "Coracao_e_nandu"
 
 
 def test_versioned_path_never_overwrites(tmp_path: Path) -> None:

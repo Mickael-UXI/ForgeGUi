@@ -73,6 +73,8 @@ class Toolbox:
         self.on_extra_change: Callable[[], None] = lambda: None
         self.on_export: Callable[[], None] = lambda: None
         self.on_media: Callable[[], None] = lambda: None  # a sound or a picture was made
+        # How far a button's work is: the tool, a part from 0 to 1, and words.
+        self.on_progress: Callable[[str, float, str], None] = lambda *_: None
 
     @property
     def _image_folder(self) -> Path:
@@ -114,7 +116,8 @@ class Toolbox:
             return ToolOutcome(f"{exc.message} {exc.hint or ''}".strip(), ok=False)
 
         risk = risk_of(definition)
-        changed = self._changed_by(definition) if extra is None else self.on_extra_change
+        own = extra is not None and extra.group != "media"
+        changed = self.on_extra_change if own else self._changed_by(definition)
         action = ActionPart(
             id=new_ulid(), tool=definition.name, title=definition.title, risk=risk,
             arguments=_shorten(
@@ -243,7 +246,11 @@ class Toolbox:
         if definition is None or definition.name == DISPATCHER:
             raise ToolNotFound(f"There is no tool {_shorten(name, 80)!r}.")
         params = parse_arguments(definition, arguments)
-        result = await run_tool(definition, self.app, params, client=USER)
+
+        async def report(part: float, words: str) -> None:
+            self.on_progress(name, part, words)
+
+        result = await run_tool(definition, self.app, params, report, client=USER)
         if risk_of(definition) != "read":
             self._changed_by(definition)()
         if result.ok and definition.name.startswith("forge_export"):

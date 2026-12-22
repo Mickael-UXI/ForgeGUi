@@ -57,7 +57,11 @@ async def create_ui_screen(
     (file, artifacts, warnings), it = await app.media.ui_screen(params)
     findings, places = it.findings, it.places
     wrong = sum(f.level == "wrong" for f in findings)
-    state = f"{wrong} things are wrong" if wrong else "nothing is wrong"
+    state = (
+        f"{wrong} {'thing is' if wrong == 1 else 'things are'} wrong"
+        if wrong
+        else "nothing is wrong"
+    )
     if len(findings) > wrong:
         state += f", {len(findings) - wrong} worth a look"
     return ToolOutput(

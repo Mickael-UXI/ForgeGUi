@@ -56,6 +56,7 @@ class RenderService:
             "view": params.view.value,
             "objects": params.objects,
             "transparent": params.transparent,
+            **params.model_dump(include={"look", "turn", "rise", "zoom", "lens", "tilt", "floor"}),
         }
         asked = {**payload, "clip": params.clip, "clip_time": params.clip_time}
 

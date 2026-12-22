@@ -29,6 +29,7 @@ from forge_studio.models.media import (
     MediaFile,
     MediaList,
 )
+from forge_studio.models.picture import CreateThumbnailInput
 from forge_studio.models.ui import CreateUiKitInput, CreateUiScreenInput
 from forge_studio.security.paths import (
     atomic_write_bytes,
@@ -37,7 +38,7 @@ from forge_studio.security.paths import (
     sha256_file,
     versioned_path,
 )
-from forge_studio.services import audio_making, ui_making
+from forge_studio.services import audio_making, poster_making, ui_making
 from forge_studio.services.project_service import ProjectService
 
 SUFFIX: dict[Kind, str] = {
@@ -160,10 +161,12 @@ class MediaService:
         if project is None or kind not in SUFFIX or Path(name).name != name:
             raise NotFound("There is no such file.")
         folder = self._projects.manager.directory(project) / "media" / kind
-        path = self._projects.policy.resolve(folder / (name + SUFFIX[kind]), within=folder)
-        if not path.is_file():
-            raise NotFound("There is no such file.")
-        return path
+        # As it is called now, or as it was asked for: 'Órbita' was saved as 'Orbita'.
+        for stem in (name, sanitize_filename(name, fallback=kind)):
+            path = self._projects.policy.resolve(folder / (stem + SUFFIX[kind]), within=folder)
+            if path.is_file():
+                return path
+        raise NotFound("There is no such file.")
 
     def throw_away(self, kind: str, name: str) -> None:
         """Into the project's bin, with its recipe. Nothing is deleted for good."""
@@ -230,6 +233,15 @@ class MediaService:
         it, info, files = await asyncio.to_thread(ui_making.made, params, self.picture)
         return await self.keep("ui", params.name, draw.png(it.drawn), info, files), it
 
+    async def thumbnail(self, params: CreateThumbnailInput) -> tuple[Made, poster_making.Made]:
+        it = await asyncio.to_thread(poster_making.made, params, self.picture)
+        info = {
+            **params.model_dump(mode="json", exclude={"name"}, exclude_none=True),
+            "width": it.picture.shape[1], "height": it.picture.shape[0],
+        }  # fmt: skip
+        beside = {"checks.png": draw.png(it.small)}
+        return await self.keep("picture", params.name, draw.png(it.picture), info, beside), it
+
     def recipe_of_screen(self, name: str) -> dict[str, Any]:
         """All parts of a screen that was made before, to go on with it."""
         path = self.find("ui", name).with_suffix(".files") / "screen.json"
@@ -238,24 +250,47 @@ class MediaService:
         except (OSError, ValueError) as exc:
             raise NotFound(f"'{name}' is not a screen.") from exc
 
-    def picture(self, name: str) -> draw.Pixels:
-        """A picture of the project by its name, whatever kind it is. Sheets give their first frame."""
+    def picture_file(self, name: str) -> Path:
+        """A picture of the project by its name, whatever kind it is. Renders are found too."""
         kinds: tuple[Kind, ...] = ("picture", "sprite", "vfx", "ui")
         for kind in kinds:
             try:
-                path = self.find(kind, name)
+                return self.find(kind, name)
             except NotFound:
                 continue
-            pixels = draw.opened(path)
-            try:
-                info = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
-                return pixels[: int(info["frame_height"]), : int(info["frame_width"])]
-            except (OSError, ValueError, KeyError):
-                return pixels
+        project = self._projects.active
+        if project is not None and Path(name).name == name:
+            folder = self._projects.manager.directory(project) / "renders"
+            for stem in (name, sanitize_filename(name)):
+                path = self._projects.policy.resolve(folder / f"{stem}.png", within=folder)
+                if path.is_file():
+                    return path
         raise NotFound(
             f"The project has no picture called '{name}'.",
-            hint="forge_list_media shows the names. Use the name without its ending.",
+            hint="forge_list_media shows the names; a render has the name it was made with. Leave out the ending.",
         )
+
+    def picture_names(self) -> list[str]:
+        """Pictures, sprites and renders of the project, newest first, each name once."""
+        project = self._projects.active
+        if project is None:
+            return []
+        root = self._projects.manager.directory(project)
+        folders = [root / "media" / k for k in ("picture", "sprite", "vfx", "ui")] + [
+            root / "renders"
+        ]
+        found = [(p.stat().st_mtime, p.stem) for f in folders for p in f.glob("*.png")]
+        return list(dict.fromkeys(name for _, name in sorted(found, reverse=True)))[:300]
+
+    def picture(self, name: str) -> draw.Pixels:
+        """Its pixels. Sheets give their first frame."""
+        path = self.picture_file(name)
+        pixels = draw.opened(path)
+        try:
+            info = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
+            return pixels[: int(info["frame_height"]), : int(info["frame_width"])]
+        except (OSError, ValueError, KeyError):
+            return pixels
 
     async def list(self, params: ListMediaInput) -> MediaList:
         project = self._projects.active

@@ -66,6 +66,7 @@ def test_every_word_of_a_tool_form_has_a_translation() -> None:
 SAME_WORDS = {
     "catmull clark", "srgb", "opengl", "directx", "orm", "png", "exr", "tga", "engine", "clip",
     "glb", "fbx", "obj", "stl", "json", "markdown", "cycles cpu", "workbench", "eevee",
+    "Bungee", "Cinzel", "Creepster", "Fredoka", "Inter", "LilitaOne", "PressStart2P", "RussoOne",
 }  # fmt: skip
 
 

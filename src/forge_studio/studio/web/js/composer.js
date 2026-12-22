@@ -133,9 +133,9 @@ export class Composer {
   modelButton() {
     if (this.to === "team" || this.to === "both") return null;
     const { accounts, preferences } = this.app.state;
-    if (!isReady(accounts, this.to)) return h("button", { class: "pick", onclick: () => this.app.openAccounts() }, h("span", {}, t("Connect {name}", { name: nameOf(this.to) })));
+    if (!isReady(accounts, this.to)) return h("button", { class: "pick yields", onclick: () => this.app.openAccounts() }, h("span", {}, t("Connect {name}", { name: nameOf(this.to) })));
     const now = this.modelOf(this.to);
-    return h("div", { class: "menu-holder" }, h("button", { class: "pick", "aria-label": t("Model"), "aria-haspopup": "true", "aria-expanded": "false", onclick: async (e) => {
+    return h("div", { class: "menu-holder yields" }, h("button", { class: "pick", "aria-label": t("Model"), "aria-haspopup": "true", "aria-expanded": "false", onclick: async (e) => {
       const button = e.currentTarget;
       const listed = await this.app.attempt(() => this.list(this.to));
       if (!listed || !button.isConnected) return;

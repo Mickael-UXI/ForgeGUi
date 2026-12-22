@@ -25,6 +25,7 @@ from forge_studio.services.render_service import RenderService
 from forge_studio.services.scene_service import SceneService
 from forge_studio.services.snapshot_service import SnapshotService
 from forge_studio.services.uv_service import UVService
+from forge_studio.services.video_service import VideoService
 from forge_studio.tools.registry import ToolCallEvent
 
 log = get_logger("context")
@@ -83,6 +84,7 @@ class AppContext:
         )
         self.baking = BakeService(self.backend, self.projects, self.jobs, self.limits, self.policy)
         self.render = RenderService(self.backend, self.projects, self.jobs, self.limits)
+        self.video = VideoService(self.backend, self.projects, self.media, self.jobs, self.limits)
         self.exports = ExportService(
             self.backend, self.projects, self.jobs, self.limits, self.store
         )

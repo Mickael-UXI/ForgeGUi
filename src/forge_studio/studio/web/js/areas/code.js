@@ -4,9 +4,10 @@ import { call, get, post } from "../api.js";
 import { CodeBox, languageOf } from "../codebox.js";
 import { askText, confirm, fill, h, icon, toast, toggleMenu } from "../dom.js";
 import { Tree, askForFolder, chooseFolder } from "../folder.js";
-import { t } from "../i18n.js";
+import { number, t } from "../i18n.js";
 
 const at = (name, what = "file") => `/api/folders/code/${what}?path=${encodeURIComponent(name)}`;
+const MOST = 6000; // characters of code that go into a message
 const nameOf = (path) => path.split("/").at(-1);
 
 export class Area {
@@ -18,6 +19,7 @@ export class Area {
     this.panes = [];
     this.side = 0; // the pane that is worked in
     this.tree = new Tree({ open: (path) => this.open(path), menu: (entry) => this.menu(entry) });
+    addEventListener("pointerup", () => { this.holding = false; });
     this.draw();
   }
 
@@ -66,10 +68,12 @@ export class Area {
 
   addPane() {
     const pane = { now: null, open: [] };
-    pane.box = new CodeBox({ save: () => this.save(), change: () => this.changed(pane), move: (line, column) => { pane.at = [line, column]; this.drawStatus(); } });
+    pane.box = new CodeBox({ save: () => this.save(), change: () => this.changed(pane), move: (line, column) => { pane.at = [line, column]; this.drawStatus(); },
+      mark: () => this.marked(pane), ask: () => pane.actions.querySelector("[aria-haspopup]")?.click() });
+    pane.box.view.scrollDOM.addEventListener("scroll", () => this.hideAsks(), { passive: true });
     pane.tabs = h("div", { class: "file-tabs", role: "tablist" });
     pane.none = h("div", { class: "nothing" }, h("p", { class: "dim" }, t("Open a file from the list on the left.")));
-    pane.el = h("div", { class: "pane", onfocusin: () => this.turn(pane), onpointerdown: () => this.turn(pane) }, h("header", {}, pane.tabs, pane.actions = h("div", { class: "row" })), pane.box.el, pane.none);
+    pane.el = h("div", { class: "pane", onfocusin: () => this.turn(pane), onpointerdown: () => { this.turn(pane); this.holding = true; } }, h("header", {}, pane.tabs, pane.actions = h("div", { class: "row" })), pane.box.el, pane.none);
     this.panes.push(pane);
     this.panesEl.append(pane.el);
     this.drawPane(pane);
@@ -96,7 +100,7 @@ export class Area {
     }));
     const button = (words, picture, onclick) => h("button", { class: "quiet square", title: words, "aria-label": words, onclick }, icon(picture));
     fill(pane.actions, ...[
-      pane.now && h("div", { class: "menu-holder" }, h("button", { class: "button", "aria-haspopup": "true", "aria-expanded": "false", onclick: (e) => this.actions(e.currentTarget, pane) }, icon("wand"), t("Ask"))),
+      pane.now && h("div", { class: "menu-holder" }, h("button", { class: "button", "aria-haspopup": "true", "aria-expanded": "false", onclick: (e) => this.actions(e.currentTarget, pane) }, icon("spark"), h("span", { class: "long" }, t("Code actions")))),
       pane.now && button(t("Find in this file"), "search", () => pane.box.find()),
       pane.now && button(t("Save"), "save", () => { this.turn(pane); this.save(); }),
       this.panes.length < 2 ? button(t("Two editors side by side"), "split", () => { this.addPane(); this.turn(this.panes[1]); this.panes.forEach((p) => this.drawPane(p)); })
@@ -276,13 +280,57 @@ export class Area {
 
   // --- the agents ---
 
-  actions(button, pane) {
+  /** What an agent can do with the marked code, or with the whole file. */
+  asks(pane) {
     const { text, from, to } = pane.box.chosen;
-    const where = text.trim() ? t("lines {from} to {to} of `{path}`", { from, to, path: pane.now }) : `\`${pane.now}\``;
-    const ask = (words, before) => h("button", { onclick: () => { this.app.talk = true; this.app.lay(); this.app.composer.write(t(before, { where })); } }, words);
-    toggleMenu(button, [
-      ask(t("Explain this"), "Explain what {where} does, in simple words."), ask(t("Look for mistakes"), "Look for mistakes in {where} and fix them."),
-      ask(t("Make it simpler"), "Make {where} simpler without changing what it does."), ask(t("Add comments"), "Add short comments to {where} where they help."), ask(t("Something else"), "About {where}: "),
-    ], { right: true });
+    const marked = text.trim() !== "";
+    const where = marked ? t("lines {from} to {to} of `{path}`", { from, to, path: pane.now }) : `\`${pane.now}\``;
+    // The code goes along: the agents may not be allowed to read the folder, or it is not saved yet.
+    const fence = "`".repeat(Math.max(3, ...[...text.matchAll(/`+/g)].map(([ticks]) => ticks.length + 1)));
+    const code = marked && text.length <= MOST ? `\n\n${fence}${(languageOf(pane.now) || "").toLowerCase()}\n${text}\n${fence}` : "";
+    const talk = () => { this.app.talk = true; this.app.lay(); };
+    const ask = (picture, words, before) => h("button", { onclick: () => { this.hideAsks(); talk(); this.app.composer.write(t(before, { where }) + code); } }, icon(picture), h("span", {}, t(words)));
+    return [
+      h("button", { onclick: () => { this.hideAsks(); talk(); this.app.composer.insert(marked ? `${where}:${code}\n` : where); } }, icon("chat"), h("span", {}, t("Put it into the message"))),
+      ask("help", "Explain this code", "Explain what {where} does, in simple words."),
+      ask("loop", "Suggest a refactoring", "Suggest how to restructure {where} without changing what it does. Show the new code and say why it is better."),
+      ask("check", "Review and correct this code", "Look for mistakes in {where} and fix them."),
+      ask("flask", "Propose tests for this code", "Propose tests for {where}: the usual cases, the edges and what must fail."),
+    ];
+  }
+
+  actions(button, pane) {
+    this.hideAsks();
+    toggleMenu(button, [this.counted(pane), ...this.asks(pane)].filter(Boolean), { right: true });
+  }
+
+  counted(pane) {
+    const { length } = pane.box.chosen.text;
+    return length > 0 && h("p", { class: "count" }, length === 1 ? t("1 character marked") : t("{n} characters marked", { n: number(length) }));
+  }
+
+  hideAsks() {
+    clearTimeout(this.marking);
+    this.asksEl?.remove();
+    this.asksEl = null;
+  }
+
+  /** A menu beside marked code, once the mouse or the keys rest. */
+  marked(pane) {
+    this.hideAsks();
+    if (pane.box.chosen.text.trim().length < 3) return;
+    this.marking = setTimeout(() => {
+      if (this.holding) return void this.marked(pane);
+      const place = pane.now && pane.box.el.matches(":focus-within") && pane.box.end;
+      if (!place) return;
+      this.asksEl = h("div", { class: "menu asks", role: "group", "aria-label": t("Code actions"), onkeydown: (e) => { if (e.key === "Escape") { this.hideAsks(); pane.box.focus(); } } }, this.counted(pane), this.asks(pane));
+      pane.el.append(this.asksEl);
+      const [box, own] = [pane.el.getBoundingClientRect(), this.asksEl.getBoundingClientRect()];
+      const above = place.top - box.top - own.height - 8;
+      const below = place.bottom - box.top + 8;
+      const top = (place.up && above > 44) || below + own.height > box.height ? Math.max(44, above) : below;
+      this.asksEl.style.top = `${top}px`;
+      this.asksEl.style.left = `${Math.max(8, Math.min(place.left - box.left + 12, box.width - own.width - 12))}px`;
+    }, 260);
   }
 }

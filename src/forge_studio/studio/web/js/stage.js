@@ -76,7 +76,8 @@ export class StageView {
     this.scene.add(this.key, this.key.target, this.floor, this.grid, this.marks);
     this.model = null;
     this.wear();
-    addEventListener("theme", () => { this.wear(); this.draw(); });
+    this.themed = () => { this.wear(); this.draw(); };
+    addEventListener("theme", this.themed);
     this.setFloor(new THREE.Box3(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 1, 1)));
 
     this.controls.addEventListener("change", () => this.draw());
@@ -87,9 +88,33 @@ export class StageView {
     this.handles.addEventListener("mouseUp", () => this.letGo());
     this.scene.add(this.handles.getHelper());
     this.clock = null; // {action, clip, playing}
-    new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
+    this.sized = new ResizeObserver(() => this.resize());
+    this.sized.observe(canvas.parentElement);
     this.watchClicks();
     this.resize();
+  }
+
+  /** For a view that is shown for a moment only. */
+  close() {
+    this.version++; // a model on its way is thrown away
+    this.pending ||= -1;
+    if (this.pending > 0) cancelAnimationFrame(this.pending);
+    removeEventListener("theme", this.themed);
+    this.sized.disconnect();
+    this.controls.dispose();
+    this.handles.dispose();
+    if (this.model) free(this.model);
+    this.renderer.dispose();
+    this.renderer.forceContextLoss(); // a browser has only a few of them
+  }
+
+  standLike({ camera, controls }) {
+    if (this.camera.position.equals(camera.position) && this.controls.target.equals(controls.target)) return;
+    this.flight = null;
+    this.camera.position.copy(camera.position);
+    this.controls.target.copy(controls.target);
+    this.controls.update();
+    this.draw();
   }
 
   // --- drawing: only when something changed ---
@@ -119,7 +144,7 @@ export class StageView {
 
   // --- the model ---
 
-  async show({ version, has_model: hasModel, objects, project, rigs, clips }) {
+  async show({ version, has_model: hasModel, objects, project, rigs, clips, from = "/api/stage.glb" }) {
     this.names = new Set([...objects.map((o) => o.name), ...rigs.flatMap((r) => r.meshes)]);
     this.rigs = rigs;
     this.clips = clips;
@@ -127,7 +152,7 @@ export class StageView {
     let model = null;
     let moves = [];
     if (hasModel) {
-      const gltf = await new GLTFLoader().loadAsync(`/api/stage.glb?v=${version}`);
+      const gltf = await new GLTFLoader().loadAsync(`${from}?v=${version}`);
       if (turn !== this.version) return free(gltf.scene); // a newer one is on its way
       model = gltf.scene;
       moves = gltf.animations;

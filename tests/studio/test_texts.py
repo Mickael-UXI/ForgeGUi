@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from forge_studio.studio import server
+from forge_studio.studio.desk import code_tools, skill_tool, vault_tools
 from forge_studio.studio.providers import PROVIDERS
 
 STUDIO = Path(__file__).parents[2] / "src/forge_studio/studio"
@@ -43,7 +44,8 @@ def test_every_word_of_a_tool_form_has_a_translation() -> None:
             for inner in part:
                 read(inner)
 
-    titles = set()
+    # The tools for the open folders are not in the server's list.
+    titles = {t.title for t in [*code_tools(None), *vault_tools(None), skill_tool(None)]}  # type: ignore[arg-type]
     for tool in server.tools_in("full"):
         if tool.name != server.DISPATCHER:
             titles.add(tool.title)

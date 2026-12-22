@@ -284,3 +284,43 @@ async def test_ultra_code_and_a_goal(window: Window, vendor: Vendor, page: Any) 
     await page.reload()  # the goal waits for the user, also after the window was closed
     await page.get_by_role("button", name="Confirm and start").click()
     await expect(page.locator(".goal.met")).to_contain_text("Lid is there")
+
+
+async def test_a_result_is_corrected_and_marked_code_is_asked_about(
+    window: Window, vendor: Vendor, page: Any, tmp_path: Path
+) -> None:
+    expect = playwright.expect
+    code = tmp_path / "game"
+    code.mkdir()
+    (code / "main.lua").write_text("local coins = 1\nprint(coins)\n")
+    await window.prefer(chatgpt={"via": "key", "model": "gpt-9"}, code={"path": str(code)})
+    await window.send("PUT", "/api/accounts/chatgpt/key", key="sk-good")
+    vendor.brain = lambda _i, request, _n: Say("Second." if "corrected" in request else "First.")
+    await page.locator("#who").click()
+    await page.locator(".menu button", has_text="ChatGPT").first.click()
+    await page.get_by_label("Message").fill("A box")
+    await page.keyboard.press("Enter")
+
+    await page.get_by_role("button", name="Fix this").click()
+    await page.get_by_label("Something is missing").check()
+    await page.get_by_label("What should be different?").first.fill("The lid")
+    await page.get_by_role("button", name="Make a new version").click()
+    await expect(page.get_by_text("Second.")).to_be_visible()
+    await expect(page.get_by_text("Version 2 of 2")).to_be_visible()
+    await page.get_by_role("button", name="Compare").click()
+    dialog = page.get_by_role("dialog")
+    await expect(dialog.locator("article").first).to_contain_text("First.")
+    await dialog.get_by_role("button", name="Go back to this version").click()
+    await expect(page.get_by_text("Second.")).to_have_count(0)
+    await page.reload()
+    await expect(page.get_by_text("Version 1 of 2")).to_be_visible()
+
+    await page.locator(".rail").get_by_role("button", name="Code").click()
+    await page.locator(".explorer button", has_text="main.lua").click()
+    await expect(page.locator(".file-tab.now")).to_contain_text("main.lua")
+    await page.keyboard.press("Control+a")
+    await expect(page.locator(".asks")).to_contain_text("29 characters marked")
+    await page.locator(".asks button", has_text="Propose tests").click()
+    await expect(page.get_by_label("Message")).to_have_value(
+        re.compile(r"main\.lua[\s\S]*coins = 1")
+    )

@@ -11,16 +11,23 @@ from forge_studio.studio.conversations import (
     ActionPart,
     Agent,
     Conversation,
+    FixReason,
     Message,
     Role,
     TextPart,
     name_of,
+    visible,
 )
 
 MAX_TRANSCRIPT_CHARS = 60_000
 ROLE_NAMES: dict[Role, str] = {
     "lead": "lead", "planner": "planner", "builder": "builder", "reviewer": "reviewer",
     "tester": "tester",
+}  # fmt: skip
+REASONS: dict[FixReason, str] = {
+    "error": "it has an error", "not_asked": "it is not what was asked for",
+    "looks": "it does not look good", "incomplete": "something is missing",
+    "other": "the user says what is wrong",
 }  # fmt: skip
 Verdict = Literal["approved", "changes"]
 _FENCE = re.compile(r"```(?:json)?\s*\n(.*?)\n?```", re.S)
@@ -98,6 +105,8 @@ def _entry(message: Message) -> str:
     if message.role:
         who += f", {ROLE_NAMES[message.role]}"
     lines = []
+    if message.fix_of:
+        lines.append(f"[wants the last result corrected: {REASONS[message.reason or 'other']}]")
     for part in message.parts:
         if isinstance(part, TextPart) and part.text.strip():
             lines.append(part.text.strip())
@@ -118,7 +127,7 @@ def prompt(
     """The conversation so far as one message. Oldest entries go first when it is too long.
 
     ``order`` is what this turn has to do, when that is more than the work of the role."""
-    entries = [_entry(m) for m in conversation.messages if m.status != "working"]
+    entries = [_entry(m) for m in visible(conversation) if m.status != "working"]
     kept: list[str] = []
     size = 0
     for entry in reversed(entries):

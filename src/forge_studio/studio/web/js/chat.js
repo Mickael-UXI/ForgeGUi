@@ -6,6 +6,7 @@ import { byId, dialog, fill, h, icon, toast } from "./dom.js";
 import { number, t } from "./i18n.js";
 import { markdown } from "./markdown.js";
 import { portrait } from "./sprites.js";
+import { FixBar, reasonInWords, visible } from "./versions.js";
 import { GoalCard, TeamBoard } from "./work.js";
 
 const NEAR_END = 80;
@@ -54,6 +55,12 @@ export class Chat {
     this.waiting = null; // events that arrive while a conversation loads
     this.stale = new Set();
     this.goal = new GoalCard(app);
+    this.chosen = {}; // of a request with several versions: the one that counts
+    this.fix = new FixBar(app, this);
+  }
+
+  get shown() {
+    return visible(this.messages, this.chosen);
   }
 
   // --- opening ---
@@ -62,9 +69,11 @@ export class Chat {
     this.waiting = [];
     this.id = id;
     try {
-      const found = id ? await get(`/api/conversations/${id}`) : { messages: [], goal: null, seq: 0 };
+      const found = id ? await get(`/api/conversations/${id}`) : { messages: [], goal: null, chosen: {}, seq: 0 };
       if (this.id !== id) return;
       this.messages = found.messages;
+      this.chosen = found.chosen;
+      this.fix.open = false;
       this.goal.take(id, found.goal);
       this.render();
       const missed = this.waiting;
@@ -74,6 +83,7 @@ export class Chat {
       this.waiting = null;
       this.id = null;
       this.messages = [];
+      this.chosen = {};
       this.goal.take(null, null);
       this.render();
       throw error;
@@ -86,10 +96,17 @@ export class Chat {
     if (this.waiting) return void this.waiting.push(event);
     if (event.kind === "message" && event.conversation !== this.id) return;
     if (event.kind === "goal") {
-      if (event.conversation === this.id) this.keepEnd(() => this.goal.take(this.id, event.goal));
+      if (event.conversation === this.id) this.keepEnd(() => { this.goal.take(this.id, event.goal); this.fix.draw(); });
       return;
     }
-    if (event.kind === "run") return this.drawBoard();
+    if (event.kind === "versions") {
+      if (event.conversation === this.id) { this.chosen = event.chosen; this.render(); }
+      return;
+    }
+    if (event.kind === "run") {
+      this.keepEnd(() => this.fix.draw());
+      return this.drawBoard();
+    }
     const first = !this.messages.length;
     const before = this.asking;
     const changed = follow(this.messages, event);
@@ -117,11 +134,12 @@ export class Chat {
       this.app.composer.draw();
       return;
     }
+    if (!this.shown.includes(message)) return;
     this.keepEnd(() => {
       const view = this.view(message);
       const old = this.views.get(message.id);
       if (old) old.el.replaceWith(view.el);
-      else this.box.insertBefore(view.el, this.goal.el);
+      else this.box.insertBefore(view.el, this.fix.el);
       this.views.set(message.id, view);
     });
     this.drawSeam();
@@ -158,12 +176,13 @@ export class Chat {
     byId("talk").classList.toggle("empty", !this.messages.length);
     if (!this.messages.length) fill(this.box, this.welcome());
     else {
-      fill(this.box, ...this.messages.map((m) => {
+      fill(this.box, ...this.shown.map((m) => {
         const view = this.view(m);
         this.views.set(m.id, view);
         return view.el;
-      }), this.goal.el);
+      }), this.fix.el, this.goal.el);
     }
+    this.fix.draw();
     this.drawBoard();
     this.box.scrollTop = this.messages.length ? this.box.scrollHeight : 0;
     this.drawSeam();
@@ -178,7 +197,8 @@ export class Chat {
 
   view(message) {
     if (message.author === "you") {
-      return { el: h("article", { class: "message you", "aria-label": t("You") }, message.parts.map((p) => p.text).join("\n")), parts: [] };
+      const words = message.parts.map((p) => p.text).join("\n");
+      return { el: h("article", { class: "message you", "aria-label": t("You") }, message.fix_of && h("b", { class: "wrong" }, icon("pen"), reasonInWords(message.reason)), words), parts: [] };
     }
     const parts = message.parts.map((part) => this.part(part));
     const holder = h("div", { class: "parts" }, parts);
@@ -310,8 +330,8 @@ export class Chat {
   // --- the seam ---
 
   drawSeam() {
-    const last = this.messages.findLastIndex((m) => m.author === "you");
-    const turns = this.messages.slice(last + 1);
+    const shown = this.shown;
+    const turns = shown.slice(shown.findLastIndex((m) => m.author === "you") + 1);
     this.seam.setAttribute("aria-label", t("Turns of the last run"));
     fill(this.seam, ...turns.map((m) => {
       const asking = m.status === "working" && m.parts.some((p) => p.state === "waiting");

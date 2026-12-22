@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from typing import Any, TypeVar
+from typing import Annotated, Any, TypeVar
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from forge_studio.errors import NotFound, StudioError
 from forge_studio.models.common import ToolInput, ToolOutput
@@ -24,6 +24,8 @@ MAX_LISTED = 400
 READS = ToolHints(read_only=True, idempotent=True)
 ADDS = ToolHints()
 CHANGES = ToolHints(destructive=True)
+# Spaces at the beginning and the last line break mean something in a file.
+Exact = Annotated[str, StringConstraints(strip_whitespace=False)]
 
 
 class Nothing(ToolInput):
@@ -39,7 +41,7 @@ class NoteName(ToolInput):
 
 
 class NoteText(NoteName):
-    text: str = Field(max_length=200_000, description="Markdown. [[Name]] links to a note.")
+    text: Exact = Field(max_length=200_000, description="Markdown. [[Name]] links to a note.")
 
 
 class FileName(ToolInput):
@@ -47,12 +49,12 @@ class FileName(ToolInput):
 
 
 class FileText(FileName):
-    text: str = Field(max_length=400_000)
+    text: Exact = Field(max_length=400_000)
 
 
 class Edit(FileName):
-    old: str = Field(min_length=1, max_length=100_000, description="Exact text; it occurs once.")
-    new: str = Field(max_length=100_000, description="What takes its place.")
+    old: Exact = Field(min_length=1, max_length=100_000, description="Exact text; it occurs once.")
+    new: Exact = Field(max_length=100_000, description="What takes its place.")
 
 
 class SkillName(ToolInput):

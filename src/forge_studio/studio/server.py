@@ -49,7 +49,7 @@ from forge_studio.studio import goals
 from forge_studio.studio.accounts.chatgpt import CALLBACK_PATH
 from forge_studio.studio.accounts.keys import ApiKey
 from forge_studio.studio.app import Studio
-from forge_studio.studio.conversations import AGENT_NAMES, Agent, Conversation
+from forge_studio.studio.conversations import AGENT_NAMES, Agent, Conversation, FixReason
 from forge_studio.studio.door import DOOR_PATH
 from forge_studio.studio.folders import places
 from forge_studio.studio.preferences import Preferences
@@ -84,6 +84,13 @@ class SendBody(_Body):
     text: str
     to: To
     mode: Mode = "talk"
+
+
+class FixBody(_Body):
+    message: str
+    reason: FixReason
+    text: str = ""
+    to: To
 
 
 class PauseBody(_Body):
@@ -369,7 +376,9 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
     async def send(request: Request) -> dict[str, Any]:
         body = await _read(request, SendBody)
         conversation = studio.conversations.get(request.path_params["id"])
-        return (await studio.runs.start(conversation, body.text, body.to, body.mode)).model_dump()
+        sent = await studio.runs.start(conversation, body.text, body.to, body.mode)
+        studio.versions.forget(conversation.id)  # what was corrected is settled now
+        return sent.model_dump()
 
     @route("/api/run/stop", "POST")
     async def stop(_: Request) -> None:
@@ -381,6 +390,31 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     def conversation_of(request: Request) -> Conversation:
         return studio.conversations.get(request.path_params["id"])
+
+    @route("/api/conversations/{id}/fix", "POST")
+    async def fix(request: Request) -> dict[str, Any]:
+        body = await _read(request, FixBody)
+        conversation = conversation_of(request)
+        made = await studio.versions.fix(
+            conversation, body.message, body.reason, body.text, body.to
+        )
+        return made.model_dump()
+
+    @route("/api/conversations/{id}/versions/{message}", "POST")
+    async def use_version(request: Request) -> None:
+        await studio.versions.use(conversation_of(request), request.path_params["message"])
+
+    @route("/api/conversations/{id}/versions/{message}/scene.glb")
+    async def version_model(request: Request) -> Response:
+        path = studio.versions.model(conversation_of(request), request.path_params["message"])
+        return FileResponse(
+            path, media_type="model/gltf-binary", headers={"Cache-Control": "no-store"}
+        )
+
+    @route("/api/conversations/{id}/compare/{left}/{right}")
+    async def compare(request: Request) -> dict[str, Any]:
+        at = request.path_params
+        return studio.versions.compare(conversation_of(request), at["left"], at["right"])
 
     @route("/api/conversations/{id}/goal", "POST")
     async def confirm_goal(request: Request) -> None:

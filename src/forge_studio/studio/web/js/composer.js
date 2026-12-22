@@ -2,7 +2,7 @@
 
 import { VENDORS, isReady, members, nameOf, readyOnes, teamInWords, tint } from "./agents.js";
 import { get, post } from "./api.js";
-import { byId, fill, h, icon, toggleMenu } from "./dom.js";
+import { byId, fill, h, icon, menuIn, toggleMenu } from "./dom.js";
 import { t } from "./i18n.js";
 import { Meter, brainPicture, levelName } from "./meter.js";
 import { ember, still } from "./sprites.js";
@@ -23,6 +23,8 @@ export class Composer {
     this.better = null; // {before, text, changes}
     this.sitters = [];
     this.mode = "talk";
+    this.owed = false; // a drawing that waits until the menu is closed
+    addEventListener("menuclosed", () => this.owed && this.draw());
     setInterval(() => this.moveSitters(), 260);
   }
 
@@ -66,6 +68,8 @@ export class Composer {
   // --- drawing ---
 
   draw() {
+    this.owed = menuIn(this.root); // news from the server must not take a menu out of the user's hand
+    if (this.owed) return;
     const old = byId("write");
     const text = old?.value ?? "";
     const focused = document.activeElement === old && old;
@@ -194,7 +198,7 @@ export class Composer {
     const alone = this.app.area === "home";
     const place = folders.code?.path ?? folders.vault?.path;
     fill(this.under, ...[
-      this.to === "team" ? h("span", {}, teamInWords(preferences.team)) : alone
+      this.to === "team" && this.mode === "talk" ? h("span", {}, teamInWords(preferences.team)) : alone
         ? h("span", {}, stage.project ? stage.project.name : t("No project is open yet"))
         : this.to === "both" ? h("span", {}, t("Claude answers first, then ChatGPT.")) : h("span"),
       plan ? h("span", {}, t("Using ChatGPT plan"), " ", h("a", { href: "https://chatgpt.com/settings/usage", target: "_blank", rel: "noreferrer noopener" }, t("Manage usage")))

@@ -21,6 +21,7 @@ from forge_studio.models.common import ToolResult
 from forge_studio.profiles import DISPATCHER, META, tools_in
 from forge_studio.security.secrets import redact
 from forge_studio.studio.conversations import ActionPart, Conversation, Role
+from forge_studio.studio.folders import by_agent
 from forge_studio.studio.preferences import ToolAmount
 from forge_studio.studio.turn import Image, ToolOutcome, Turn
 from forge_studio.tools.registry import ToolDefinition
@@ -127,6 +128,7 @@ class Toolbox:
         action.state = "running"
         turn.show_action(action)
         started = time.monotonic()
+        mine = by_agent.set(True)  # so the files that it changes are kept for the way back
         try:
             result = await run_tool(
                 definition, self.app, params, client=f"studio:{turn.message.author}"
@@ -136,6 +138,8 @@ class Toolbox:
             turn.show_action(action)
             changed()
             raise
+        finally:
+            by_agent.reset(mine)
         action.ms = round((time.monotonic() - started) * 1000)
         outcome = ToolOutcome(result_to_text(result), ok=result.ok)
         self._add_images(result, action, outcome)

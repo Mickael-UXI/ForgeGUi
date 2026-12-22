@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import webbrowser
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
@@ -33,6 +34,7 @@ from forge_studio.studio.skills import SkillShelf
 from forge_studio.studio.stage import Stage
 from forge_studio.studio.toolbox import Toolbox
 from forge_studio.studio.vault import Vault, known_vaults
+from forge_studio.studio.versions import Versions, Which
 from forge_studio.tools.registry import ToolDefinition
 
 if TYPE_CHECKING:
@@ -96,6 +98,10 @@ class Studio:
             self._scene_in_words, self.book, self._extras_in_words,
             lambda: self.code.root if self.code else None, max_steps=settings.max_steps,
             max_tokens=settings.max_tokens_per_run,
+        )  # fmt: skip
+        self.versions = Versions(
+            app, self.stage, folder / "versions", self.runs,
+            lambda which: self.vault if which == "vault" else self.code,
         )  # fmt: skip
         self._anthropic_url = anthropic_url
         self._open_browser = open_browser
@@ -241,6 +247,15 @@ class Studio:
                 self.code = Folder(Path(chosen.code.path), private_folder(self.app.home) / "bin")
         except ForgeError as exc:
             log.warning("the code folder cannot be opened: %s", exc)
+        places: tuple[tuple[Which, Folder | None], ...] = (
+            ("vault", self.vault), ("code", self.code)
+        )  # fmt: skip
+        for which, folder in places:
+            if folder is not None:
+                folder.before_change = partial(self._before_change, which, folder)
+
+    def _before_change(self, which: Which, folder: Folder, names: list[str]) -> None:
+        self.versions.before_change(which, folder, names)
 
     def folder(self, which: str) -> Folder:
         found = {"vault": self.vault, "code": self.code}.get(which)
@@ -378,4 +393,5 @@ class Studio:
             raise StudioError("The agents are still working here.", hint="Stop them first.")
         self.toolbox.forget_images(self.conversations.get(id_))
         self.conversations.delete(id_)
+        self.versions.forget(id_)
         self.hub.publish("conversation_deleted", id=id_)

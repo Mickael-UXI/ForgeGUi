@@ -50,6 +50,8 @@ export function toast(text, { hint, bad = false, action } = {}) {
 // One open menu at a time. Escape and a click elsewhere close it and give the focus back.
 let openMenu = null;
 
+export const menuIn = (el) => Boolean(openMenu && el.contains(openMenu.menu));
+
 export function closeMenu(focus = false) {
   if (!openMenu) return;
   const { menu, button } = openMenu;
@@ -57,6 +59,7 @@ export function closeMenu(focus = false) {
   menu.remove();
   button.setAttribute("aria-expanded", "false");
   if (focus) button.focus();
+  dispatchEvent(new Event("menuclosed"));
 }
 
 /** `find` adds a field that filters: a function that gets the words and returns the items. */

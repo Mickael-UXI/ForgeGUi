@@ -29,6 +29,7 @@ def _known(agent: str) -> str:
 
 Agent = Annotated[str, AfterValidator(_known)]
 Role = Literal["lead", "planner", "builder", "reviewer", "tester"]
+FixReason = Literal["error", "not_asked", "looks", "incomplete", "other"]
 TITLE_CHARS = 60
 _ID = re.compile(r"^[0-9A-Z]{26}$")
 
@@ -94,6 +95,8 @@ class Message(BaseModel):
     round: int | None = None
     model: str | None = None
     level: Level | None = None  # how hard it thought, when the model could be told
+    fix_of: str | None = None  # the user's message whose result this one wants corrected
+    reason: FixReason | None = None  # what was wrong with it
     task: str | None = None  # title of the task that this turn does
     tasks: list[Task] = Field(default_factory=list)  # of the lead
     parts: list[Part] = Field(default_factory=list)
@@ -155,6 +158,9 @@ class Conversation(BaseModel):
     updated_at: str = Field(default_factory=now_iso)
     messages: list[Message] = Field(default_factory=list)
     goal: Goal | None = None
+    # Of a request with several versions of its result: the one that counts. Both are ids of the
+    # user's messages, of the request and of the correction that made the version.
+    chosen: dict[str, str] = Field(default_factory=dict)
 
     def head(self) -> dict[str, str]:
         return {"id": self.id, "title": self.title, "updated_at": self.updated_at}
@@ -229,6 +235,35 @@ def _settle(conversation: Conversation) -> Conversation:
         goal.status = "paused"
         goal.reason = "The app was closed while the agents worked."
     return conversation
+
+
+def find_root(conversation: Conversation, id_: str) -> str:
+    """The first request behind a correction of a correction."""
+    before = {m.id: m.fix_of for m in conversation.messages if m.author == "you"}
+    seen = {id_}
+    while (parent := before.get(id_)) and parent not in seen:
+        id_ = parent
+        seen.add(id_)
+    return id_
+
+
+def visible(conversation: Conversation) -> list[Message]:
+    """The conversation as it counts: of several versions the chosen one and what led to it."""
+    before = {m.id: m.fix_of for m in conversation.messages if m.author == "you"}
+    shown: set[str] = set()
+    for id_, parent in before.items():
+        if parent is None:
+            at: str | None = conversation.chosen.get(id_, id_)
+            while at and at not in shown:
+                shown.add(at)
+                at = before.get(at)
+    found, head = [], None
+    for message in conversation.messages:
+        if message.author == "you":
+            head = message.id
+        if head is None or head in shown:
+            found.append(message)
+    return found
 
 
 def title_from(text: str) -> str:

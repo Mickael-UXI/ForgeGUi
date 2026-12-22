@@ -130,7 +130,7 @@ class Runs:
         elif mode == "goal":
             work = goals.ask_for_criteria(self, run)
         else:
-            work = self._talk(run)
+            work = self.talk(run)
         self.go(run, work)
         return message
 
@@ -194,7 +194,7 @@ class Runs:
             self.current = None
             self._hub.publish("run", run=None)
 
-    async def _talk(self, run: Run) -> None:
+    async def talk(self, run: Run) -> None:
         if run.to == "team":
             await self._team(run)
             return
@@ -309,6 +309,10 @@ class Runs:
 
     def save(self, conversation: Conversation) -> None:
         self._store.save(conversation)
+
+    def tell_versions(self, conversation: Conversation) -> None:
+        self._hub.publish("versions", conversation=conversation.id, chosen=conversation.chosen)
+        self._hub.publish("files")
 
     def tell_tasks(self, lead: Message) -> None:
         self._hub.publish("tasks", message=lead.id, tasks=[t.model_dump() for t in lead.tasks])

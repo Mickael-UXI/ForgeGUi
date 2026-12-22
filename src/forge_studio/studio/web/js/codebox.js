@@ -38,7 +38,7 @@ const LOOK = EditorView.theme({
 });
 
 export class CodeBox {
-  /** `on.change()`, `on.move(line, column)`, `on.save()`. */
+  /** `on.change()`, `on.move(line, column)`, `on.save()`, `on.mark()`: other text is marked, `on.ask()`. */
   constructor(on = {}) {
     this.on = on;
     this.el = document.createElement("div");
@@ -53,10 +53,11 @@ export class CodeBox {
     return EditorState.create({ doc: text, extensions: [
       cm.lineNumbers(), cm.foldGutter(), cm.highlightSpecialChars(), cm.history(), cm.drawSelection(), cm.dropCursor(), EditorState.allowMultipleSelections.of(true), cm.indentOnInput(), cm.bracketMatching(), cm.closeBrackets(), cm.autocompletion(),
       cm.rectangularSelection(), cm.crosshairCursor(), cm.highlightActiveLine(), cm.highlightActiveLineGutter(), cm.highlightSelectionMatches(), cm.syntaxHighlighting(COLOURS), cm.indentUnit.of(/\.(py|cs|luau?|cpp|c|java)$/.test(path) ? "    " : "  "), LOOK, EditorState.readOnly.of(!write),
-      cm.keymap.of([{ key: "Mod-s", run: () => { this.on.save?.(); return true; } }, ...cm.closeBracketsKeymap, ...cm.defaultKeymap, ...cm.searchKeymap, ...cm.historyKeymap, ...cm.foldKeymap, ...cm.completionKeymap, cm.indentWithTab]),
+      cm.keymap.of([{ key: "Mod-s", run: () => { this.on.save?.(); return true; } }, { key: "Mod-.", run: () => { this.on.ask?.(); return true; } }, ...cm.closeBracketsKeymap, ...cm.defaultKeymap, ...cm.searchKeymap, ...cm.historyKeymap, ...cm.foldKeymap, ...cm.completionKeymap, cm.indentWithTab]),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) this.on.change?.();
         this.told();
+        if (update.selectionSet || update.docChanged || update.focusChanged) this.on.mark?.();
       }),
       kindOf(path)?.[1]() ?? [],
     ] });
@@ -84,6 +85,14 @@ export class CodeBox {
   get chosen() {
     const { from, to } = this.view.state.selection.main;
     return { text: this.view.state.sliceDoc(from, to), from: this.view.state.doc.lineAt(from).number, to: this.view.state.doc.lineAt(to).number };
+  }
+
+  /** Where the marked text ends on the screen, or null when that is not to be seen. */
+  get end() {
+    const { main } = this.view.state.selection;
+    const place = this.view.coordsAtPos(main.head, main.head < main.anchor ? 1 : -1);
+    const box = this.view.scrollDOM.getBoundingClientRect();
+    return place && place.bottom > box.top && place.top < box.bottom ? { ...place, up: main.head < main.anchor } : null;
   }
 
   /** Go to a line and mark it. */

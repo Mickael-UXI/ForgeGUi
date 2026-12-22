@@ -11,7 +11,8 @@ import re
 import shutil
 import string
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -40,6 +41,10 @@ class TextFile:
         return {"path": self.path, "text": self.text, "changed": self.changed}
 
 
+# Set while an agent uses one of the Studio's own tools; the user's changes are their own.
+by_agent: ContextVar[bool] = ContextVar("by_agent", default=False)
+
+
 class Folder:
     skipped: frozenset[str] = SKIPPED
 
@@ -52,6 +57,7 @@ class Folder:
             raise StudioError("This folder is too big.", hint="Choose a folder inside it.")
         self._bin = bin_
         self._policy = PathPolicy([self.root])
+        self.before_change: Callable[[list[str]], None] = lambda _: None  # by an agent
 
     # --- names -----------------------------------------------------------------------------
 
@@ -97,6 +103,16 @@ class Folder:
             for path, s, is_folder in self._walk()
         ]
 
+    def _tell(self, *names: str) -> None:
+        """Say which files will change. A folder stands for everything in it."""
+        if not by_agent.get():
+            return
+        inside = [
+            self.name_of(p) for n in names if self.at(n).is_dir()
+            for p in self.at(n).rglob("*") if p.is_file()
+        ]  # fmt: skip
+        self.before_change([*(n for n in names if not self.at(n).is_dir()), *inside])
+
     # --- files -----------------------------------------------------------------------------
 
     def read(self, name: str) -> TextFile:
@@ -134,6 +150,7 @@ class Folder:
                 text = text.replace("\r\n", "\n").replace("\n", "\r\n")
         elif seen is not None:
             raise NotFound(f"{name} is gone.", hint="Save it as a new file.")
+        self._tell(name)
         atomic_write_bytes(path, text.encode("utf-8"), overwrite=True)
         path.chmod(mode)
         return self.read(name)
@@ -148,6 +165,10 @@ class Folder:
         # The same file under another spelling: only the case changes.
         if target.exists() and not target.samefile(source):
             raise StudioError(f"{new} exists already.", code="FILE_EXISTS")
+        gone = (
+            [self.name_of(p) for p in source.rglob("*") if p.is_file()] if source.is_dir() else []
+        )
+        self._tell(old, new, *(new + n[len(old) :] for n in gone))
         target.parent.mkdir(parents=True, exist_ok=True)
         source.rename(target)
 
@@ -159,6 +180,7 @@ class Folder:
         path = self.at(name)
         if not path.exists():
             raise NotFound(f"There is no file {name}.")
+        self._tell(name)
         target = self._in_bin(name)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(path, target)

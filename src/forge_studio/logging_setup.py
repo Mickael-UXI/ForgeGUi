@@ -67,7 +67,10 @@ def setup_logging(settings: LoggingSettings, log_dir: Path | None = None) -> Non
     level = getattr(logging, settings.level)
 
     handlers: list[logging.Handler] = []
-    stderr = logging.StreamHandler(sys.stderr)
+    # A windowed program has no stderr at all.
+    stderr: logging.Handler = (
+        logging.NullHandler() if sys.stderr is None else logging.StreamHandler(sys.stderr)
+    )
     stderr.setFormatter(formatter)
     handlers.append(stderr)
 

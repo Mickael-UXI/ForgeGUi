@@ -103,17 +103,19 @@ def check_glb(path: Path, sha256: str) -> str | None:
     return None
 
 
-async def run(home: Path, mode: str, width: int, height: int, verbose: bool) -> list[Step]:
-    env = {k: v for k, v in os.environ.items() if not k.startswith("FORGE_")}
+async def run(
+    home: Path, mode: str, width: int, height: int, verbose: bool, program: Path | None = None
+) -> list[Step]:
+    kept = ("FORGE_BLENDER_PATH",)
+    env = {k: v for k, v in os.environ.items() if k in kept or not k.startswith("FORGE_")}
     env["FORGE_HOME"] = str(home)
     env["FORGE_LOG_LEVEL"] = "INFO" if verbose else "WARNING"  # the server logs to stderr
     if mode != "auto":
         env["FORGE_BLENDER_MODE"] = mode
     if mode == "bpy":
         env["FORGE_BPY_PYTHON"] = sys.executable
-    params = StdioServerParameters(
-        command=sys.executable, args=["-m", "forge_studio", "serve"], env=env
-    )
+    command = [str(program)] if program else [sys.executable, "-m", "forge_studio"]
+    params = StdioServerParameters(command=command[0], args=[*command[1:], "serve"], env=env)
 
     async with Client(params) as client:
         smoke = Smoke(client)
@@ -300,6 +302,7 @@ def main() -> int:
         type=Path,
         help="FORGE_HOME to use (default: a temporary directory, deleted afterwards)",
     )
+    parser.add_argument("--program", type=Path, help="a built `forge` executable to test instead")
     parser.add_argument("--size", default="256x192", help="preview resolution, WIDTHxHEIGHT")
     parser.add_argument(
         "--verbose", action="store_true", help="show the server's INFO log on stderr"
@@ -313,7 +316,7 @@ def main() -> int:
     home.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
     try:
-        steps = asyncio.run(run(home, args.mode, width, height, args.verbose))
+        steps = asyncio.run(run(home, args.mode, width, height, args.verbose, args.program))
     except BaseExceptionGroup as group:
         for exc in _leaves(group):
             print(f"smoke test could not run: {type(exc).__name__}: {exc}", file=sys.stderr)

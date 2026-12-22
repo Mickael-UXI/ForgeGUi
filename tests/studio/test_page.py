@@ -194,8 +194,8 @@ async def test_notes_and_code_are_changed_on_the_disk(
 async def test_every_area_fits_its_window(window: Window, page: Any, width: int) -> None:
     await page.set_viewport_size({"width": width, "height": 700})
     places = page.locator(".rail .place")
-    assert await places.count() == 9
-    for index in range(9):
+    assert await places.count() == 10
+    for index in range(10):
         await places.nth(index).click()
         wide = await page.evaluate("document.documentElement.scrollWidth")
         assert wide <= width, await places.nth(index).get_attribute("aria-label")

@@ -430,9 +430,9 @@ class ClaudeProgram:
         folder.mkdir(parents=True, exist_ok=True)
         self.folder = folder
         self.path = folder / "claude"
-        self.path.write_text(
-            PROGRAM.format(python=sys.executable, folder=str(folder)), encoding="utf-8"
-        )
+        # On Windows the maker below puts the interpreter's path in; it knows only the plain name.
+        python = "python" if sys.platform == "win32" else sys.executable
+        self.path.write_text(PROGRAM.format(python=python, folder=str(folder)), encoding="utf-8")
         self.path.chmod(0o755)
         if sys.platform == "win32":  # it starts no scripts, so wrap it the way pip does
             from pip._vendor.distlib.scripts import ScriptMaker

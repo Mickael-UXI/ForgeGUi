@@ -18,9 +18,11 @@ from typing import Any
 
 from forge_studio.errors import AccountError
 from forge_studio.logging_setup import get_logger
+from forge_studio.outside import outside_program
 from forge_studio.security.secrets import redact_text
 from forge_studio.studio.accounts.claude_code import SIGN_IN_COMMAND, child_environment, no_window
 from forge_studio.studio.engines.base import Brief
+from forge_studio.studio.limits import window_of_claude_code
 from forge_studio.studio.turn import Turn
 
 log = get_logger("studio.claude_code")
@@ -90,11 +92,12 @@ class ClaudeCodeEngine:
         self, command: list[str], environment: dict[str, str], prompt: str, turn: Turn
     ) -> None:
         try:
-            process = await asyncio.create_subprocess_exec(
-                *command, cwd=self._folder, env=environment, limit=MAX_LINE,
-                stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE, **no_window(),
-            )  # fmt: skip
+            with outside_program():
+                process = await asyncio.create_subprocess_exec(
+                    *command, cwd=self._folder, env=environment, limit=MAX_LINE,
+                    stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE, **no_window(),
+                )  # fmt: skip
         except OSError as exc:
             raise AccountError(
                 f"Claude Code could not be started: {exc.strerror or exc}.",
@@ -152,6 +155,9 @@ class _Reader:
                 self._turn.add_usage(0, int(spoken or 0))
         elif kind == "assistant" and message.get("error"):
             self._error = str(message["error"])
+        elif kind == "rate_limit_event" and isinstance(message.get("rate_limit_info"), dict):
+            window = window_of_claude_code(message["rate_limit_info"])
+            self._turn.tell_limits([window] if window else [])
         elif kind == "result":
             self._result = message
 

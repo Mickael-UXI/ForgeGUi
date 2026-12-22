@@ -49,7 +49,7 @@ async def test_wrong_input_is_a_clear_error(window: Window) -> None:
     id_ = (await window.post("/api/conversations"))["id"]
     path = f"/api/conversations/{id_}/messages"
     for body in (
-        {"text": "x", "to": "gemini"},
+        {"text": "x", "to": "nobody"},
         {"text": "x"},
         {"text": "x", "to": "claude", "a": 1},
     ):

@@ -1,0 +1,184 @@
+"""Every provider that copies OpenAI's Chat Completions API: Groq, Gemini, Ollama and others.
+
+They copy it with small differences, so this engine sends only what all of them know, takes the
+odd extras of an answer along, and gives those back when the provider wants to see them again.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import openai
+
+from forge_studio.adapters_nonmcp.schemas import to_openai_chat
+from forge_studio.errors import AccountError
+from forge_studio.logging_setup import get_logger
+from forge_studio.studio.engines.base import Brief
+from forge_studio.studio.limits import windows_in
+from forge_studio.studio.providers import Provider
+from forge_studio.studio.turn import ToolOutcome, Turn
+
+log = get_logger("studio.chat")
+# Thinking that some providers (DeepSeek, Kimi, OpenRouter) want back with the tool results.
+KEPT_THINKING = ("reasoning_content", "reasoning_details")
+UNSEEN_PICTURE = "\n[The user sees the picture; you cannot. Use the inspection tools instead.]"
+
+
+class ChatEngine:
+    def __init__(self, provider: Provider, address: str, key: str | None) -> None:
+        self._provider = provider
+        self._address = address
+        self._key = key
+        self._counts = True  # ask for the token count; a few servers refuse the question
+
+    def _client(self) -> openai.AsyncOpenAI:
+        return openai.AsyncOpenAI(
+            api_key=self._key or "none", base_url=self._address, max_retries=1
+        )
+
+    async def models(self) -> list[dict[str, str]]:
+        async with self._client() as client:
+            try:
+                found = [model.id async for model in client.models.list()]
+            except openai.OpenAIError as exc:
+                raise self._explain(exc) from exc
+        # The free ones first, because the difference costs money.
+        return [
+            {"id": id_, "name": id_.removeprefix("models/")}
+            for id_ in sorted(found, key=lambda id_: (not id_.endswith(":free"), id_))
+        ]
+
+    # --- a turn ---------------------------------------------------------------------------
+
+    async def run(self, brief: Brief, turn: Turn) -> None:
+        if not brief.model:
+            raise AccountError(f"Choose a model for {self._provider.name} first.",
+                               hint="Accounts lists those it offers.", action="connect")  # fmt: skip
+        turn.message.model = brief.model
+        request: dict[str, Any] = {"model": brief.model}
+        if brief.tools:
+            request["tools"] = [to_openai_chat(tool) for tool in brief.tools]
+        history: list[dict[str, Any]] = [
+            {"role": "system", "content": brief.instructions},
+            {"role": "user", "content": brief.prompt},
+        ]
+        async with self._client() as client:
+            while True:
+                answer = await self._answer(client, request, history, turn)
+                history.append(answer)
+                if not answer.get("tool_calls"):
+                    return
+                for call in answer["tool_calls"]:
+                    outcome = await _call(call["function"], turn)
+                    text = outcome.text + (UNSEEN_PICTURE if outcome.images else "")
+                    history.append({"role": "tool", "tool_call_id": call["id"], "content": text})
+                turn.break_text()
+
+    async def _answer(
+        self, client: openai.AsyncOpenAI, request: dict[str, Any], history: list[Any], turn: Turn
+    ) -> dict[str, Any]:
+        extra: dict[str, Any] = {"stream_options": {"include_usage": True}} if self._counts else {}
+        try:
+            async with await client.chat.completions.create(
+                **request, **extra, messages=history, stream=True
+            ) as stream:
+                turn.tell_limits(windows_in(stream.response.headers))
+                return await self._read(stream, turn)
+        except (openai.BadRequestError, openai.UnprocessableEntityError) as exc:
+            if self._counts and "stream_options" in str(exc):
+                self._counts = False
+                return await self._answer(client, request, history, turn)
+            raise self._explain(exc) from exc
+        except openai.OpenAIError as exc:
+            raise self._explain(exc) from exc
+
+    async def _read(self, stream: Any, turn: Turn) -> dict[str, Any]:
+        text = ""
+        calls: dict[int, dict[str, Any]] = {}
+        extras: dict[str, Any] = {}
+        ended: str | None = None
+        used = (0, 0)
+        async for chunk in stream:
+            if chunk.usage is not None:  # some send a running total with every piece
+                used = (chunk.usage.prompt_tokens or 0, chunk.usage.completion_tokens or 0)
+            if not chunk.choices:
+                continue
+            choice = chunk.choices[0]
+            ended = choice.finish_reason or ended
+            delta = choice.delta
+            if delta is None:
+                continue
+            if delta.content:
+                text += delta.content
+                turn.add_text(delta.content)
+            for name in KEPT_THINKING:
+                piece = (delta.model_extra or {}).get(name)
+                if piece:
+                    extras[name] = extras[name] + piece if name in extras else piece
+            for piece in delta.tool_calls or []:
+                _collect(calls, piece)
+        turn.add_usage(*used)
+        if ended == "length":
+            raise AccountError(f"{self._provider.name} stopped early (length).",
+                               hint="Ask it to continue, or ask for a smaller step.")  # fmt: skip
+        if ended is None and not text and not calls:
+            raise AccountError(f"The connection to {self._provider.name} ended early.",
+                               hint="Try again.")  # fmt: skip
+        answer: dict[str, Any] = {"role": "assistant", "content": text or None, **extras}
+        if calls:
+            answer["tool_calls"] = [calls[index] for index in sorted(calls)]
+        return answer
+
+    def _explain(self, exc: openai.OpenAIError) -> AccountError:
+        name = self._provider.name
+        if isinstance(exc, openai.APIConnectionError):
+            if self._provider.kind == "local":
+                return AccountError(f"{name} is not running on this computer.",
+                                    hint=f"Start it, then try again. Address: {self._address}")  # fmt: skip
+            return AccountError(f"{name} cannot be reached.", hint="Check the internet connection.")
+        if not isinstance(exc, openai.APIStatusError):
+            return AccountError(f"{name}'s answer could not be read.", hint="Try again.")
+        if exc.status_code in (401, 403):
+            return AccountError(f"{name} did not accept this API key.",
+                                hint="Check or replace it.", action="connect")  # fmt: skip
+        if exc.status_code in (402, 429):
+            wait = exc.response.headers.get("retry-after", "")
+            return AccountError(
+                f"You reached a limit of {name}.", code="USAGE_LIMIT",
+                hint=f"Try again in {wait} seconds." if wait.isdecimal()
+                else "Wait a little, or go on with another provider.",
+            )  # fmt: skip
+        body = exc.body if isinstance(exc.body, dict) else {}
+        error = body.get("error", body)
+        said = error.get("message") if isinstance(error, dict) else error
+        log.warning("%s answered with status %s", name, exc.status_code)
+        return AccountError(
+            f"{name} could not answer: {str(said or exc.message)[:300]}",
+            hint="Not every model can use tools or read this much. Try another model, or give it "
+            "fewer tools under Accounts.",
+        )
+
+
+def _collect(calls: dict[int, dict[str, Any]], piece: Any) -> None:
+    """Put a tool call together again from its pieces."""
+    index = piece.index if piece.index is not None else len(calls)
+    call = calls.setdefault(
+        index, {"id": "", "type": "function", "function": {"name": "", "arguments": ""}}
+    )
+    call["id"] = piece.id or call["id"] or f"call_{index}"
+    if piece.function is not None:
+        call["function"]["name"] = call["function"]["name"] or piece.function.name or ""
+        call["function"]["arguments"] += piece.function.arguments or ""
+    for name, value in (piece.model_extra or {}).items():  # Gemini's thought signature
+        call[name] = value
+
+
+async def _call(function: dict[str, str], turn: Turn) -> ToolOutcome:
+    try:
+        arguments = json.loads(function["arguments"] or "{}")
+        if not isinstance(arguments, dict):
+            raise ValueError
+    except ValueError:
+        return ToolOutcome("The arguments were not a JSON object. Try again.", ok=False)
+    return await turn.call_tool(function["name"], arguments)

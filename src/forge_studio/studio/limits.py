@@ -1,0 +1,160 @@
+"""How much was used and how much is left, as far as the providers say it.
+
+The tokens per day are counted here. What is left comes from the providers themselves: from the
+headers of their answers and from the messages of Claude Code. A provider that says nothing is
+shown as such; nothing is estimated.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+from collections.abc import Mapping
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field, ValidationError
+
+from forge_studio.gateway.files import read_private_json, write_private_json
+from forge_studio.logging_setup import get_logger
+from forge_studio.studio.events import EventHub
+
+log = get_logger("studio.limits")
+KEEP_DAYS = 60
+_DURATION = re.compile(r"(\d+(?:\.\d+)?)(ms|s|m|h|d)")
+_SECONDS = {"ms": 0.001, "s": 1, "m": 60, "h": 3600, "d": 86400}
+State = Literal["ok", "close", "reached"]
+_COUNTED = ("requests", "tokens", "input-tokens", "output-tokens")
+
+
+class Window(BaseModel):
+    """One limit of a provider, such as the tokens of a minute or the plan's five hours."""
+
+    name: str
+    limit: int | None = None
+    left: int | None = None
+    used_part: float | None = None  # 0 to 1, when the provider says only that
+    resets_at: float | None = None  # seconds since 1970
+    state: State = "ok"
+    told_at: float = Field(default_factory=time.time)
+
+
+class Count(BaseModel):
+    input_tokens: int = 0
+    output_tokens: int = 0
+    turns: int = 0
+
+
+class _File(BaseModel):
+    days: dict[str, dict[str, Count]] = Field(default_factory=dict)  # day -> agent -> count
+    windows: dict[str, dict[str, Window]] = Field(default_factory=dict)  # agent -> name -> window
+
+
+def _moment(text: str, now: float) -> float | None:
+    """A reset: a date, seconds since 1970, or a duration such as ``2m59.5s``."""
+    try:
+        number = float(text)
+        return number if number > 1e9 else now + number
+    except ValueError:
+        pass
+    parts = _DURATION.findall(text)
+    if parts and "".join(a + b for a, b in parts) == text:
+        return now + sum(float(amount) * _SECONDS[unit] for amount, unit in parts)
+    try:
+        return datetime.fromisoformat(text).timestamp()
+    except ValueError:
+        return None
+
+
+def _number(text: str | None) -> int | None:
+    try:
+        return int(float(text)) if text else None
+    except ValueError:
+        return None
+
+
+def windows_in(headers: Mapping[str, str]) -> list[Window]:
+    """Read ``x-ratelimit-*`` (OpenAI and those who copy it) and ``anthropic-ratelimit-*``."""
+    now = time.time()
+    found = []
+    for name in _COUNTED:
+        for form in (f"x-ratelimit-{{}}-{name}", f"anthropic-ratelimit-{name}-{{}}"):
+            left = _number(headers.get(form.format("remaining")))
+            limit = _number(headers.get(form.format("limit")))
+            if left is None or not limit:
+                continue
+            state: State = "reached" if left <= 0 else "close" if left < limit * 0.1 else "ok"
+            resets = _moment(headers.get(form.format("reset"), ""), now)
+            found.append(
+                Window(name=name, limit=limit, left=max(left, 0), state=state, resets_at=resets)
+            )
+    return found
+
+
+def window_of_claude_code(info: Mapping[str, Any]) -> Window | None:
+    """The ``rate_limit_info`` of Claude Code: the plan's five hours, seven days and so on."""
+    states: dict[str, State] = {
+        "allowed": "ok", "allowed_warning": "close", "rejected": "reached",
+    }  # fmt: skip
+    state = states.get(str(info.get("status")))
+    if state is None:
+        return None
+    used, resets = info.get("utilization"), info.get("resetsAt")
+    return Window(
+        name=str(info.get("rateLimitType") or "plan")[:40], state=state,
+        used_part=min(max(float(used), 0), 1) if isinstance(used, int | float) else None,
+        resets_at=float(resets) if isinstance(resets, int | float) else None,
+    )  # fmt: skip
+
+
+class LimitBook:
+    def __init__(self, path: Path, hub: EventHub) -> None:
+        self._path = path
+        self._hub = hub
+        self._file = _File()
+        try:
+            self._file = _File.model_validate(read_private_json(path) or {})
+        except ValidationError:
+            log.warning("%s is damaged; counting starts again", path)
+
+    @staticmethod
+    def _today() -> str:
+        return datetime.now().astimezone().date().isoformat()
+
+    def used(self, agent: str, input_tokens: int, output_tokens: int) -> None:
+        count = self._file.days.setdefault(self._today(), {}).setdefault(agent, Count())
+        count.input_tokens += input_tokens
+        count.output_tokens += output_tokens
+
+    def told(self, agent: str, windows: list[Window]) -> None:
+        if windows:
+            self._file.windows.setdefault(agent, {}).update({w.name: w for w in windows})
+
+    def finished(self, agent: str) -> None:
+        """A turn is over: write everything down and tell the page."""
+        self._file.days.setdefault(self._today(), {}).setdefault(agent, Count()).turns += 1
+        oldest = (datetime.now().astimezone().date() - timedelta(days=KEEP_DAYS)).isoformat()
+        self._file.days = {day: v for day, v in self._file.days.items() if day >= oldest}
+        write_private_json(self._path, self._file.model_dump(mode="json"))
+        self._hub.publish("limits", limits=self.state())
+
+    def today(self) -> int:
+        counts = self._file.days.get(self._today(), {}).values()
+        return sum(c.input_tokens + c.output_tokens for c in counts)
+
+    def state(self) -> dict[str, Any]:
+        now = time.time()
+        return {
+            "today": self._today(),
+            "days": {
+                day: {agent: count.model_dump() for agent, count in agents.items()}
+                for day, agents in sorted(self._file.days.items())
+            },
+            "windows": {
+                agent: [w.model_dump() for w in found.values()
+                        if w.resets_at is None or w.resets_at > now]
+                for agent, found in self._file.windows.items()
+            },
+            "at": datetime.now(UTC).isoformat(timespec="seconds"),
+        }  # fmt: skip

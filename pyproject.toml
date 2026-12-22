@@ -46,6 +46,7 @@ studio = [
   "anthropic>=2.24,<3",
   "openai>=3.74,<4",
   "keyring>=25",
+  "pyyaml>=6",
   "pywebview>=6,<7; sys_platform == 'win32' or sys_platform == 'darwin'",
 ]
 dev = [
@@ -61,6 +62,7 @@ dev = [
   "pre-commit>=3.8",
   "pip-audit>=2.7",
   "pyyaml>=6",
+  "types-PyYAML>=6",
   "syrupy>=4.6",
   "jsonschema>=4.20",
   "openapi-spec-validator>=0.7",

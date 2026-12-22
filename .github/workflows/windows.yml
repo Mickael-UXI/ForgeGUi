@@ -8,7 +8,8 @@ on:
       - "packaging/**"
       - "scripts/build_app.py"
       - "scripts/smoke_exe.py"
-      - "src/forge_studio/studio/**"
+      - "src/forge_studio/**"
+      - "blender_runtime/**"
       - "pyproject.toml"
       - ".github/workflows/windows.yml"
   workflow_dispatch:

@@ -17,6 +17,7 @@ from forge_studio.adapters_nonmcp.schemas import to_openai
 from forge_studio.errors import AccountError
 from forge_studio.logging_setup import get_logger
 from forge_studio.studio.engines.base import Brief
+from forge_studio.studio.limits import windows_in
 from forge_studio.studio.turn import ToolOutcome, Turn
 
 if TYPE_CHECKING:
@@ -119,6 +120,7 @@ class OpenAIEngine:
                     store=False, stream=True, include=["reasoning.encrypted_content"],
                 ) as stream,
             ):  # fmt: skip
+                turn.tell_limits(windows_in(stream.response.headers))
                 async for event in stream:
                     if event.type == "response.output_text.delta":
                         turn.add_text(event.delta)

@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 from forge_studio.studio.conversations import ActionPart, Message, TextPart
 from forge_studio.studio.events import EventHub
+from forge_studio.studio.limits import LimitBook, Window
 
 
 @dataclass
@@ -50,6 +51,7 @@ class Turn:
         tools: frozenset[str],
         max_steps: int,
         run_tool: Callable[[Turn, str, dict[str, object]], Awaitable[ToolOutcome]],
+        book: LimitBook,
     ) -> None:
         self.message = message
         self.tools = tools  # names; anything else is refused
@@ -60,6 +62,7 @@ class Turn:
         self.end_reason: str | None = None
         self._hub = hub
         self._run_tool = run_tool
+        self._book = book
 
     # --- text -----------------------------------------------------------------------------
 
@@ -110,9 +113,14 @@ class Turn:
         usage.input_tokens += input_tokens
         usage.output_tokens += output_tokens
         self.scope.used += input_tokens + output_tokens
+        self._book.used(self.message.author, input_tokens, output_tokens)
         self._hub.publish("usage", message=self.message.id, usage=usage.model_dump())
         if self.scope.spent:
             self.end(f"This run used its limit of {self.scope.max_tokens:,} tokens.")
+
+    def tell_limits(self, windows: list[Window]) -> None:
+        """What the provider says is left."""
+        self._book.told(self.message.author, windows)
 
     def end(self, reason: str) -> None:
         self.end_reason = self.end_reason or reason

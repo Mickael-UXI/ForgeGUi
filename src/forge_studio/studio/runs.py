@@ -5,14 +5,17 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Annotated
+
+from pydantic import AfterValidator
 
 from forge_studio.errors import ForgeError, StudioError
 from forge_studio.ids import new_ulid
 from forge_studio.logging_setup import get_logger
 from forge_studio.studio import crew
 from forge_studio.studio.conversations import (
-    AGENTS,
+    AGENT_NAMES,
+    VENDORS,
     Agent,
     Conversation,
     ConversationStore,
@@ -24,13 +27,22 @@ from forge_studio.studio.conversations import (
 )
 from forge_studio.studio.engines.base import Brief, Engine
 from forge_studio.studio.events import EventHub
+from forge_studio.studio.limits import LimitBook
 from forge_studio.studio.preferences import Preferences
 from forge_studio.studio.toolbox import Toolbox
 from forge_studio.studio.turn import RunScope, Turn
 
 log = get_logger("studio.runs")
-To = Literal["claude", "chatgpt", "both", "team"]
 MAX_MESSAGE_CHARS = 20_000
+
+
+def _known(to: str) -> str:
+    if to not in AGENT_NAMES and to not in ("both", "team"):
+        raise ValueError("there is nobody with this name")
+    return to
+
+
+To = Annotated[str, AfterValidator(_known)]  # an agent, both or team
 
 
 @dataclass
@@ -45,7 +57,7 @@ class Run:
 
 def _agents(to: To, preferences: Preferences) -> list[Agent]:
     if to == "both":
-        return list(AGENTS)
+        return list(VENDORS)
     if to == "team":
         team = preferences.team
         return list(dict.fromkeys(a for a in (team.planner, team.builder, team.reviewer) if a))
@@ -63,6 +75,8 @@ class Runs:
         engine_for: Callable[[Agent], Awaitable[Engine]],
         preferences: Callable[[], Preferences],
         scene: Callable[[], str],
+        book: LimitBook,
+        extras: Callable[[], tuple[str, str]],
         *,
         max_steps: int,
         max_tokens: int,
@@ -73,6 +87,8 @@ class Runs:
         self._engine_for = engine_for
         self._preferences = preferences
         self._scene = scene
+        self._book = book
+        self._extras = extras  # the skills, and what is open beside the scene
         self._max_steps = max_steps
         self._max_tokens = max_tokens
         self.current: Run | None = None
@@ -90,7 +106,14 @@ class Runs:
         if self.current is not None:
             raise StudioError("The agents are still working.", hint="Wait, or stop them first.")
         preferences = self._preferences()
-        run = Run(new_ulid(), conversation, to, RunScope(self._max_tokens), preferences)
+        allowed = preferences.limits.run_tokens or self._max_tokens
+        if preferences.limits.day_tokens:
+            left = preferences.limits.day_tokens - self._book.today()
+            if left <= 0:
+                raise StudioError("Today's token limit is used up.", code="LIMIT_REACHED",
+                                  hint="You set it under Settings, Limits.")  # fmt: skip
+            allowed = min(allowed, left)
+        run = Run(new_ulid(), conversation, to, RunScope(allowed), preferences)
         self.current = run
         try:
             engines = {agent: await self._engine_for(agent) for agent in _agents(to, preferences)}
@@ -156,10 +179,11 @@ class Runs:
         others = [a for a in engines if a != agent] or [
             m.author for m in run.conversation.messages if m.author not in ("you", agent)
         ]
-        other = next((a for a in AGENTS if a in others), None)
-        tools = self._toolbox.tools_for(role)
+        other = next((a for a in AGENT_NAMES if a in others), None)
+        amount = "all" if agent in VENDORS else run.preferences.provider(agent).tools
+        tools = self._toolbox.tools_for(role, amount)
         brief = Brief(
-            instructions=crew.instructions(agent, role, other),
+            instructions=crew.instructions(agent, role, other, *self._extras()),
             prompt=crew.prompt(run.conversation, agent, role, self._scene()),
             tools=tools,
             model=run.preferences.model_of(agent),
@@ -169,7 +193,8 @@ class Runs:
         self._publish(run, message)
         turn = Turn(
             message, self._hub, run.scope, tools=frozenset(t.name for t in tools),
-            max_steps=self._max_steps, run_tool=self._toolbox.call,
+            max_steps=run.preferences.limits.steps or self._max_steps,
+            run_tool=self._toolbox.call, book=self._book,
         )  # fmt: skip
         try:
             await self._until_done(engines[agent], brief, turn)
@@ -194,6 +219,7 @@ class Runs:
             )  # fmt: skip
         finally:
             self._store.save(run.conversation)
+            self._book.finished(agent)
             self._publish(run, message)
         return message if message.status == "done" else None
 

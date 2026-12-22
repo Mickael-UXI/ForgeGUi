@@ -6,17 +6,28 @@ import re
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import AfterValidator, BaseModel, Field, ValidationError
 
 from forge_studio.errors import ForgeError, NotFound
 from forge_studio.gateway.files import read_private_json, write_private_json
 from forge_studio.ids import new_ulid
 from forge_studio.projects.store import now_iso
+from forge_studio.studio.providers import PROVIDERS
 
-Agent = Literal["claude", "chatgpt"]
+VENDORS: tuple[str, ...] = ("claude", "chatgpt")  # those that a plan can pay for
+AGENT_NAMES: dict[str, str] = {
+    "claude": "Claude", "chatgpt": "ChatGPT", **{p.id: p.name for p in PROVIDERS.values()}
+}  # fmt: skip
+
+
+def _known(agent: str) -> str:
+    if agent not in AGENT_NAMES:
+        raise ValueError("there is no such agent")
+    return agent
+
+
+Agent = Annotated[str, AfterValidator(_known)]
 Role = Literal["planner", "builder", "reviewer"]
-AGENTS: tuple[Agent, ...] = ("claude", "chatgpt")
-AGENT_NAMES: dict[str, str] = {"claude": "Claude", "chatgpt": "ChatGPT", "you": "The user"}
 TITLE_CHARS = 60
 _ID = re.compile(r"^[0-9A-Z]{26}$")
 
@@ -38,6 +49,7 @@ class ActionPart(BaseModel):
     state: Literal["waiting", "running", "done", "failed", "refused"] = "running"
     summary: str = ""
     image: str | None = None  # id of a preview the tool made
+    ms: int | None = None  # how long it took, without the wait for the user
 
 
 Part = Annotated[TextPart | ActionPart, Field(discriminator="kind")]
@@ -57,13 +69,13 @@ class Problem(BaseModel):
     message: str
     hint: str | None = None
     action: str | None = None
-    agent: Agent | None = None
+    agent: str | None = None
 
 
 class Message(BaseModel):
     id: str = Field(default_factory=new_ulid)
-    author: Literal["you", "claude", "chatgpt"]
-    to: str | None = None  # of the user's messages: claude, chatgpt, both or team
+    author: str  # "you" or an agent; files keep the names of agents that are gone
+    to: str | None = None  # of the user's messages: an agent, both or team
     role: Role | None = None
     round: int | None = None
     model: str | None = None
@@ -160,3 +172,7 @@ def title_from(text: str) -> str:
     if len(line) <= TITLE_CHARS:
         return line
     return line[:TITLE_CHARS].rsplit(" ", 1)[0].rstrip(" ,.;:") + "…"
+
+
+def name_of(author: str) -> str:
+    return "The user" if author == "you" else AGENT_NAMES.get(author, author)

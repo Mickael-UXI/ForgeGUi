@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from forge_studio.logging_setup import get_logger
+from forge_studio.outside import outside_program
 
 log = get_logger("studio.claude_code")
 CHECK_S = 25
@@ -85,11 +86,12 @@ class ClaudeCode:
 
     async def _ask(self, program: str, *arguments: str) -> str:
         try:
-            process = await asyncio.create_subprocess_exec(
-                program, *arguments, stdin=asyncio.subprocess.DEVNULL,
-                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
-                env=child_environment(), **no_window(),
-            )  # fmt: skip
+            with outside_program():
+                process = await asyncio.create_subprocess_exec(
+                    program, *arguments, stdin=asyncio.subprocess.DEVNULL,
+                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+                    env=child_environment(), **no_window(),
+                )  # fmt: skip
         except OSError as exc:
             log.warning("cannot start %s: %s", program, exc)
             return ""

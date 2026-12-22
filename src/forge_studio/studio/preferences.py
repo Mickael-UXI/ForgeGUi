@@ -13,6 +13,7 @@ from forge_studio.studio.conversations import Agent
 
 log = get_logger("studio.preferences")
 Connection = Literal["account", "key"]
+ToolAmount = Literal["few", "core", "all"]
 
 
 class _Section(BaseModel):
@@ -22,6 +23,35 @@ class _Section(BaseModel):
 class AgentPreferences(_Section):
     via: Connection = "account"  # the plan (Claude Code, ChatGPT), or an API key
     model: str | None = Field(None, max_length=120)
+
+
+class ProviderPreferences(_Section):
+    """A provider of :mod:`forge_studio.studio.providers`. Without a model it is not used."""
+
+    model: str | None = Field(None, max_length=200)
+    address: str | None = Field(None, max_length=500)  # of a server on this computer, or an own one
+    tools: ToolAmount = "few"
+
+
+class LimitPreferences(_Section):
+    """What the user allows. Empty: the settings of the app decide."""
+
+    steps: int | None = Field(None, ge=1, le=500)
+    run_tokens: int | None = Field(None, ge=1_000, le=100_000_000)
+    day_tokens: int | None = Field(None, ge=1_000, le=1_000_000_000)
+
+
+class LookPreferences(_Section):
+    accent: Literal["steel", "straw", "violet", "blue", "ember", "moss"] = "steel"
+    dots: bool = True
+    motion: bool = True
+
+
+class FolderPreferences(_Section):
+    """A folder of the user that is open in the app."""
+
+    path: str | None = Field(None, max_length=4000)
+    agents: bool = True  # whether the agents may use it too
 
 
 class TeamPreferences(_Section):
@@ -34,11 +64,25 @@ class TeamPreferences(_Section):
 class Preferences(_Section):
     claude: AgentPreferences = Field(default_factory=AgentPreferences)
     chatgpt: AgentPreferences = Field(default_factory=AgentPreferences)
+    providers: dict[str, ProviderPreferences] = Field(default_factory=dict)
     team: TeamPreferences = Field(default_factory=TeamPreferences)
+    limits: LimitPreferences = Field(default_factory=LimitPreferences)
+    look: LookPreferences = Field(default_factory=LookPreferences)
+    vault: FolderPreferences = Field(default_factory=FolderPreferences)
+    code: FolderPreferences = Field(default_factory=FolderPreferences)
+    skills_off: list[str] = Field(default_factory=list)
     language: Literal["auto", "en", "pt"] = "auto"
 
     def of(self, agent: Agent) -> AgentPreferences:
-        return self.claude if agent == "claude" else self.chatgpt
+        """The connection of Claude or ChatGPT; every other agent only knows a key."""
+        if agent == "claude":
+            return self.claude
+        if agent == "chatgpt":
+            return self.chatgpt
+        return AgentPreferences(via="key", model=self.provider(agent).model)
+
+    def provider(self, agent: Agent) -> ProviderPreferences:
+        return self.providers.get(agent) or ProviderPreferences()
 
     def model_of(self, agent: Agent) -> str | None:
         return self.of(agent).model

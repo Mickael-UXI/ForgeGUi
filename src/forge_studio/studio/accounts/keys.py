@@ -33,6 +33,7 @@ class ApiKey:
 
     def __init__(self, variable: str) -> None:
         self.variable = variable
+        self._kept: bool | None = None  # in the password store; asking it is slow
 
     def read(self) -> str | None:
         return read_secret(self.variable)
@@ -40,7 +41,9 @@ class ApiKey:
     def source(self) -> KeySource | None:
         if os.environ.get(self.variable):
             return "environment"
-        return "keyring" if self.read() else None
+        if self._kept is None:
+            self._kept = bool(self.read())
+        return "keyring" if self._kept else None
 
     def save(self, value: str) -> None:
         value = value.strip()
@@ -52,6 +55,7 @@ class ApiKey:
             raise
         except Exception as exc:  # each system's store raises its own errors
             raise _no_store(self.variable) from exc
+        self._kept = True
 
     def forget(self) -> None:
         if self.source() == "environment":
@@ -61,3 +65,4 @@ class ApiKey:
             )
         if self.source() == "keyring":
             _keyring().delete_password(KEYRING_SERVICE, self.variable)
+        self._kept = False

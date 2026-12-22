@@ -33,13 +33,17 @@ from forge_studio.context import AppContext
 from forge_studio.errors import ForgeError, NotFound, StudioError
 from forge_studio.gateway.server import _listen, _Server
 from forge_studio.logging_setup import get_logger
+from forge_studio.outside import outside_program
 from forge_studio.studio.accounts.chatgpt import CALLBACK_PATH
+from forge_studio.studio.accounts.keys import ApiKey
 from forge_studio.studio.app import Studio
-from forge_studio.studio.conversations import Agent
+from forge_studio.studio.conversations import AGENT_NAMES, Agent
 from forge_studio.studio.door import DOOR_PATH
+from forge_studio.studio.folders import places
 from forge_studio.studio.preferences import Preferences
 from forge_studio.studio.runs import To
 from forge_studio.studio.toolbox import Decision
+from forge_studio.studio.vault import Vault
 
 log = get_logger("studio.server")
 WEB = Path(__file__).parent / "web"
@@ -93,6 +97,33 @@ class PathBody(_Body):
 
 class BlenderBody(_Body):
     path: str | None = Field(None, max_length=4000)
+
+
+class ImproveBody(_Body):
+    text: str = Field(min_length=1, max_length=20_000)
+    agent: Agent
+
+
+class FolderBody(_Body):
+    path: str | None = Field(None, max_length=4000)
+
+
+class FileBody(_Body):
+    path: str = Field(max_length=1000)
+    text: str = Field(max_length=3_000_000)
+    seen: float | None = None  # `changed` of the version that was edited; None: a new file
+
+
+class NewBody(_Body):
+    path: str = Field(max_length=1000)
+
+
+class MoveBody(NewBody):
+    to: str = Field(max_length=1000)
+
+
+class SkillBody(_Body):
+    text: str = Field(max_length=100_000)
 
 
 Handler = Callable[[Request], Awaitable[Any]]
@@ -215,10 +246,16 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
         return register
 
     def agent_of(request: Request) -> Agent:
-        name = request.path_params["agent"]
-        if name not in ("claude", "chatgpt"):
+        name = str(request.path_params["agent"])
+        if name not in AGENT_NAMES:
             raise NotFound("There is no such account.")
-        return name  # type: ignore[no-any-return]
+        return name
+
+    def keyed(request: Request) -> ApiKey:
+        found = studio.keys.get(agent_of(request))
+        if found is None:
+            raise NotFound("This one needs no key.")
+        return found
 
     @route("/")
     async def index(_: Request) -> Response:
@@ -273,6 +310,99 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
         body = await _read(request, DecisionBody)
         studio.toolbox.answer(request.path_params["id"], body.decision)
 
+    @route("/api/improve", "POST")
+    async def improve(request: Request) -> dict[str, Any]:
+        body = await _read(request, ImproveBody)
+        better = await studio.improve(body.agent, body.text)
+        return {"text": better.text, "changes": better.changes}
+
+    # folders: `which` is "vault" or "code"
+
+    @route("/api/places")
+    async def look_at_places(request: Request) -> dict[str, Any]:
+        path = request.query_params.get("path")
+        return await asyncio.to_thread(places, Path(path) if path else None)
+
+    @route("/api/folders/{which}", "PUT")
+    async def open_folder(request: Request) -> dict[str, Any]:
+        body = await _read(request, FolderBody)
+        studio.open_folder(request.path_params["which"], body.path)
+        return studio.folders()
+
+    @route("/api/folders/{which}/tree")
+    async def tree(request: Request) -> dict[str, Any]:
+        folder = studio.folder(request.path_params["which"])
+        return {"entries": await asyncio.to_thread(folder.tree)}
+
+    @route("/api/folders/{which}/search")
+    async def search(request: Request) -> dict[str, Any]:
+        folder = studio.folder(request.path_params["which"])
+        words = request.query_params.get("q", "")[:200]
+        return {"found": await asyncio.to_thread(folder.search, words)}
+
+    @route("/api/folders/{which}/file")
+    async def read_file(request: Request) -> dict[str, Any]:
+        folder = studio.folder(request.path_params["which"])
+        file = await asyncio.to_thread(folder.read, request.query_params.get("path", ""))
+        return file.shown()
+
+    @route("/api/folders/{which}/file", "PUT")
+    async def write_file(request: Request) -> dict[str, Any]:
+        folder = studio.folder(request.path_params["which"])
+        body = await _read(request, FileBody)
+        return (await asyncio.to_thread(folder.write, body.path, body.text, body.seen)).shown()
+
+    @route("/api/folders/{which}/folder", "POST")
+    async def make_folder(request: Request) -> None:
+        folder = studio.folder(request.path_params["which"])
+        folder.make_folder((await _read(request, NewBody)).path)
+
+    @route("/api/folders/{which}/move", "POST")
+    async def move(request: Request) -> dict[str, Any]:
+        folder = studio.folder(request.path_params["which"])
+        body = await _read(request, MoveBody)
+        if isinstance(folder, Vault) and body.path.endswith(".md"):
+            return {"mended": await asyncio.to_thread(folder.rename, body.path, body.to)}
+        folder.move(body.path, body.to)
+        return {"mended": 0}
+
+    @route("/api/folders/{which}/bin", "POST")
+    async def throw_away(request: Request) -> dict[str, Any]:
+        folder = studio.folder(request.path_params["which"])
+        body = await _read(request, NewBody)
+        return {"now": await asyncio.to_thread(folder.throw_away, body.path)}
+
+    def vault() -> Vault:
+        folder = studio.folder("vault")
+        assert isinstance(folder, Vault)
+        return folder
+
+    @route("/api/vault/graph")
+    async def graph(_: Request) -> dict[str, Any]:
+        return await asyncio.to_thread(vault().graph)
+
+    @route("/api/vault/note")
+    async def note(request: Request) -> dict[str, Any]:
+        return await asyncio.to_thread(vault().note, request.query_params.get("path", ""))
+
+    @route("/api/vault/today", "POST")
+    async def today(_: Request) -> dict[str, Any]:
+        return {"path": await asyncio.to_thread(vault().today)}
+
+    # skills
+
+    @route("/api/skills")
+    async def skills(_: Request) -> dict[str, Any]:
+        return {"skills": studio.skills.shown()}
+
+    @route("/api/skills", "PUT")
+    async def save_skill(request: Request) -> dict[str, Any]:
+        return {"name": studio.skills.save((await _read(request, SkillBody)).text).name}
+
+    @route("/api/skills/{name}", "DELETE")
+    async def remove_skill(request: Request) -> None:
+        studio.skills.remove(request.path_params["name"])
+
     # accounts
 
     @route("/api/preferences", "PUT")
@@ -302,12 +432,12 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     @route("/api/accounts/{agent}/key", "PUT")
     async def save_key(request: Request) -> None:
-        studio.keys[agent_of(request)].save((await _read(request, KeyBody)).key)
+        keyed(request).save((await _read(request, KeyBody)).key)
         studio.tell_accounts()
 
     @route("/api/accounts/{agent}/key", "DELETE")
     async def forget_key(request: Request) -> None:
-        studio.keys[agent_of(request)].forget()
+        keyed(request).forget()
         studio.tell_accounts()
 
     @route("/api/accounts/{agent}/models")
@@ -402,7 +532,8 @@ def _reveal(path: Path) -> None:
     else:
         command = ["xdg-open", str(path if path.is_dir() else path.parent)]
     try:
-        subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: S603
+        with outside_program():
+            subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: S603
     except OSError as exc:
         raise StudioError("The file manager could not be opened.", hint=str(path)) from exc
 

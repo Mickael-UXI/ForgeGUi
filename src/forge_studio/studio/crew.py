@@ -13,6 +13,7 @@ from forge_studio.studio.conversations import (
     Message,
     Role,
     TextPart,
+    name_of,
 )
 
 MAX_TRANSCRIPT_CHARS = 60_000
@@ -62,17 +63,19 @@ VERDICT: CHANGES
 }
 
 
-def instructions(agent: Agent, role: Role | None, other: Agent | None) -> str:
-    text = COMMON.format(name=AGENT_NAMES[agent])
+def instructions(
+    agent: Agent, role: Role | None, other: Agent | None, skills: str = "", place: str = ""
+) -> str:
+    text = COMMON.format(name=AGENT_NAMES[agent]) + place
     if other is not None:
         text += SHARED.format(other=AGENT_NAMES[other])
     if role is not None:
         text += ROLES[role]
-    return text
+    return text + skills
 
 
 def _entry(message: Message) -> str:
-    who = AGENT_NAMES[message.author]
+    who = name_of(message.author)
     if message.role:
         who += f", {ROLE_NAMES[message.role]}"
     lines = []

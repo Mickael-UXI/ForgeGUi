@@ -10,6 +10,7 @@ import anthropic
 from forge_studio.adapters_nonmcp.schemas import to_anthropic
 from forge_studio.errors import AccountError
 from forge_studio.studio.engines.base import Brief
+from forge_studio.studio.limits import windows_in
 from forge_studio.studio.turn import ToolOutcome, Turn
 
 if TYPE_CHECKING:
@@ -88,6 +89,7 @@ class AnthropicEngine:
         client: anthropic.AsyncAnthropic, request: dict[str, Any], history: list[Any], turn: Turn
     ) -> BetaMessage:
         async with client.beta.messages.stream(**request, messages=history) as stream:
+            turn.tell_limits(windows_in(stream.response.headers))
             async for event in stream:
                 if event.type == "text":
                     turn.add_text(event.text)

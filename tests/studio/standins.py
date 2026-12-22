@@ -65,6 +65,7 @@ class Vendor:
         self.refresh_error: str | None = None
         self.fails_with: tuple[int, dict[str, Any]] | None = None
         self.stream_failure: str | None = None
+        self.strict = False  # refuses fields that it does not know
         self.revoked: list[str] = []
         self.valid_access: set[str] = set()
         self._codes: dict[str, dict[str, str]] = {}
@@ -194,7 +195,9 @@ class Vendor:
                         response={**base, "status": "failed", "output": [], "error": error})  # fmt: skip
             return
         if answer.text:
-            for piece in textwrap.wrap(answer.text, 12, drop_whitespace=False):
+            for piece in textwrap.wrap(
+                answer.text, 12, drop_whitespace=False, replace_whitespace=False
+            ):
                 yield event("response.output_text.delta", item_id="msg_1", output_index=0,
                             content_index=0, delta=piece, logprobs=[])  # fmt: skip
             item = {"id": "msg_1", "type": "message", "role": "assistant", "status": "completed",
@@ -212,6 +215,53 @@ class Vendor:
                  "output_tokens_details": {"reasoning_tokens": 0}}  # fmt: skip
         yield event("response.completed",
                     response={**base, "status": "completed", "output": output, "usage": usage})  # fmt: skip
+
+    # --- those who copy Chat Completions -----------------------------------------------------
+
+    async def chat_models(self, _: Request) -> Response:
+        data = [{"id": i, "object": "model", "created": 1, "owned_by": "x"}
+                for i in ("big", "small:free")]  # fmt: skip
+        return JSONResponse({"object": "list", "data": data})
+
+    async def chat(self, request: Request) -> Response:
+        body = await request.json()
+        self.requests.append(("chat", body, dict(request.headers)))
+        if self.fails_with:
+            return JSONResponse(self.fails_with[1], self.fails_with[0])
+        if self.strict and "stream_options" in body:
+            return JSONResponse({"error": {"message": "stream_options: unknown field"}}, 400)
+        done = sum(1 for m in body["messages"] if m["role"] == "tool")
+        answer = self.brain(body["messages"][0]["content"], json.dumps(body["messages"][1:]), done)
+        left = {"x-ratelimit-limit-requests": "30", "x-ratelimit-remaining-requests": "2",
+                "x-ratelimit-reset-requests": "2m59.5s"}  # fmt: skip
+        return StreamingResponse(
+            self._chat_stream(answer), media_type="text/event-stream", headers=left
+        )
+
+    async def _chat_stream(self, answer: Say) -> Any:
+        def chunk(delta: dict[str, Any], reason: str | None = None) -> bytes:
+            body = {"id": "c1", "object": "chat.completion.chunk", "created": 1, "model": "big",
+                    "choices": [{"index": 0, "delta": delta, "finish_reason": reason}]}  # fmt: skip
+            return f"data: {json.dumps(body)}\n\n".encode()
+
+        yield chunk({"role": "assistant", "content": "", "reasoning_content": "Let me "})
+        yield chunk({"reasoning_content": "think."})
+        for piece in textwrap.wrap(
+            answer.text, 12, drop_whitespace=False, replace_whitespace=False
+        ):
+            yield chunk({"content": piece})
+        for index, (name, arguments) in enumerate(answer.calls):
+            text = json.dumps(arguments)
+            first = {"index": index, "id": f"call_{index}", "type": "function",
+                     "function": {"name": name, "arguments": text[:5]},
+                     "extra_content": {"google": {"thought_signature": "sig"}}}  # fmt: skip
+            yield chunk({"tool_calls": [first]})
+            yield chunk({"tool_calls": [{"index": index, "function": {"arguments": text[5:]}}]})
+        yield chunk({}, "tool_calls" if answer.calls else "stop")
+        usage = {"prompt_tokens": 70, "completion_tokens": 7, "total_tokens": 77}
+        body = {"id": "c1", "object": "chat.completion.chunk", "created": 1, "model": "big",
+                "choices": [], "usage": usage}  # fmt: skip
+        yield f"data: {json.dumps(body)}\n\ndata: [DONE]\n\n".encode()
 
     # --- Anthropic -------------------------------------------------------------------------
 
@@ -256,7 +306,9 @@ async def anthropic_stream(answer: Say, prefix: str, model: str) -> Any:
     index = 0
     if answer.text:
         yield event("content_block_start", index=0, content_block={"type": "text", "text": ""})
-        for piece in textwrap.wrap(answer.text, 12, drop_whitespace=False):
+        for piece in textwrap.wrap(
+            answer.text, 12, drop_whitespace=False, replace_whitespace=False
+        ):
             yield event("content_block_delta", index=0, delta={"type": "text_delta", "text": piece})
         yield event("content_block_stop", index=0)
         index = 1
@@ -287,6 +339,8 @@ def vendor_running(port: int) -> Iterator[Vendor]:
             Route("/openai/revoke", vendor.revoke, methods=["POST"]),
             Route("/openai/v1/models", vendor.openai_models),
             Route("/openai/v1/responses", vendor.responses, methods=["POST"]),
+            Route("/chat/v1/models", vendor.chat_models),
+            Route("/chat/v1/chat/completions", vendor.chat, methods=["POST"]),
             Route("/anthropic/v1/models", vendor.anthropic_models),
             Route("/anthropic/v1/messages", vendor.messages, methods=["POST"]),
         ]

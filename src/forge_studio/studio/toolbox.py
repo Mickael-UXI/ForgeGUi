@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
@@ -17,9 +18,10 @@ from forge_studio.errors import ForgeError, NotFound, ToolNotFound, ValidationFa
 from forge_studio.ids import new_ulid
 from forge_studio.logging_setup import get_logger
 from forge_studio.models.common import ToolResult
-from forge_studio.profiles import DISPATCHER, tools_in
+from forge_studio.profiles import DISPATCHER, META, tools_in
 from forge_studio.security.secrets import redact
 from forge_studio.studio.conversations import ActionPart, Conversation, Role
+from forge_studio.studio.preferences import ToolAmount
 from forge_studio.studio.turn import Image, ToolOutcome, Turn
 from forge_studio.tools.registry import ToolDefinition
 from forge_studio.tools.runner import parse_arguments, result_to_text, run_tool
@@ -32,6 +34,7 @@ log = get_logger("studio")
 Decision = Literal["allow", "allow_edits", "refuse"]
 MAX_ARGUMENT_CHARS = 2000
 MAX_IMAGE_BYTES = 4_000_000
+FEW = frozenset(META)
 USER = "studio"  # the name of the person's own calls in the logs
 # Looking is all a planner and a reviewer may do. These write a file, but never touch the scene.
 LOOKING = frozenset(
@@ -64,6 +67,9 @@ class Toolbox:
         self._shown = tools_in(profile)
         self._waiting: dict[str, asyncio.Future[Decision]] = {}
         self.on_change: Callable[[], None] = lambda: None  # the scene may look different now
+        # The Studio's own tools, for what is open beside the scene.
+        self.extra: Callable[[], list[ToolDefinition]] = list
+        self.on_extra_change: Callable[[], None] = lambda: None
 
     @property
     def _image_folder(self) -> Path:
@@ -71,17 +77,26 @@ class Toolbox:
 
     # --- what an agent sees ---------------------------------------------------------------
 
-    def tools_for(self, role: Role | None) -> list[ToolDefinition]:
+    def tools_for(self, role: Role | None, amount: ToolAmount = "all") -> list[ToolDefinition]:
+        """``few`` sends about a tenth of the text: the agent looks the other tools up."""
+        shown = self._shown
+        if amount == "core":
+            shown = tools_in("core")
+        elif amount == "few":
+            wanted = FEW if role in (None, "builder") else {*FEW, *LOOKING, "forge_inspect_scene"}
+            shown = [t for t in tools_in("core") if t.name in wanted]
+        shown = [*shown, *self.extra()]
         if role in (None, "builder"):
-            return self._shown
-        return [t for t in self._shown if risk_of(t) == "read" or t.name in LOOKING]
+            return shown
+        return [t for t in shown if risk_of(t) == "read" or t.name in LOOKING]
 
     # --- a call of an agent ---------------------------------------------------------------
 
     async def call(self, turn: Turn, name: str, arguments: dict[str, Any]) -> ToolOutcome:
         try:
             tool_name, values = _unwrap(name, arguments)
-            definition = get_tool(tool_name)
+            extra = next((t for t in self.extra() if t.name == tool_name), None)
+            definition = extra or get_tool(tool_name)
             if definition is None or definition.name == DISPATCHER:
                 raise ToolNotFound(f"There is no tool {_shorten(tool_name, 80)!r}.")
             if name not in turn.tools or not self._allowed(turn, definition):
@@ -94,6 +109,7 @@ class Toolbox:
             return ToolOutcome(f"{exc.message} {exc.hint or ''}".strip(), ok=False)
 
         risk = risk_of(definition)
+        changed = self.on_change if extra is None else self.on_extra_change
         action = ActionPart(
             id=new_ulid(), tool=definition.name, title=definition.title, risk=risk,
             arguments=_shorten(
@@ -107,6 +123,7 @@ class Toolbox:
             )
         action.state = "running"
         turn.show_action(action)
+        started = time.monotonic()
         try:
             result = await run_tool(
                 definition, self.app, params, client=f"studio:{turn.message.author}"
@@ -114,8 +131,9 @@ class Toolbox:
         except asyncio.CancelledError:
             action.state, action.summary = "failed", "Stopped."
             turn.show_action(action)
-            self.on_change()
+            changed()
             raise
+        action.ms = round((time.monotonic() - started) * 1000)
         outcome = ToolOutcome(result_to_text(result), ok=result.ok)
         self._add_images(result, action, outcome)
         action.state = "done" if result.ok else "failed"
@@ -124,7 +142,7 @@ class Toolbox:
         )  # fmt: skip
         turn.show_action(action)
         if risk != "read":
-            self.on_change()
+            changed()
         return outcome
 
     @staticmethod

@@ -8,6 +8,7 @@ import httpx2
 import pytest
 
 from forge_studio.studio.preferences import Preferences
+from forge_studio.studio.providers import PROVIDERS
 from forge_studio.studio.server import RunningStudio
 from tests.conftest import LAUNCHERS, make_settings
 from tests.protocol.test_transports import free_port
@@ -26,10 +27,13 @@ def program(tmp_path: Path) -> ClaudeProgram:
 
 
 @pytest.fixture(autouse=True)
-def no_real_accounts(monkeypatch: pytest.MonkeyPatch) -> None:
+def no_real_accounts(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Never touch the developer's keys, password store or vendor settings."""
-    for name in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_BASE_URL"):
+    keys = [p.variable for p in PROVIDERS.values() if p.variable]
+    for name in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_BASE_URL",
+                 *keys):  # fmt: skip
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr("forge_studio.studio.vault.obsidian_file", lambda: tmp_path / "none.json")
     kept: dict[tuple[str, str], str] = {}
     monkeypatch.setattr("keyring.get_password", lambda s, n: kept.get((s, n)))
     monkeypatch.setattr("keyring.set_password", lambda s, n, v: kept.__setitem__((s, n), v))
@@ -48,10 +52,10 @@ class Window:
     async def get(self, path: str) -> Any:
         return (await self.http.get(path)).json()
 
-    async def send(self, method: str, path: str, **body: Any) -> httpx2.Response:
+    async def send(self, method: str, path: str, /, **body: Any) -> httpx2.Response:
         return await self.http.request(method, path, json=body)
 
-    async def post(self, path: str, **body: Any) -> Any:
+    async def post(self, path: str, /, **body: Any) -> Any:
         answer = await self.send("POST", path, **body)
         assert answer.status_code == 200, answer.text
         return answer.json()

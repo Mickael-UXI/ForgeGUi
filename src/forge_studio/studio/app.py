@@ -6,24 +6,33 @@ import asyncio
 import webbrowser
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 from forge_studio import __version__
 from forge_studio.backends.discovery import probe_version
 from forge_studio.cli.userconfig import set_value
-from forge_studio.errors import AccountError, StudioError
+from forge_studio.errors import AccountError, ForgeError, NotFound, StudioError
 from forge_studio.logging_setup import get_logger
 from forge_studio.studio.accounts.chatgpt import ChatGptPlan, Endpoints
 from forge_studio.studio.accounts.claude_code import ClaudeCode
 from forge_studio.studio.accounts.keys import ApiKey
-from forge_studio.studio.conversations import AGENTS, Agent, ConversationStore
+from forge_studio.studio.conversations import AGENT_NAMES, VENDORS, Agent, ConversationStore
+from forge_studio.studio.desk import code_tools, skill_tool, vault_tools
 from forge_studio.studio.door import DOOR_PATH, AgentDoor
 from forge_studio.studio.engines.base import Engine
 from forge_studio.studio.engines.claude_code import ClaudeCodeEngine
+from forge_studio.studio.enhance import Improved, improve
 from forge_studio.studio.events import EventHub
+from forge_studio.studio.folders import Folder
+from forge_studio.studio.limits import LimitBook
 from forge_studio.studio.preferences import PreferenceFile, Preferences
+from forge_studio.studio.providers import LOCAL_HOSTS, PROVIDERS
 from forge_studio.studio.runs import Runs
+from forge_studio.studio.skills import SkillShelf
 from forge_studio.studio.stage import Stage
 from forge_studio.studio.toolbox import Toolbox
+from forge_studio.studio.vault import Vault, known_vaults
+from forge_studio.tools.registry import ToolDefinition
 
 if TYPE_CHECKING:
     from forge_studio.context import AppContext
@@ -70,11 +79,19 @@ class Studio:
         self.chatgpt = ChatGptPlan(folder, openai)
         self.claude_code = ClaudeCode(settings.claude_path)
         self.keys: dict[Agent, ApiKey] = {
-            "claude": ApiKey("ANTHROPIC_API_KEY"), "chatgpt": ApiKey("OPENAI_API_KEY")
+            "claude": ApiKey("ANTHROPIC_API_KEY"), "chatgpt": ApiKey("OPENAI_API_KEY"),
+            **{p.id: ApiKey(p.variable) for p in PROVIDERS.values() if p.variable},
         }  # fmt: skip
+        self.skills = SkillShelf(app.home / "skills", lambda: self.preferences.value.skills_off)
+        self.book = LimitBook(folder / "usage.json", self.hub)
+        self.vault: Vault | None = None
+        self.code: Folder | None = None
+        self._open_folders()
+        self.toolbox.extra = self._own_tools
+        self.toolbox.on_extra_change = lambda: self.hub.publish("files")
         self.runs = Runs(
             self.conversations, self.hub, self.toolbox, self.engine, lambda: self.preferences.value,
-            self._scene_in_words, max_steps=settings.max_steps,
+            self._scene_in_words, self.book, self._extras_in_words, max_steps=settings.max_steps,
             max_tokens=settings.max_tokens_per_run,
         )  # fmt: skip
         self._anthropic_url = anthropic_url
@@ -102,6 +119,8 @@ class Studio:
 
     async def engine(self, agent: Agent) -> Engine:
         """The engine of the connection the user chose. Never another one: it may cost money."""
+        if agent in PROVIDERS:
+            return self._provider_engine(agent)
         by_key = self.preferences.value.of(agent).via == "key"
         key = self.keys[agent].read() if by_key else None
         name = "Claude" if agent == "claude" else "ChatGPT"
@@ -143,10 +162,114 @@ class Studio:
             private_folder(self.app.home) / "claude",
         )
 
+    def _address(self, agent: Agent) -> str:
+        return (self.preferences.value.provider(agent).address or PROVIDERS[agent].address).strip()
+
+    def _provider_engine(self, agent: Agent) -> Engine:
+        from forge_studio.studio.engines.chat_completions import (  # noqa: PLC0415 - slow
+            ChatEngine,
+        )
+
+        provider, address = PROVIDERS[agent], self._address(agent)
+        parts = urlsplit(address)
+        local = parts.hostname in LOCAL_HOSTS
+        if not parts.hostname or parts.scheme not in ("https", "http"):
+            raise AccountError(f"{provider.name} has no address yet.", action="connect",
+                               hint="Write it under Accounts, for example https://host/v1.")  # fmt: skip
+        if parts.scheme == "http" and not local:
+            raise AccountError(f"The address of {provider.name} must begin with https.",
+                               hint="Without it others in the network can read everything.",
+                               action="connect")  # fmt: skip
+        key = self.keys[agent].read() if agent in self.keys else None
+        if provider.variable and not key and not (provider.kind == "own" and local):
+            raise AccountError(f"{provider.name} has no API key yet.", hint="Add it under Accounts.",
+                               action="connect")  # fmt: skip
+        return ChatEngine(provider, address, key)
+
+    def _provider_state(self, agent: Agent) -> dict[str, Any]:
+        provider, chosen = PROVIDERS[agent], self.preferences.value.provider(agent)
+        source = self.keys[agent].source() if agent in self.keys else None
+        reachable = bool(source) or provider.kind == "local" or (
+            provider.kind == "own" and bool(chosen.address)
+        )  # fmt: skip
+        return {
+            **provider.shown(), "address": self._address(agent), "source": source,
+            "ready": reachable and bool(chosen.model),
+        }  # fmt: skip
+
+    async def improve(self, agent: Agent, text: str) -> Improved:
+        """The prompt improver. It answers with text and changes nothing."""
+        engine = await self.engine(agent)
+        about = f"The scene now: {self._scene_in_words()}"
+        model = self.preferences.value.model_of(agent)
+        better = await improve(engine, agent, model, text, about, self.book)
+        if not better.text:
+            raise StudioError(f"{AGENT_NAMES[agent]} gave no answer.", hint="Try again.")
+        return better
+
+    # --- folders --------------------------------------------------------------------------
+
+    def _open_folders(self) -> None:
+        """Open what the preferences name. A folder that is gone is closed, not an error."""
+        chosen = self.preferences.value
+        self.vault, self.code = None, None
+        try:
+            if chosen.vault.path:
+                self.vault = Vault(Path(chosen.vault.path))
+        except ForgeError as exc:
+            log.warning("the vault cannot be opened: %s", exc)
+        try:
+            if chosen.code.path:
+                self.code = Folder(Path(chosen.code.path), private_folder(self.app.home) / "bin")
+        except ForgeError as exc:
+            log.warning("the code folder cannot be opened: %s", exc)
+
+    def folder(self, which: str) -> Folder:
+        found = {"vault": self.vault, "code": self.code}.get(which)
+        if found is None:
+            raise NotFound("No folder is open here.", hint="Choose one first.")
+        return found
+
+    def open_folder(self, which: str, path: str | None) -> None:
+        if which not in ("vault", "code"):
+            raise NotFound("There is no such place.")
+        if path is not None:
+            # Say what is wrong with it before the old one is closed.
+            opened = Vault(Path(path)) if which == "vault" else Folder(Path(path), self.app.home)
+            path = str(opened.root)
+        value = self.preferences.value.model_copy(deep=True)
+        (value.vault if which == "vault" else value.code).path = path
+        self.choose(value)
+
+    def folders(self) -> dict[str, Any]:
+        return {
+            "vault": {"path": str(self.vault.root), "name": self.vault.name} if self.vault else None,
+            "code": {"path": str(self.code.root), "name": self.code.root.name}
+            if self.code else None,
+            "vaults": known_vaults(),
+        }  # fmt: skip
+
+    def _own_tools(self) -> list[ToolDefinition]:
+        chosen = self.preferences.value
+        tools = [skill_tool(self.skills)] if self.skills.active() else []
+        if self.vault is not None and chosen.vault.agents:
+            tools += vault_tools(self.vault)
+        if self.code is not None and chosen.code.agents:
+            tools += code_tools(self.code)
+        return tools
+
+    def _extras_in_words(self) -> tuple[str, str]:
+        chosen, place = self.preferences.value, ""
+        if self.vault is not None and chosen.vault.agents:
+            place += f"- The user's Obsidian vault {self.vault.name!r} is open: the vault_ tools.\n"
+        if self.code is not None and chosen.code.agents:
+            place += f"- The user's code folder {self.code.root.name!r} is open: the code_ tools.\n"
+        return self.skills.in_words(), place
+
     def accounts(self) -> dict[str, Any]:
         plan = self.chatgpt.status()
         code = self.claude_code.status()
-        sources = {agent: self.keys[agent].source() for agent in AGENTS}
+        sources = {agent: self.keys[agent].source() for agent in VENDORS}
         chosen = self.preferences.value
         return {
             "claude": {
@@ -163,6 +286,7 @@ class Studio:
                 "ready": bool(sources["chatgpt"]) if chosen.chatgpt.via == "key"
                 else plan["signed_in"] and plan["plan_allowed"],
             },
+            "providers": [self._provider_state(id_) for id_ in PROVIDERS],
         }  # fmt: skip
 
     def tell_accounts(self) -> None:
@@ -173,7 +297,11 @@ class Studio:
         return {"opened": bool(self._open_browser(address)), "address": address}
 
     def choose(self, value: Preferences) -> None:
+        old = self.preferences.value
         self.preferences.replace(value)
+        if (old.vault.path, old.code.path) != (value.vault.path, value.code.path):
+            self._open_folders()
+            self.hub.publish("folders", folders=self.folders())
         self.hub.publish("preferences", preferences=value.model_dump())
         self.tell_accounts()
 
@@ -214,6 +342,8 @@ class Studio:
                 "max_steps": self.app.settings.studio.max_steps,
                 "max_tokens": self.app.settings.studio.max_tokens_per_run,
             },
+            "usage": self.book.state(),
+            "folders": self.folders(),
             "home": str(self.app.home),
         }
 

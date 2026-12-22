@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from forge_studio.gateway.files import read_private_json, write_private_json
 from forge_studio.logging_setup import get_logger
+from forge_studio.studio.conversations import Message
 from forge_studio.studio.events import EventHub
 
 log = get_logger("studio.limits")
@@ -49,6 +50,7 @@ class Count(BaseModel):
 class _File(BaseModel):
     days: dict[str, dict[str, Count]] = Field(default_factory=dict)  # day -> agent -> count
     windows: dict[str, dict[str, Window]] = Field(default_factory=dict)  # agent -> name -> window
+    levels: dict[str, dict[str, Count]] = Field(default_factory=dict)  # "agent model" -> level
 
 
 def _moment(text: str, now: float) -> float | None:
@@ -131,13 +133,26 @@ class LimitBook:
         if windows:
             self._file.windows.setdefault(agent, {}).update({w.name: w for w in windows})
 
-    def finished(self, agent: str) -> None:
+    def finished(
+        self, agent: str, message: Message | None = None, model: str | None = None
+    ) -> None:
         """A turn is over: write everything down and tell the page."""
+        if message is not None and message.level and message.status == "done":
+            count = self._file.levels.setdefault(f"{agent} {model or ''}", {}).setdefault(
+                message.level, Count()
+            )
+            count.turns += 1
+            count.input_tokens += message.usage.input_tokens
+            count.output_tokens += message.usage.output_tokens
         self._file.days.setdefault(self._today(), {}).setdefault(agent, Count()).turns += 1
         oldest = (datetime.now().astimezone().date() - timedelta(days=KEEP_DAYS)).isoformat()
         self._file.days = {day: v for day, v in self._file.days.items() if day >= oldest}
         write_private_json(self._path, self._file.model_dump(mode="json"))
         self._hub.publish("limits", limits=self.state())
+
+    def by_level(self, agent: str, model: str | None) -> dict[str, dict[str, int]]:
+        found = self._file.levels.get(f"{agent} {model or ''}", {})
+        return {level: count.model_dump() for level, count in found.items()}
 
     def today(self) -> int:
         counts = self._file.days.get(self._today(), {}).values()

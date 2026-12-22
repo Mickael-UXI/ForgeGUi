@@ -4,8 +4,8 @@ import { Accounts } from "../accounts.js";
 import { nameOf, tint } from "../agents.js";
 import { fill, h, icon } from "../dom.js";
 import { language, number, short, t } from "../i18n.js";
+import { palette } from "../themes.js";
 
-const ACCENTS = ["steel", "straw", "violet", "blue", "ember", "moss"];
 const WINDOWS = { requests: "Requests", tokens: "Tokens", "input-tokens": "Tokens to read", "output-tokens": "Tokens to write", plan: "The plan",
   five_hour: "Five hours", seven_day: "Seven days", seven_day_opus: "Seven days, Opus", seven_day_sonnet: "Seven days, Sonnet", overage: "Extra use" };
 const KINDS = [["free", "Free to start"], ["local", "On this computer"], ["paid", "Paid by use"], ["own", "Your own server"]];
@@ -159,10 +159,19 @@ export class Area {
     const { look, language: chosen } = this.app.state.preferences;
     const change = (part) => this.app.prefer({ look: { ...this.app.state.preferences.look, ...part } });
     const flip = (name, title, about) => h("label", { class: "switch" }, h("input", { type: "checkbox", id: `look-${name}`, checked: look[name], onchange: (e) => change({ [name]: e.target.checked }) }), h("span", {}, title, h("small", {}, about)));
-    const names = { steel: t("Steel"), straw: t("Straw"), violet: t("Violet"), blue: t("Blue"), ember: t("Ember"), moss: t("Moss") };
+    const names = { white: t("White"), black: t("Black"), purple: t("Purple"), blue: t("Blue"), cyan: t("Cyan"), custom: t("Your colour") };
+    const own = h("input", { type: "color", id: "theme-color", value: look.color, "aria-label": t("Your colour"), onchange: (e) => change({ theme: "custom", color: e.target.value }) });
     return [
-      h("h3", {}, t("Glow")),
-      h("div", { class: "accents", role: "radiogroup", "aria-label": t("Glow") }, ACCENTS.map((name) => h("label", { "data-accent": name }, h("input", { type: "radio", name: "accent", id: `accent-${name}`, checked: look.accent === name, onchange: () => change({ accent: name }) }), h("i"), names[name]))),
+      h("h3", {}, t("Theme")),
+      h("div", { class: "themes", role: "radiogroup", "aria-label": t("Theme") }, Object.entries(names).map(([theme, name]) => {
+        const { colours } = palette({ ...look, theme });
+        const small = h("i", { "aria-hidden": "true" }, h("b"), h("b"), h("b"));
+        for (const part of ["void", "lift", "edge-up", "chalk", "accent"]) small.style.setProperty(`--t-${part}`, colours[part]);
+        return h("label", {}, h("input", { type: "radio", name: "theme", id: `theme-${theme}`, checked: look.theme === theme, onchange: () => change({ theme }) }), small, name);
+      })),
+      look.theme === "custom" && h("div", { class: "row own-colour" }, h("label", { class: "row" }, own, h("span", {}, t("Choose the colour"))),
+        h("label", { class: "switch" }, h("input", { type: "checkbox", id: "theme-light", checked: look.light, onchange: (e) => change({ light: e.target.checked }) }), h("span", {}, t("Light background")))),
+      h("p", { class: "dim" }, t("Text keeps enough contrast in every theme, also with your own colour.")),
       flip("dots", t("Dots on the background"), t("The grid that goes on as the floor of the 3D studio.")),
       flip("motion", t("Movement"), t("The characters, the glow while the agents work, and other small movements.")),
       h("label", { class: "field narrow" }, h("span", {}, t("Language")), h("select", { id: "language", onchange: async (e) => {

@@ -2,7 +2,7 @@
 
 The program runs unchanged and once per turn. It gets no tools of its own (``--tools ""``), only
 the Studio's MCP address, so every change still passes the toolbox and its permission question.
-Flags and messages: code.claude.com/docs/en/headless and version 2.1.354 of the program.
+Flags and messages: code.claude.com/docs/en/headless and version 2.1.355 of the program.
 """
 
 from __future__ import annotations
@@ -21,8 +21,9 @@ from forge_studio.logging_setup import get_logger
 from forge_studio.outside import outside_program
 from forge_studio.security.secrets import redact_text
 from forge_studio.studio.accounts.claude_code import SIGN_IN_COMMAND, child_environment, no_window
-from forge_studio.studio.engines.base import Brief
+from forge_studio.studio.engines.base import Brief, Thinking
 from forge_studio.studio.limits import window_of_claude_code
+from forge_studio.studio.reasoning import ALL, nearest
 from forge_studio.studio.turn import Turn
 
 log = get_logger("studio.claude_code")
@@ -50,7 +51,11 @@ class ClaudeCodeEngine:
             {"id": "haiku", "name": "Haiku"},
         ]
 
+    async def thinking(self, model: str | None) -> Thinking:
+        return Thinking(model, dict(ALL))
+
     async def run(self, brief: Brief, turn: Turn) -> None:
+        turn.message.level = brief.level
         address, password, close = self._open_door(turn, brief)
         self._folder.mkdir(parents=True, exist_ok=True)
         try:
@@ -84,6 +89,9 @@ class ClaudeCodeEngine:
             "--mcp-config", str(servers), "--strict-mcp-config",
             "--tools", "", "--allowedTools", f"mcp__{SERVER}",
         ]  # fmt: skip
+        effort = nearest(ALL, brief.level)
+        if effort is not None:
+            command += ["--effort", effort[1]]
         if brief.model:
             command += ["--model", brief.model]
         return command

@@ -215,3 +215,30 @@ async def test_a_better_prompt_is_offered_and_not_forced(
     await expect(box).to_have_value("a chair")
     await page.get_by_role("button", name="Use this one").click()
     await expect(box).to_have_value("A pine chair, 0.9 m tall.")
+
+
+async def test_the_reasoning_meter_and_the_themes(window: Window, page: Any) -> None:
+    expect = playwright.expect
+    await page.locator("#who").click()
+    await page.locator(".menu button", has_text="Claude").last.click()
+    await page.get_by_role("button", name="Reasoning: Medium").click()
+    slider = page.get_by_role("slider", name="Reasoning")
+    await expect(slider).to_be_enabled()
+    await slider.focus()
+    await page.keyboard.press("End")
+    await expect(page.locator(".meter header b")).to_have_text("Maximum")
+    await expect(page.get_by_role("button", name="Reasoning: Maximum")).to_be_visible()
+    await expect(slider).to_be_visible()  # it stays open while one chooses
+    assert window.studio.preferences.value.level == "max"
+    await page.keyboard.press("Escape")
+
+    await page.get_by_role("button", name="Settings", exact=True).click()
+    await page.get_by_role("button", name="Look and language").click()
+    await page.locator(".themes label", has_text="White").click()
+    await expect(page.locator("html[data-light]")).to_have_count(1)
+    await page.reload()
+    await expect(page.locator("html[data-light]")).to_have_count(1)
+    await page.get_by_role("button", name="Settings", exact=True).click()
+    await page.get_by_role("button", name="Look and language").click()
+    await page.locator(".themes label", has_text="Your colour").click()
+    await expect(page.locator("#theme-color")).to_be_visible()

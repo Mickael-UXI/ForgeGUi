@@ -60,12 +60,12 @@ export function closeMenu(focus = false) {
 }
 
 /** `find` adds a field that filters: a function that gets the words and returns the items. */
-export function toggleMenu(button, items, { right = false, up = false, find = null, hint = "" } = {}) {
+export function toggleMenu(button, items, { right = false, up = false, wide = false, find = null, hint = "" } = {}) {
   const same = openMenu?.button === button;
   closeMenu();
   if (same) return;
   const list = [items].flat().filter(Boolean);
-  const menu = h("div", { class: `menu${right ? " right" : ""}${up ? " up" : ""}` }, list);
+  const menu = h("div", { class: `menu${right ? " right" : ""}${up ? " up" : ""}${wide ? " wide" : ""}` }, list);
   if (find) {
     const field = h("input", { type: "search", placeholder: hint, "aria-label": hint, oninput: () => {
       fill(menu, field, ...[find(field.value.trim().toLowerCase())].flat(2).filter(Boolean));
@@ -73,6 +73,8 @@ export function toggleMenu(button, items, { right = false, up = false, find = nu
     menu.prepend(field);
   }
   button.after(menu);
+  const [at, space] = [button.getBoundingClientRect(), menu.getBoundingClientRect().height + 8];
+  if (!up && at.bottom + space > innerHeight && at.top > innerHeight - at.bottom) menu.classList.add("up"); // the side with room
   button.setAttribute("aria-expanded", "true");
   openMenu = { menu, button };
   menu.addEventListener("click", (event) => {

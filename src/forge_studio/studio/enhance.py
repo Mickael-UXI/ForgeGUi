@@ -48,7 +48,7 @@ async def improve(
     )  # fmt: skip
     prompt = f"{about}\n\nThe prompt to improve:\n<prompt>\n{text}\n</prompt>"
     try:
-        await engine.run(Brief(INSTRUCTIONS, prompt, [], model), turn)
+        await engine.run(Brief(INSTRUCTIONS, prompt, [], model, "low"), turn)
     finally:
         book.finished(agent)
     better, _, changes = message.text.partition(SEPARATOR)

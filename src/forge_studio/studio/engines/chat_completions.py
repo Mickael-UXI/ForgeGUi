@@ -14,15 +14,35 @@ import openai
 from forge_studio.adapters_nonmcp.schemas import to_openai_chat
 from forge_studio.errors import AccountError
 from forge_studio.logging_setup import get_logger
-from forge_studio.studio.engines.base import Brief
+from forge_studio.studio.engines.base import Brief, Thinking
 from forge_studio.studio.limits import windows_in
 from forge_studio.studio.providers import Provider
+from forge_studio.studio.reasoning import Level, Price, from_efforts, nearest, other_levels
 from forge_studio.studio.turn import ToolOutcome, Turn
 
 log = get_logger("studio.chat")
 # Thinking that some providers (DeepSeek, Kimi, OpenRouter) want back with the tool results.
 KEPT_THINKING = ("reasoning_content", "reasoning_details")
 UNSEEN_PICTURE = "\n[The user sees the picture; you cannot. Use the inspection tools instead.]"
+
+_OPENROUTER: dict[str, Thinking] = {}  # its list of models is long and changes slowly
+
+
+def _of_openrouter(model: str, about: dict[str, Any]) -> Thinking:
+    """Its list says which models think, at which levels, and what a token costs."""
+    reasoning = about.get("reasoning")
+    efforts = reasoning.get("supported_efforts") if isinstance(reasoning, dict) else None
+    if not isinstance(efforts, list):
+        efforts = ["low", "medium", "high"] if "reasoning" in (
+            about.get("supported_parameters") or []) else []  # fmt: skip
+    price: Price | None = None
+    pricing = about.get("pricing")
+    if isinstance(pricing, dict):
+        try:
+            price = (float(pricing["prompt"]) * 1e6, float(pricing["completion"]) * 1e6)
+        except (KeyError, TypeError, ValueError):
+            price = None
+    return Thinking(model, from_efforts(efforts), price)
 
 
 class ChatEngine:
@@ -49,6 +69,31 @@ class ChatEngine:
             for id_ in sorted(found, key=lambda id_: (not id_.endswith(":free"), id_))
         ]
 
+    async def thinking(self, model: str | None) -> Thinking:
+        if model is None:
+            return Thinking(None, {})
+        if self._provider.id != "openrouter":
+            return Thinking(model, other_levels(self._provider.id, model))
+        if not _OPENROUTER:
+            async with self._client() as client:
+                try:
+                    async for found in client.models.list():
+                        _OPENROUTER[found.id] = _of_openrouter(found.id, found.model_extra or {})
+                except openai.OpenAIError as exc:
+                    raise self._explain(exc) from exc
+        return _OPENROUTER.get(model, Thinking(model, {}))
+
+    async def _effort(self, model: str, wanted: Level, turn: Turn) -> dict[str, Any]:
+        found = nearest((await self.thinking(model)).levels, wanted)
+        if found is None:
+            return {}
+        turn.message.level = found[0]
+        if self._provider.id == "openrouter":
+            return {"extra_body": {"reasoning": {"effort": found[1]}}}
+        if self._provider.id == "deepseek":  # its models only think when they are told to
+            return {"extra_body": {"thinking": {"type": "enabled"}, "reasoning_effort": found[1]}}
+        return {"extra_body": {"reasoning_effort": found[1]}}
+
     # --- a turn ---------------------------------------------------------------------------
 
     async def run(self, brief: Brief, turn: Turn) -> None:
@@ -56,7 +101,8 @@ class ChatEngine:
             raise AccountError(f"Choose a model for {self._provider.name} first.",
                                hint="Accounts lists those it offers.", action="connect")  # fmt: skip
         turn.message.model = brief.model
-        request: dict[str, Any] = {"model": brief.model}
+        effort = await self._effort(brief.model, brief.level, turn)
+        request: dict[str, Any] = {"model": brief.model, **effort}
         if brief.tools:
             request["tools"] = [to_openai_chat(tool) for tool in brief.tools]
         history: list[dict[str, Any]] = [

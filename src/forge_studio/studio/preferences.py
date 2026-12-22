@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from forge_studio.gateway.files import read_private_json, write_private_json
 from forge_studio.logging_setup import get_logger
 from forge_studio.studio.conversations import Agent
+from forge_studio.studio.reasoning import Level
 
 log = get_logger("studio.preferences")
 Connection = Literal["account", "key"]
@@ -42,9 +43,15 @@ class LimitPreferences(_Section):
 
 
 class LookPreferences(_Section):
-    accent: Literal["steel", "straw", "violet", "blue", "ember", "moss"] = "steel"
+    theme: Literal["white", "black", "purple", "blue", "cyan", "custom"] = "black"
+    color: str = Field("#c09fd2", pattern=r"^#[0-9a-fA-F]{6}$")  # of the theme "custom"
+    light: bool = False  # whether the theme "custom" has a light background
     dots: bool = True
     motion: bool = True
+
+    @property
+    def is_light(self) -> bool:
+        return self.theme == "white" or (self.theme == "custom" and self.light)
 
 
 class FolderPreferences(_Section):
@@ -70,6 +77,7 @@ class Preferences(_Section):
     look: LookPreferences = Field(default_factory=LookPreferences)
     vault: FolderPreferences = Field(default_factory=FolderPreferences)
     code: FolderPreferences = Field(default_factory=FolderPreferences)
+    level: Level = "medium"  # how hard the models think
     skills_off: list[str] = Field(default_factory=list)
     language: Literal["auto", "en", "pt"] = "auto"
     tabs: list[str] = Field(default_factory=list, max_length=40)  # the open conversations

@@ -16,8 +16,9 @@ import openai
 from forge_studio.adapters_nonmcp.schemas import to_openai
 from forge_studio.errors import AccountError
 from forge_studio.logging_setup import get_logger
-from forge_studio.studio.engines.base import Brief
+from forge_studio.studio.engines.base import Brief, Thinking
 from forge_studio.studio.limits import windows_in
+from forge_studio.studio.reasoning import PRICES, nearest, openai_levels
 from forge_studio.studio.turn import ToolOutcome, Turn
 
 if TYPE_CHECKING:
@@ -74,6 +75,11 @@ class OpenAIEngine:
                 return listed[0]["id"]  # OpenAI's own order
         return DEFAULT_MODEL
 
+    async def thinking(self, model: str | None) -> Thinking:
+        model = model or await self._default_model()
+        price = None if self._plan else PRICES.get(model)
+        return Thinking(model, openai_levels(model), price)
+
     # --- a turn ---------------------------------------------------------------------------
 
     async def run(self, brief: Brief, turn: Turn) -> None:
@@ -89,9 +95,16 @@ class OpenAIEngine:
                     "tools": [to_openai(tool) for tool in brief.tools],
                 }
             ]
+        request: dict[str, Any] = {
+            "model": model, "instructions": brief.instructions, "tools": tools,
+        }  # fmt: skip
+        effort = nearest(openai_levels(model), brief.level)
+        if effort is not None:
+            turn.message.level = effort[0]
+            request["reasoning"] = {"effort": effort[1]}
         history: list[Any] = [{"role": "user", "content": brief.prompt}]
         while True:
-            items = await self._answer(model, brief.instructions, history, tools, turn)
+            items = await self._answer(request, history, turn)
             history += [item.to_dict(mode="json") for item in items]
             calls: list[ResponseFunctionToolCall] = [i for i in items if i.type == "function_call"]
             if not calls:
@@ -108,7 +121,7 @@ class OpenAIEngine:
             turn.break_text()
 
     async def _answer(
-        self, model: str, instructions: str, history: list[Any], tools: list[Any], turn: Turn
+        self, request: dict[str, Any], history: list[Any], turn: Turn
     ) -> list[ResponseOutputItem]:
         """One response, complete. Only ``response.completed`` means that it is."""
         items: list[ResponseOutputItem] = []
@@ -116,8 +129,8 @@ class OpenAIEngine:
             async with (
                 await self._client() as client,
                 await client.responses.create(
-                    model=model, instructions=instructions, input=history, tools=tools,
-                    store=False, stream=True, include=["reasoning.encrypted_content"],
+                    **request, input=history, store=False, stream=True,
+                    include=["reasoning.encrypted_content"],
                 ) as stream,
             ):  # fmt: skip
                 turn.tell_limits(windows_in(stream.response.headers))

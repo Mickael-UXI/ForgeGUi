@@ -4,6 +4,7 @@ import { VENDORS, isReady, members, nameOf, readyOnes, teamInWords, tint } from 
 import { get, post } from "./api.js";
 import { byId, fill, h, icon, toggleMenu } from "./dom.js";
 import { t } from "./i18n.js";
+import { Meter, brainPicture, levelName } from "./meter.js";
 import { ember, still } from "./sprites.js";
 
 const MOST = { side: 180, home: 240 };
@@ -83,7 +84,7 @@ export class Composer {
         h("div", { class: "bar-row" },
           h("div", { class: "menu-holder" }, this.plus = h("button", { class: "quiet square", title: t("Mention something"), "aria-label": t("Mention something"), "aria-haspopup": "true", "aria-expanded": "false",
             onclick: (e) => this.mentions(e.currentTarget) }, icon("plus"))),
-          this.whoButton(), this.modelButton(),
+          this.whoButton(), this.modelButton(), this.levelButton(),
           h("div", { class: "push" }),
           h("button", { class: "quiet square", id: "improve", title: t("Improve the prompt"), "aria-label": t("Improve the prompt"), disabled: Boolean(run) || this.improving,
             onclick: () => this.improve() }, this.improving ? h("span", { class: "spin" }) : icon("wand")),
@@ -134,6 +135,19 @@ export class Composer {
         listed.filter((m) => `${m.name} ${m.id}`.toLowerCase().includes(words)).slice(0, 120).map((m) => h("button", { "aria-current": m.id === now && "true", title: m.id, onclick: pick(m.id) }, h("span", {}, m.name)))];
       toggleMenu(button, lines("").flat(), { find: listed.length > 10 && lines, hint: t("Search the models"), up: this.app.area !== "home" || this.app.chat.messages.length > 0 });
     } }, h("span", {}, now ? this.nameOfModel(now) : t("Default model")), icon("down")));
+  }
+
+  levelButton() {
+    const { level } = this.app.state.preferences;
+    this.level = h("button", { class: "pick", id: "level", title: t("Reasoning"), "aria-label": t("Reasoning: {level}", { level: levelName(level) }), "aria-haspopup": "true", "aria-expanded": "false",
+      onclick: (e) => toggleMenu(e.currentTarget, new Meter(this.app, this.to).el, { up: true, wide: true }) }, brainPicture(level), h("span", { class: "long" }, levelName(level)));
+    return h("div", { class: "menu-holder" }, this.level);
+  }
+
+  drawLevel() {
+    const { level } = this.app.state.preferences;
+    this.level.setAttribute("aria-label", t("Reasoning: {level}", { level: levelName(level) }));
+    fill(this.level, brainPicture(level), h("span", { class: "long" }, levelName(level)));
   }
 
   modelOf(agent) {

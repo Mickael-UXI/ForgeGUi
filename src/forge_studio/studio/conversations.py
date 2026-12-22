@@ -13,6 +13,7 @@ from forge_studio.gateway.files import read_private_json, write_private_json
 from forge_studio.ids import new_ulid
 from forge_studio.projects.store import now_iso
 from forge_studio.studio.providers import PROVIDERS
+from forge_studio.studio.reasoning import Level
 
 VENDORS: tuple[str, ...] = ("claude", "chatgpt")  # those that a plan can pay for
 AGENT_NAMES: dict[str, str] = {
@@ -79,6 +80,7 @@ class Message(BaseModel):
     role: Role | None = None
     round: int | None = None
     model: str | None = None
+    level: Level | None = None  # how hard it thought, when the model could be told
     parts: list[Part] = Field(default_factory=list)
     status: Literal["working", "done", "stopped", "failed"] = "done"
     verdict: Literal["approved", "changes"] | None = None  # of a reviewer

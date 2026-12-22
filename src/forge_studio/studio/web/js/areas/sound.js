@@ -4,6 +4,7 @@ import { Problem, tool } from "../api.js";
 import { fill, h, icon, slider, toast } from "../dom.js";
 import { number, plain, t } from "../i18n.js";
 import { Library, addressOf, seconds } from "../library.js";
+import { ink } from "../themes.js";
 
 const PADS = ["coin", "jump", "laser", "explosion", "hit", "hurt", "powerup", "click", "blip", "whoosh", "sword", "footstep", "door", "magic", "heal", "drop", "alarm", "win", "lose", "engine", "rain", "wind"];
 const MOODS = ["adventure", "happy", "calm", "battle", "mystery", "sad"];
@@ -227,11 +228,9 @@ export class Area {
         return most;
       });
     }
-    const style = getComputedStyle(document.documentElement);
-    const accent = style.getPropertyValue("--accent");
     this.bars.forEach((v, i) => {
       const high = Math.max(2, v * hgt * 0.86);
-      ctx.fillStyle = at !== null && i / bars > at ? "#4a4a55" : accent;
+      ctx.fillStyle = at !== null && i / bars > at ? ink("edge-up") : ink("accent");
       ctx.beginPath();
       ctx.roundRect(i * 5 + 1, (hgt - high) / 2, 3, high, 1.5);
       ctx.fill();

@@ -55,7 +55,7 @@ class Run:
     task: asyncio.Task[None] | None = None
 
 
-def _agents(to: To, preferences: Preferences) -> list[Agent]:
+def members(to: To, preferences: Preferences) -> list[Agent]:
     if to == "both":
         return list(VENDORS)
     if to == "team":
@@ -116,7 +116,7 @@ class Runs:
         run = Run(new_ulid(), conversation, to, RunScope(allowed), preferences)
         self.current = run
         try:
-            engines = {agent: await self._engine_for(agent) for agent in _agents(to, preferences)}
+            engines = {agent: await self._engine_for(agent) for agent in members(to, preferences)}
         except BaseException:  # nothing was said yet; the page keeps the text
             self.current = None
             raise
@@ -187,6 +187,7 @@ class Runs:
             prompt=crew.prompt(run.conversation, agent, role, self._scene()),
             tools=tools,
             model=run.preferences.model_of(agent),
+            level=run.preferences.level,
         )
         message = Message(author=agent, role=role, round=number, status="working")
         run.conversation.messages.append(message)
@@ -219,7 +220,7 @@ class Runs:
             )  # fmt: skip
         finally:
             self._store.save(run.conversation)
-            self._book.finished(agent)
+            self._book.finished(agent, message, brief.model)
             self._publish(run, message)
         return message if message.status == "done" else None
 

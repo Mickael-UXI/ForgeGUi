@@ -52,7 +52,7 @@ from forge_studio.studio.conversations import AGENT_NAMES, Agent
 from forge_studio.studio.door import DOOR_PATH
 from forge_studio.studio.folders import places
 from forge_studio.studio.preferences import Preferences
-from forge_studio.studio.runs import To
+from forge_studio.studio.runs import To, members
 from forge_studio.studio.skills import MAX_PACK_BYTES
 from forge_studio.studio.toolbox import Decision
 from forge_studio.studio.vault import Vault
@@ -309,7 +309,10 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     @route("/")
     async def index(_: Request) -> Response:
-        return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-store"})
+        page = (WEB / "index.html").read_text(encoding="utf-8")
+        if studio.preferences.value.look.is_light:  # known before the script runs: no black flash
+            page = page.replace("<html ", "<html data-light ", 1)
+        return HTMLResponse(page, headers={"Cache-Control": "no-store"})
 
     @route("/api/state")
     async def state(_: Request) -> dict[str, Any]:
@@ -494,6 +497,14 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
     async def forget_key(request: Request) -> None:
         keyed(request).forget()
         studio.tell_accounts()
+
+    @route("/api/thinking/{to}")
+    async def thinking(request: Request) -> dict[str, Any]:
+        to = str(request.path_params["to"])
+        if to not in AGENT_NAMES and to not in ("both", "team"):
+            raise NotFound("There is no such account.")
+        agents = members(to, studio.preferences.value)
+        return {"agents": await studio.thinking(agents)}
 
     @route("/api/accounts/{agent}/models")
     async def models(request: Request) -> dict[str, Any]:

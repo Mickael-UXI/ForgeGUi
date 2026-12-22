@@ -3,6 +3,7 @@
 import { fill, h, icon } from "./dom.js";
 import { t } from "./i18n.js";
 import { still } from "./sprites.js";
+import { ink, seen } from "./themes.js";
 
 const HUES = ["#e8c878", "#c09fd2", "#86b0e6", "#f0a48f", "#8fcf9d", "#d7d7de", "#7fd0d6", "#dda0c0"];
 // A brain in the colours of hot iron: hand drawn, two halves, 24 x 17.
@@ -38,7 +39,7 @@ export class NoteMap {
     const ring = 170 + Math.sqrt(notes.length) * 13;
     this.groups = folders.map((folder, i) => {
       const angle = -Math.PI / 2 + ((i + 0.5) / folders.length) * Math.PI * 2;
-      return { folder, name: folder || t("Without a folder"), count: many.get(folder).length, colour: HUES[i % HUES.length], x: Math.cos(angle) * ring * 1.25, y: Math.sin(angle) * ring * 0.85 };
+      return { folder, name: folder || t("Without a folder"), count: many.get(folder).length, colour: seen(HUES[i % HUES.length]), x: Math.cos(angle) * ring * 1.25, y: Math.sin(angle) * ring * 0.85 };
     });
     const group = new Map(this.groups.map((g) => [g.folder, g]));
     this.notes = notes.map((n, i) => {
@@ -261,7 +262,7 @@ export class NoteMap {
       ctx.fill();
       if (n === this.now) {
         ctx.lineWidth = 2 / this.zoom;
-        ctx.strokeStyle = "#fff";
+        ctx.strokeStyle = ink("chalk");
         ctx.beginPath();
         ctx.arc(n.x, n.y, n.size + 4 / this.zoom, 0, 7);
         ctx.stroke();
@@ -276,7 +277,7 @@ export class NoteMap {
     font(11.5);
     for (const n of this.notes) {
       if (!(near.has(n) || (this.shown?.has(n.path) && this.shown.size < 30) || (this.zoom > 1.5 && !dim(n)) || (this.zoom > 0.75 && n.ties > 5 && !dim(n)))) continue;
-      ctx.fillStyle = near.has(n) || this.shown?.has(n.path) ? "#f1f1f3" : "#a3a3ae";
+      ctx.fillStyle = near.has(n) || this.shown?.has(n.path) ? ink("chalk") : ink("ash");
       ctx.fillText(n.title.length > 32 ? `${n.title.slice(0, 31)}…` : n.title, n.x, n.y + n.size + 13 / this.zoom);
     }
     for (const g of this.groups ?? []) {
@@ -285,7 +286,7 @@ export class NoteMap {
       const long = ctx.measureText(words).width + 18 / this.zoom;
       const high = 24 / this.zoom;
       const top = g.top - 16 / this.zoom - high;
-      ctx.fillStyle = "#101013";
+      ctx.fillStyle = ink("pane-up");
       ctx.strokeStyle = `${g.colour}70`;
       ctx.lineWidth = 1 / this.zoom;
       ctx.beginPath();

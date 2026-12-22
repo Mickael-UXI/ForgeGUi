@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
+from forge_studio.studio.reasoning import Level, Levels, Price
 from forge_studio.studio.turn import Turn
 from forge_studio.tools.registry import ToolDefinition
 
@@ -17,6 +18,14 @@ class Brief:
     prompt: str  # the conversation so far and what to do now
     tools: list[ToolDefinition]
     model: str | None = None  # None: the account's default
+    level: Level = "medium"  # how hard to think, for models that can be told
+
+
+@dataclass(frozen=True)
+class Thinking:
+    model: str | None
+    levels: Levels
+    price: Price | None = None  # of an API key; a plan has none
 
 
 class Engine(Protocol):
@@ -26,4 +35,8 @@ class Engine(Protocol):
 
     async def models(self) -> list[dict[str, str]]:
         """``[{"id": ..., "name": ...}]`` the account may use; empty when it cannot say."""
+        ...
+
+    async def thinking(self, model: str | None) -> Thinking:
+        """What the model, or the account's default one, lets the user choose."""
         ...

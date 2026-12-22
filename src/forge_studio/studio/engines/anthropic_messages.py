@@ -9,8 +9,9 @@ import anthropic
 
 from forge_studio.adapters_nonmcp.schemas import to_anthropic
 from forge_studio.errors import AccountError
-from forge_studio.studio.engines.base import Brief
+from forge_studio.studio.engines.base import Brief, Thinking
 from forge_studio.studio.limits import windows_in
+from forge_studio.studio.reasoning import PRICES, Levels, claude_levels, from_efforts, nearest
 from forge_studio.studio.turn import ToolOutcome, Turn
 
 if TYPE_CHECKING:
@@ -20,9 +21,11 @@ DEFAULT_MODEL = "claude-opus-5-6"
 MAX_OUTPUT_TOKENS = 32_000
 BROKEN_CALLS_ALLOWED = 2
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
-# Models whose requests may name a fallback for a declined request, and that take an effort.
+# Models whose requests may name a fallback for a declined request.
 WITH_FALLBACK = ("claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-6", "claude-opus-5-5",
                  "claude-opus-5", "claude-sonnet-5-6", "claude-sonnet-5-5")  # fmt: skip
+
+_LEVELS: dict[str, Levels] = {}
 
 
 class AnthropicEngine:
@@ -40,6 +43,29 @@ class AnthropicEngine:
             except anthropic.AnthropicError as exc:
                 raise _explain(exc) from exc
 
+    async def thinking(self, model: str | None) -> Thinking:
+        model = model or DEFAULT_MODEL
+        return Thinking(model, await self._levels(model), PRICES.get(model))
+
+    async def _levels(self, model: str) -> Levels:
+        if model not in _LEVELS:
+            _LEVELS[model] = claude_levels(model) or await self._ask_levels(model)
+        return _LEVELS[model]
+
+    async def _ask_levels(self, model: str) -> Levels:
+        """A model that is newer than this app: Anthropic says what it can do."""
+        async with self._client() as client:
+            try:
+                found = await client.models.retrieve(model)
+            except anthropic.AnthropicError:
+                return {}  # then nothing is sent, and the message itself tells what is wrong
+        effort = found.capabilities.effort if found.capabilities else None
+        if effort is None or not effort.supported:
+            return {}
+        names = ("low", "medium", "high", "xhigh", "max")
+        said = {name: getattr(effort, name, None) for name in names}
+        return from_efforts(name for name, support in said.items() if support and support.supported)
+
     async def run(self, brief: Brief, turn: Turn) -> None:
         model = brief.model or DEFAULT_MODEL
         turn.message.model = model
@@ -53,10 +79,13 @@ class AnthropicEngine:
             "cache_control": {"type": "ephemeral"},
         }
         if model in WITH_FALLBACK:
-            request |= {
-                "betas": [FALLBACK_BETA], "fallbacks": "default",
-                "output_config": {"effort": "medium"},
-            }  # fmt: skip
+            request |= {"betas": [FALLBACK_BETA], "fallbacks": "default"}
+        effort = nearest(await self._levels(model), brief.level)
+        if effort is not None:
+            turn.message.level = effort[0]
+            request["output_config"] = {"effort": effort[1]}
+            if model != "claude-opus-4-5":  # older than adaptive thinking
+                request["thinking"] = {"type": "adaptive"}
         history: list[Any] = [{"role": "user", "content": brief.prompt}]
         broken = 0
         async with self._client() as client:

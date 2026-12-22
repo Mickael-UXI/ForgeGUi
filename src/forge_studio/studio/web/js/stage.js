@@ -8,23 +8,23 @@ import { GLTFLoader } from "../vendor/three/GLTFLoader.js";
 import { RoomEnvironment } from "../vendor/three/RoomEnvironment.js";
 import { TransformControls } from "../vendor/three/TransformControls.js";
 import { still } from "./sprites.js";
+import { ink } from "./themes.js";
 
 const CLAY = { color: 0xd8d6d0, roughness: 0.72, metalness: 0 };
-const LIGHT = 0xf1f1f3;
 
 // The dots of the app go on as the floor, in a pool of light that also shows the shadows.
 const GRID = {
   transparent: true,
   depthWrite: false,
   vertexShader: `varying vec2 at; void main() { at = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `varying vec2 at; uniform float step; uniform float reach; uniform vec2 centre;
+  fragmentShader: `varying vec2 at; uniform float step; uniform float reach; uniform vec2 centre; uniform vec3 ink; uniform vec3 air;
     float dots(float size, float radius) { vec2 p = at / size; vec2 w = max(fwidth(p), vec2(1e-6));
       float far = max(w.x, w.y); float d = length((fract(p - 0.5) - 0.5) / w);
       return (1.0 - smoothstep(radius - 0.6, radius + 0.6, d)) * (1.0 - smoothstep(0.12, 0.3, far)); }
     void main() { float away = length(at - centre) / reach; float fade = 1.0 - smoothstep(0.2, 1.0, away);
       float pool = 0.105 * exp(-away * away * 9.0);
       float d = max(dots(step, 1.0) * 0.26, dots(step * 5.0, 1.7) * 0.6) * fade;
-      gl_FragColor = vec4(mix(vec3(0.62, 0.64, 0.70), vec3(1.0), d), pool + d * 0.8); }`,
+      gl_FragColor = vec4(mix(air, ink, d), pool + d * 0.8); }`,
 };
 
 export class StageView {
@@ -68,13 +68,15 @@ export class StageView {
     this.floor.rotation.x = -Math.PI / 2;
     this.floor.receiveShadow = true;
     this.grid = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
-      ...GRID, uniforms: { step: { value: 1 }, reach: { value: 10 }, centre: { value: new THREE.Vector2() } },
+      ...GRID, uniforms: { step: { value: 1 }, reach: { value: 10 }, centre: { value: new THREE.Vector2() }, ink: { value: new THREE.Color() }, air: { value: new THREE.Color() } },
     }));
     this.grid.rotation.x = -Math.PI / 2;
-    this.marks = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: LIGHT }));
+    this.marks = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: ink("chalk") }));
     this.marks.visible = false;
     this.scene.add(this.key, this.key.target, this.floor, this.grid, this.marks);
     this.model = null;
+    this.wear();
+    addEventListener("theme", () => { this.wear(); this.draw(); });
     this.setFloor(new THREE.Box3(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 1, 1)));
 
     this.controls.addEventListener("change", () => this.draw());
@@ -162,9 +164,19 @@ export class StageView {
     return undefined;
   }
 
+  /** Lines and dots in the colours of the theme. */
+  wear() {
+    const { ink: dots, air } = this.grid.material.uniforms;
+    // The shader writes to the screen as it is, so its colours stay as the style sheet has them.
+    dots.value.setStyle(ink("chalk"), THREE.LinearSRGBColorSpace);
+    air.value.setStyle(ink("ash"), THREE.LinearSRGBColorSpace);
+    this.marks.material.color.set(ink("chalk"));
+    this.model?.traverse((part) => part.userData.wire && part.material.color.set(ink("chalk")));
+  }
+
   dress(model) {
     const clay = new THREE.MeshStandardMaterial(CLAY);
-    const lines = new THREE.LineBasicMaterial({ color: LIGHT, transparent: true, opacity: 0.38 });
+    const lines = new THREE.LineBasicMaterial({ color: ink("chalk"), transparent: true, opacity: 0.38 });
     const meshes = [];
     model.traverse((part) => part.isMesh && meshes.push(part));
     for (const mesh of meshes) {
@@ -174,7 +186,7 @@ export class StageView {
       let wire = new THREE.LineSegments(undefined, lines);
       if (mesh.isSkinnedMesh) { // lines that bend with the skeleton
         mesh.frustumCulled = false;
-        wire = new THREE.SkinnedMesh(mesh.geometry, new THREE.MeshBasicMaterial({ color: LIGHT, transparent: true, opacity: 0.3, wireframe: true }));
+        wire = new THREE.SkinnedMesh(mesh.geometry, new THREE.MeshBasicMaterial({ color: ink("chalk"), transparent: true, opacity: 0.3, wireframe: true }));
         wire.bind(mesh.skeleton, mesh.bindMatrix);
         wire.frustumCulled = false;
       }

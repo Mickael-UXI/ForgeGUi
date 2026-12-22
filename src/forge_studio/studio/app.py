@@ -27,6 +27,7 @@ from forge_studio.studio.folders import Folder
 from forge_studio.studio.limits import LimitBook
 from forge_studio.studio.preferences import PreferenceFile, Preferences
 from forge_studio.studio.providers import LOCAL_HOSTS, PROVIDERS
+from forge_studio.studio.reasoning import estimate
 from forge_studio.studio.runs import Runs
 from forge_studio.studio.skills import SkillShelf
 from forge_studio.studio.stage import Stage
@@ -198,6 +199,21 @@ class Studio:
             "ready": reachable and bool(chosen.model),
         }  # fmt: skip
 
+    async def thinking(self, agents: list[Agent]) -> list[dict[str, Any]]:
+        """For the reasoning meter: the levels of each agent's model and what an answer costs."""
+        found = []
+        for agent in agents:
+            engine = await self.engine(agent)
+            model = self.preferences.value.model_of(agent)
+            about = await engine.thinking(model)
+            own = self.book.by_level(agent, model)
+            plan = agent in VENDORS and self.preferences.value.of(agent).via == "account"
+            found.append({
+                "agent": agent, "model": about.model, "plan": plan,
+                "levels": {level: estimate(level, own, about.price) for level in about.levels},
+            })  # fmt: skip
+        return found
+
     async def improve(self, agent: Agent, text: str) -> Improved:
         """The prompt improver. It answers with text and changes nothing."""
         engine = await self.engine(agent)
@@ -304,7 +320,9 @@ class Studio:
             self._open_folders()
             self.hub.publish("folders", folders=self.folders())
         self.hub.publish("preferences", preferences=value.model_dump())
-        self.tell_accounts()
+        others = {"level", "tabs", "look"}  # say nothing about accounts
+        if old.model_dump(exclude=others) != value.model_dump(exclude=others):
+            self.tell_accounts()
 
     def keep_tabs(self, tabs: list[str]) -> None:
         """Quietly: the page that asked already shows them."""

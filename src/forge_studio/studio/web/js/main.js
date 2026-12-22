@@ -7,6 +7,7 @@ import { Composer } from "./composer.js";
 import { byId, closeMenu, fill, h, icon, toast } from "./dom.js";
 import { setLanguage, t } from "./i18n.js";
 import { Tabs } from "./tabs.js";
+import { wear } from "./themes.js";
 
 // Areas are loaded when they are opened for the first time. `talk`: the conversation fits beside it.
 const AREAS = {
@@ -61,9 +62,10 @@ class App {
   // --- the look ---
 
   dress() {
-    const { accent, dots, motion } = this.state.preferences.look;
+    const { look } = this.state.preferences;
+    const { dots, motion } = look;
     const root = document.documentElement;
-    root.dataset.accent = accent;
+    wear(look);
     root.dataset.motion = motion ? "on" : "off";
     root.classList.toggle("dots", dots);
   }
@@ -173,9 +175,14 @@ class App {
       learn(state.accounts);
       this.accountsChanged();
     } else if (event.kind === "preferences") {
+      const rest = ({ level, tabs, ...others }) => JSON.stringify(others);
+      const same = rest(state.preferences) === rest(event.preferences);
       state.preferences = { ...event.preferences, tabs: this.tabs.open };
-      this.dress();
-      this.accountsChanged();
+      if (same) this.composer.drawLevel(); // the meter stays open while it is used
+      else {
+        this.dress();
+        this.accountsChanged();
+      }
     } else if (event.kind === "sign_in") this.signedIn(event);
     else if (event.kind === "limits") state.usage = event.limits;
     else if (event.kind === "folders") state.folders = event.folders;

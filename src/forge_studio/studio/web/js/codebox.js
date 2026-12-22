@@ -18,24 +18,24 @@ const kindOf = (path) => LANGUAGES[path.split(".").at(-1).toLowerCase()];
 export const languageOf = (path) => kindOf(path)?.[0] ?? "";
 
 const COLOURS = HighlightStyle.define([
-  { tag: [tag.keyword, tag.operatorKeyword, tag.modifier], color: "#c09fd2" }, { tag: [tag.string, tag.special(tag.string), tag.regexp], color: "#e8c878" },
-  { tag: [tag.number, tag.bool, tag.null, tag.atom], color: "#f0a48f" }, { tag: [tag.comment, tag.quote], color: "#858591", fontStyle: "italic" },
-  { tag: [tag.function(tag.variableName), tag.function(tag.propertyName), tag.standard(tag.variableName)], color: "#86b0e6" }, { tag: [tag.typeName, tag.className, tag.namespace, tag.tagName], color: "#8fcf9d" },
-  { tag: [tag.propertyName, tag.attributeName], color: "#a9c6ec" }, { tag: [tag.operator, tag.punctuation, tag.bracket], color: "#a3a3ae" }, { tag: tag.heading, color: "#f1f1f3", fontWeight: "650" },
-  { tag: tag.strong, fontWeight: "700" }, { tag: tag.emphasis, fontStyle: "italic" }, { tag: [tag.link, tag.url], color: "#86b0e6" }, { tag: tag.monospace, color: "#e8c878" }, { tag: tag.invalid, color: "#f0907a" },
+  { tag: [tag.keyword, tag.operatorKeyword, tag.modifier], color: "var(--violet)" }, { tag: [tag.string, tag.special(tag.string), tag.regexp], color: "var(--straw)" },
+  { tag: [tag.number, tag.bool, tag.null, tag.atom], color: "var(--hot)" }, { tag: [tag.comment, tag.quote], color: "var(--ash)", fontStyle: "italic" },
+  { tag: [tag.function(tag.variableName), tag.function(tag.propertyName), tag.standard(tag.variableName)], color: "var(--blue)" }, { tag: [tag.typeName, tag.className, tag.namespace, tag.tagName], color: "var(--good)" },
+  { tag: [tag.propertyName, tag.attributeName], color: "var(--blue)" }, { tag: [tag.operator, tag.punctuation, tag.bracket], color: "var(--ash)" }, { tag: tag.heading, color: "var(--chalk)", fontWeight: "650" },
+  { tag: tag.strong, fontWeight: "700" }, { tag: tag.emphasis, fontStyle: "italic" }, { tag: [tag.link, tag.url], color: "var(--blue)" }, { tag: tag.monospace, color: "var(--straw)" }, { tag: tag.invalid, color: "var(--hot)" },
 ]);
 
 const LOOK = EditorView.theme({
-  "&": { height: "100%", color: "#e4e4e8", backgroundColor: "transparent", fontSize: "13px" }, "&.cm-focused": { outline: "none" },
-  ".cm-scroller": { fontFamily: 'ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace', lineHeight: "1.6", scrollbarWidth: "thin", scrollbarColor: "#44444e transparent" },
-  ".cm-content": { padding: "10px 0", caretColor: "#fff" }, ".cm-line": { padding: "0 14px 0 8px" }, ".cm-cursor": { borderLeftColor: "#fff", borderLeftWidth: "2px" },
-  ".cm-gutters": { backgroundColor: "transparent", color: "#62626d", border: "0" }, ".cm-activeLineGutter": { backgroundColor: "transparent", color: "#d6d6dc" }, ".cm-activeLine": { backgroundColor: "rgb(255 255 255 / .035)" },
-  "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": { backgroundColor: "#35415a" }, ".cm-selectionMatch": { backgroundColor: "rgb(232 200 120 / .16)" },
-  "&.cm-focused .cm-matchingBracket": { backgroundColor: "rgb(255 255 255 / .14)", outline: "none" }, ".cm-foldPlaceholder": { backgroundColor: "#26262c", border: "0", color: "#9d9da8" },
-  ".cm-panels": { backgroundColor: "#101013", color: "#f1f1f3" }, ".cm-panels.cm-panels-top": { borderBottom: "1px solid #26262c" }, ".cm-panel input": { backgroundColor: "#000", border: "1px solid #44444e", borderRadius: "5px", color: "#f1f1f3" },
-  ".cm-button": { backgroundImage: "none", backgroundColor: "#1f1f24", border: "1px solid #44444e", borderRadius: "5px", color: "#f1f1f3" }, ".cm-searchMatch": { backgroundColor: "rgb(232 200 120 / .28)" }, ".cm-searchMatch-selected": { backgroundColor: "rgb(232 200 120 / .55)" },
-  ".cm-tooltip": { backgroundColor: "#141417", border: "1px solid #44444e", borderRadius: "8px" }, ".cm-tooltip-autocomplete ul li[aria-selected]": { backgroundColor: "#35415a", color: "#fff" }, ".cm-diagnostic": { fontFamily: "Archivo, system-ui, sans-serif" },
-}, { dark: true });
+  "&": { height: "100%", color: "var(--chalk)", backgroundColor: "transparent", fontSize: "13px" }, "&.cm-focused": { outline: "none" },
+  ".cm-scroller": { fontFamily: 'ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace', lineHeight: "1.6", scrollbarWidth: "thin", scrollbarColor: "var(--edge-up) transparent" },
+  ".cm-content": { padding: "10px 0", caretColor: "var(--chalk)" }, ".cm-line": { padding: "0 14px 0 8px" }, ".cm-cursor": { borderLeftColor: "var(--chalk)", borderLeftWidth: "2px" },
+  ".cm-gutters": { backgroundColor: "transparent", color: "var(--faint)", border: "0" }, ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--chalk)" }, ".cm-activeLine": { backgroundColor: "color-mix(in srgb, var(--chalk) 5%, transparent)" },
+  "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground": { backgroundColor: "color-mix(in srgb, var(--blue) 32%, var(--void))" }, ".cm-selectionMatch": { backgroundColor: "color-mix(in srgb, var(--straw) 18%, transparent)" },
+  "&.cm-focused .cm-matchingBracket": { backgroundColor: "color-mix(in srgb, var(--chalk) 16%, transparent)", outline: "none" }, ".cm-foldPlaceholder": { backgroundColor: "var(--edge)", border: "0", color: "var(--ash)" },
+  ".cm-panels": { backgroundColor: "var(--pane-up)", color: "var(--chalk)" }, ".cm-panels.cm-panels-top": { borderBottom: "1px solid var(--edge)" }, ".cm-panel input": { backgroundColor: "var(--void)", border: "1px solid var(--edge-up)", borderRadius: "5px", color: "var(--chalk)" },
+  ".cm-button": { backgroundImage: "none", backgroundColor: "var(--lift-up)", border: "1px solid var(--edge-up)", borderRadius: "5px", color: "var(--chalk)" }, ".cm-searchMatch": { backgroundColor: "color-mix(in srgb, var(--straw) 30%, transparent)" }, ".cm-searchMatch-selected": { backgroundColor: "color-mix(in srgb, var(--straw) 55%, transparent)" },
+  ".cm-tooltip": { backgroundColor: "var(--lift)", border: "1px solid var(--edge-up)", borderRadius: "8px" }, ".cm-tooltip-autocomplete ul li[aria-selected]": { backgroundColor: "color-mix(in srgb, var(--blue) 32%, var(--void))", color: "var(--chalk)" }, ".cm-diagnostic": { fontFamily: "Archivo, system-ui, sans-serif" },
+});
 
 export class CodeBox {
   /** `on.change()`, `on.move(line, column)`, `on.save()`. */

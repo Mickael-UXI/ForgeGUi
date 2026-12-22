@@ -165,6 +165,25 @@ class GatewayClientExists(ForgeError):
     code = "GATEWAY_CLIENT_EXISTS"
 
 
+class StudioError(ForgeError):
+    """The Studio app cannot do what was asked."""
+
+    code = "STUDIO_ERROR"
+
+
+class AccountError(StudioError):
+    """An AI account is not connected, was refused or reached a limit.
+
+    ``action`` tells the app which button helps: "connect", "manage_usage" or None.
+    """
+
+    code = "ACCOUNT_ERROR"
+
+    def __init__(self, message: str, *, action: str | None = None, **kwargs: Any) -> None:
+        super().__init__(message, **kwargs)
+        self.action = action
+
+
 class JobNotFound(NotFound):
     code = "JOB_NOT_FOUND"
     default_hint = "Call forge_list_jobs to see recent jobs."

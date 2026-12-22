@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from typing import Any
 
 REDACTED = "***redacted***"
+KEYRING_SERVICE = "forge-studio-mcp"
 _SECRET_KEY = re.compile(r"(token|secret|password|api[_-]?key|authorization|credential)", re.I)
 _SECRET_VALUE = re.compile(
     r"(?i)\b(bearer|token|api[_-]?key|secret|password)(\s*[=:]\s*|\s+)([^\s,;\"']{6,})"
@@ -49,7 +50,7 @@ def read_secret(name: str, env: Mapping[str, str] | None = None) -> str | None:
     try:  # pragma: no cover - depends on optional keyring + OS backend
         import keyring  # noqa: PLC0415 - optional dependency, only touched when asked for
 
-        password: str | None = keyring.get_password("forge-studio-mcp", name)
+        password: str | None = keyring.get_password(KEYRING_SERVICE, name)
         return password
     except Exception:
         return None

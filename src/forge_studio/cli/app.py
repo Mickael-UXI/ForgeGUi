@@ -21,6 +21,7 @@ from forge_studio.cli.commands import (
     schema,
     serve,
     status,
+    studio,
     theme,
     tools,
 )
@@ -108,6 +109,7 @@ def build_app() -> typer.Typer:
         schema,
         serve,
         gateway,
+        studio,
         theme,
         completion,
     ):

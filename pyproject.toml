@@ -41,7 +41,17 @@ ai = ["httpx>=0.27"]
 dashboard = ["fastapi>=0.115", "uvicorn>=0.30"]
 # PyPI only ships bpy wheels for CPython 3.11 and 3.13 (checked on 2026-12-18).
 bpy = ["bpy>=5.0,<6; python_version == '3.11' or python_version == '3.13'"]
+# The desktop app: the vendors' SDKs, the system's password store and a native window.
+studio = [
+  "anthropic>=2.24,<3",
+  "openai>=3.74,<4",
+  "keyring>=25",
+  "pywebview>=6,<7; sys_platform == 'win32' or sys_platform == 'darwin'",
+]
 dev = [
+  "keyring>=25",
+  "anthropic>=2.24,<3",
+  "openai>=3.74,<4",
   "pytest>=8",
   "pytest-asyncio>=0.24",
   "pytest-cov>=5",
@@ -87,6 +97,7 @@ addopts = "-ra --strict-markers"
 markers = [
   "blender: needs a real Blender (binary or bpy module); skipped when none is available",
   "blender_binary: needs a real `blender` executable specifically",
+  "browser: drives the Studio's page in Chromium; needs the playwright package",
   "slow: takes more than ~10 seconds",
 ]
 filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning"]
@@ -135,7 +146,7 @@ files = ["src/forge_studio"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["keyring", "keyring.*"]  # optional extra, no stubs
+module = ["keyring", "keyring.*", "webview"]  # optional extra, no stubs
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

@@ -1,0 +1,217 @@
+"""The one place where agents reach Forge's tools, whichever model they run on.
+
+It decides three things a model has no say in: whether its role may use the tool, whether the
+user has to be asked first, and what the page shows about the call.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Literal
+
+from forge_studio.catalog import NEEDS_CONFIRMATION, Risk, get_tool, risk_of
+from forge_studio.errors import ForgeError, NotFound, ToolNotFound, ValidationFailed
+from forge_studio.ids import new_ulid
+from forge_studio.logging_setup import get_logger
+from forge_studio.models.common import ToolResult
+from forge_studio.profiles import DISPATCHER, tools_in
+from forge_studio.security.secrets import redact
+from forge_studio.studio.conversations import ActionPart, Conversation, Role
+from forge_studio.studio.turn import Image, ToolOutcome, Turn
+from forge_studio.tools.registry import ToolDefinition
+from forge_studio.tools.runner import parse_arguments, result_to_text, run_tool
+
+if TYPE_CHECKING:
+    from forge_studio.context import AppContext
+
+log = get_logger("studio")
+
+Decision = Literal["allow", "allow_edits", "refuse"]
+MAX_ARGUMENT_CHARS = 2000
+MAX_IMAGE_BYTES = 4_000_000
+USER = "studio"  # the name of the person's own calls in the logs
+# Looking is all a planner and a reviewer may do. These write a file, but never touch the scene.
+LOOKING = frozenset(
+    ["forge_render_preview", "forge_render_material_preview", "forge_qc_report"]
+)  # fmt: skip
+
+
+def _shorten(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def _unwrap(name: str, arguments: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    """A call through ``forge_call_tool`` is judged as the call it carries."""
+    if name != DISPATCHER:
+        return name, arguments
+    inner = arguments.get("arguments", {})
+    if isinstance(inner, str):
+        try:
+            inner = json.loads(inner)
+        except ValueError:
+            inner = None
+    if not isinstance(arguments.get("name"), str) or not isinstance(inner, dict):
+        raise ValidationFailed("Give the tool's name in `name` and its arguments in `arguments`.")
+    return arguments["name"], inner
+
+
+class Toolbox:
+    def __init__(self, app: AppContext, profile: str) -> None:
+        self.app = app
+        self._shown = tools_in(profile)
+        self._waiting: dict[str, asyncio.Future[Decision]] = {}
+        self.on_change: Callable[[], None] = lambda: None  # the scene may look different now
+
+    @property
+    def _image_folder(self) -> Path:
+        return self.app.home / "studio" / "images"
+
+    # --- what an agent sees ---------------------------------------------------------------
+
+    def tools_for(self, role: Role | None) -> list[ToolDefinition]:
+        if role in (None, "builder"):
+            return self._shown
+        return [t for t in self._shown if risk_of(t) == "read" or t.name in LOOKING]
+
+    # --- a call of an agent ---------------------------------------------------------------
+
+    async def call(self, turn: Turn, name: str, arguments: dict[str, Any]) -> ToolOutcome:
+        try:
+            tool_name, values = _unwrap(name, arguments)
+            definition = get_tool(tool_name)
+            if definition is None or definition.name == DISPATCHER:
+                raise ToolNotFound(f"There is no tool {_shorten(tool_name, 80)!r}.")
+            if name not in turn.tools or not self._allowed(turn, definition):
+                raise ToolNotFound(
+                    f"{definition.name} is not available in your role.",
+                    hint="Leave changes to the builder and describe what should change.",
+                )
+            params = parse_arguments(definition, values)
+        except ForgeError as exc:  # the model's own mistake; it can read this and try again
+            return ToolOutcome(f"{exc.message} {exc.hint or ''}".strip(), ok=False)
+
+        risk = risk_of(definition)
+        action = ActionPart(
+            id=new_ulid(), tool=definition.name, title=definition.title, risk=risk,
+            arguments=_shorten(
+                json.dumps(redact(values), indent=2, ensure_ascii=False), MAX_ARGUMENT_CHARS
+            ),
+        )  # fmt: skip
+        if self._must_ask(turn, risk) and not await self._ask(turn, action):
+            return ToolOutcome(
+                "The user did not allow this call. Do not repeat it; ask what they want instead.",
+                ok=False,
+            )
+        action.state = "running"
+        turn.show_action(action)
+        try:
+            result = await run_tool(
+                definition, self.app, params, client=f"studio:{turn.message.author}"
+            )
+        except asyncio.CancelledError:
+            action.state, action.summary = "failed", "Stopped."
+            turn.show_action(action)
+            self.on_change()
+            raise
+        outcome = ToolOutcome(result_to_text(result), ok=result.ok)
+        self._add_images(result, action, outcome)
+        action.state = "done" if result.ok else "failed"
+        action.summary = _shorten(
+            result.error.message if result.error else result.summary, 300
+        )  # fmt: skip
+        turn.show_action(action)
+        if risk != "read":
+            self.on_change()
+        return outcome
+
+    @staticmethod
+    def _allowed(turn: Turn, definition: ToolDefinition) -> bool:
+        if definition.name in turn.tools:
+            return True
+        # Reached through the dispatcher: only for those who may change things.
+        return DISPATCHER in turn.tools
+
+    @staticmethod
+    def _must_ask(turn: Turn, risk: Risk) -> bool:
+        if risk not in NEEDS_CONFIRMATION:
+            return False
+        return risk != "destructive" or not turn.scope.allow_edits  # network and cost: every time
+
+    async def _ask(self, turn: Turn, action: ActionPart) -> bool:
+        answer: asyncio.Future[Decision] = asyncio.get_running_loop().create_future()
+        self._waiting[action.id] = answer
+        action.state = "waiting"
+        turn.show_action(action)
+        try:
+            decision = await answer
+        except asyncio.CancelledError:
+            action.state, action.summary = "refused", "Stopped before you answered."
+            turn.show_action(action)
+            raise
+        finally:
+            del self._waiting[action.id]
+        if decision == "refuse":
+            action.state, action.summary = "refused", "You did not allow this."
+            turn.show_action(action)
+            return False
+        if decision == "allow_edits":
+            turn.scope.allow_edits = True
+        return True
+
+    def answer(self, action_id: str, decision: Decision) -> None:
+        waiting = self._waiting.get(action_id)
+        if waiting is None or waiting.done():
+            raise NotFound("This question was already answered.")
+        waiting.set_result(decision)
+
+    # --- pictures -------------------------------------------------------------------------
+
+    def _add_images(self, result: ToolResult[Any], action: ActionPart, out: ToolOutcome) -> None:
+        for artifact in result.artifacts:
+            path = Path(artifact.path)
+            if not artifact.kind.endswith("_png") or path.suffix.lower() != ".png":
+                continue
+            try:
+                data = path.read_bytes()
+            except OSError:
+                continue
+            if action.image is None:
+                action.image = self.keep_image(data)
+            if len(data) <= MAX_IMAGE_BYTES:
+                out.images.append(Image("image/png", data))
+
+    def keep_image(self, data: bytes) -> str:
+        """A copy, because the next preview of the project replaces the file."""
+        folder = self._image_folder
+        folder.mkdir(parents=True, exist_ok=True)
+        id_ = new_ulid()
+        (folder / f"{id_}.png").write_bytes(data)
+        return id_
+
+    def image_path(self, id_: str) -> Path:
+        path = self._image_folder / f"{id_}.png"
+        if not id_.isalnum() or not path.is_file():
+            raise NotFound("This picture is gone.")
+        return path
+
+    def forget_images(self, conversation: Conversation) -> None:
+        for message in conversation.messages:
+            for part in message.parts:
+                if isinstance(part, ActionPart) and part.image and part.image.isalnum():
+                    (self._image_folder / f"{part.image}.png").unlink(missing_ok=True)
+
+    # --- a call of the person using the app -------------------------------------------------
+
+    async def call_as_user(self, name: str, arguments: dict[str, Any]) -> ToolResult[Any]:
+        """A button in the app. Pressing it is the permission."""
+        definition = get_tool(name)
+        if definition is None or definition.name == DISPATCHER:
+            raise ToolNotFound(f"There is no tool {_shorten(name, 80)!r}.")
+        params = parse_arguments(definition, arguments)
+        result = await run_tool(definition, self.app, params, client=USER)
+        if risk_of(definition) != "read":
+            self.on_change()
+        return result

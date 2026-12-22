@@ -61,6 +61,10 @@ class BlenderBackend(ABC):
         """Run one command. Raises a :class:`~forge_studio.errors.ForgeError` on failure."""
 
     @abstractmethod
+    def look_again(self) -> None:
+        """Forget which Blender was found, so the next start searches again."""
+
+    @abstractmethod
     async def ping(self) -> dict[str, Any]:
         """Cheap health check that also works while a command is running."""
 

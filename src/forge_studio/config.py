@@ -111,6 +111,20 @@ class HttpSettings(_Section):
     )
 
 
+class StudioSettings(_Section):
+    """The desktop app (``forge studio``). It listens on this computer only."""
+
+    port: int = Field(0, ge=0, le=65535, description="0 picks a free port at every start.")
+    profile: ProfileName = Field("modeling", description="Which tools the agents are given.")
+    max_steps: int = Field(40, ge=1, le=500, description="Tool calls one agent may make per turn.")
+    max_tokens_per_run: int = Field(
+        2_000_000, ge=1_000, description="A run stops when its agents have used this many tokens."
+    )
+    claude_path: Path | None = Field(
+        None, description="The claude program, when it is not found by itself."
+    )
+
+
 class GatewaySettings(_Section):
     """The remote gateway (``forge gateway start``). It always needs a token, even on loopback."""
 
@@ -164,6 +178,7 @@ class ForgeSettings(_Section):
     tools: ToolsSettings = Field(default_factory=ToolsSettings)
     http: HttpSettings = Field(default_factory=HttpSettings)
     gateway: GatewaySettings = Field(default_factory=GatewaySettings)
+    studio: StudioSettings = Field(default_factory=StudioSettings)
     logging: LoggingSettings = Field(default_factory=LoggingSettings)
     cli: CliSettings = Field(default_factory=CliSettings)
 

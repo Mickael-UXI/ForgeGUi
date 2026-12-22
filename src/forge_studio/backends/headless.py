@@ -133,6 +133,9 @@ class HeadlessBackend(BlenderBackend):
             self._launch = resolve_launch(self._settings)
         return self._launch
 
+    def look_again(self) -> None:
+        self._launch = None
+
     async def start(self) -> None:
         # Lock order is always exec_lock -> start_lock (see execute_locked/_ensure_running).
         async with self._exec_lock, self._start_lock:

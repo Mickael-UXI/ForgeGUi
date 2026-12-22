@@ -1,0 +1,459 @@
+"""The Studio's web server. It listens on 127.0.0.1 only and answers only its own window."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import hmac
+import html
+import json
+import secrets
+import subprocess
+import sys
+from collections.abc import AsyncIterator, Awaitable, Callable
+from pathlib import Path
+from typing import Any, TypeVar
+
+import uvicorn
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    Response,
+    StreamingResponse,
+)
+from starlette.routing import Mount, Route
+from starlette.staticfiles import StaticFiles
+
+from forge_studio.config import ForgeSettings
+from forge_studio.context import AppContext
+from forge_studio.errors import ForgeError, NotFound, StudioError
+from forge_studio.gateway.server import _listen, _Server
+from forge_studio.logging_setup import get_logger
+from forge_studio.studio.accounts.chatgpt import CALLBACK_PATH
+from forge_studio.studio.app import Studio
+from forge_studio.studio.conversations import Agent
+from forge_studio.studio.door import DOOR_PATH
+from forge_studio.studio.preferences import Preferences
+from forge_studio.studio.runs import To
+from forge_studio.studio.toolbox import Decision
+
+log = get_logger("studio.server")
+WEB = Path(__file__).parent / "web"
+COOKIE = "forge_studio"
+# For the system browser after a sign-in. The callback checks the state it carries.
+PUBLIC = frozenset([CALLBACK_PATH, "/static/callback.css"])
+SAFE_METHODS = frozenset(["GET", "HEAD"])
+CLOSE_CONNECTIONS_AFTER_S = 2
+CONTENT_POLICY = (
+    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
+    "img-src 'self' blob: data:; connect-src 'self' blob:; base-uri 'none'; form-action 'none'; "
+    "frame-ancestors 'none'"
+)
+
+
+# --- what the page may send ---------------------------------------------------------------------
+
+
+class _Body(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class SendBody(_Body):
+    text: str
+    to: To
+
+
+class TitleBody(_Body):
+    title: str = Field(max_length=500)
+
+
+class DecisionBody(_Body):
+    decision: Decision
+
+
+class KeyBody(_Body):
+    key: str = Field(max_length=2000)
+
+
+class SignInBody(_Body):
+    account: str | None = Field(None, max_length=200)
+
+
+class ToolBody(_Body):
+    arguments: dict[str, Any] = Field(default_factory=dict)
+
+
+class PathBody(_Body):
+    path: str = Field(max_length=4000)
+
+
+class BlenderBody(_Body):
+    path: str | None = Field(None, max_length=4000)
+
+
+Handler = Callable[[Request], Awaitable[Any]]
+BodyT = TypeVar("BodyT", bound=BaseModel)
+
+
+async def _read(request: Request, model: type[BodyT]) -> BodyT:
+    try:
+        return model.model_validate(await request.json())
+    except (ValueError, ValidationError) as exc:
+        raise StudioError("The app sent something it should not.", code="BAD_REQUEST") from exc
+
+
+def _answering(handler: Handler) -> Handler:
+    """Turn results and known errors into JSON. Unknown errors stay in the log."""
+
+    async def answer(request: Request) -> Response:
+        try:
+            result = await handler(request)
+        except ForgeError as exc:
+            problem = {"code": exc.code, "message": exc.message, "hint": exc.hint,
+                       "action": getattr(exc, "action", None)}  # fmt: skip
+            status = 404 if isinstance(exc, NotFound) else 409
+            return JSONResponse({"error": problem}, status_code=status)
+        except Exception:
+            log.exception("%s failed", request.url.path)
+            problem = {"code": "INTERNAL_ERROR", "hint": "The log has the details.",
+                       "message": "Something went wrong inside Forge Studio.", "action": None}  # fmt: skip
+            return JSONResponse({"error": problem}, status_code=500)
+        return result if isinstance(result, Response) else JSONResponse(result or {})
+
+    return answer
+
+
+# --- the guard ----------------------------------------------------------------------------------
+
+
+class StudioGuard:
+    """Only the window that got the key may talk to the server.
+
+    Any page in a browser can send requests to 127.0.0.1, so a request needs the cookie that the
+    window received, the right Host, and for changes the right Origin as well.
+    """
+
+    def __init__(self, app: Any, studio: Studio, key: str) -> None:
+        self._app = app
+        self._studio = studio
+        self._key = key
+        self._cookie = secrets.token_urlsafe(32)
+        self._host = f"127.0.0.1:{studio.port}"
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] == "lifespan":
+            await self._app(scope, receive, send)
+            return
+        if scope["type"] != "http":
+            await send({"type": "websocket.close", "code": 1008})
+            return
+        request = Request(scope)
+        if request.headers.get("host") != self._host:
+            await _refuse("Wrong host.")(scope, receive, send)
+        elif scope["path"] == DOOR_PATH:
+            await self._studio.door.admit(self._app, scope, receive, send)
+        elif scope["path"] in PUBLIC:
+            await self._app(scope, receive, send)
+        elif scope["path"] == "/" and "key" in request.query_params:
+            await self._welcome(request)(scope, receive, send)
+        elif not hmac.compare_digest(
+            request.cookies.get(COOKIE, "").encode(), self._cookie.encode()
+        ):
+            await _refuse("Open Forge Studio from its icon or with `forge studio`.")(
+                scope, receive, send
+            )
+        elif request.method not in SAFE_METHODS and (
+            request.headers.get("origin") != f"http://{self._host}"
+        ):
+            await _refuse("Wrong origin.")(scope, receive, send)
+        else:
+            await self._app(scope, receive, _with_headers(send))
+
+    def _welcome(self, request: Request) -> Response:
+        """Change the key in the address for a cookie, so the address does not stay useful."""
+        if not hmac.compare_digest(request.query_params["key"].encode(), self._key.encode()):
+            return _refuse("This address is no longer valid.")
+        response = Response(status_code=303, headers={"Location": "/"})
+        response.set_cookie(COOKIE, self._cookie, httponly=True, samesite="strict", path="/")
+        return response
+
+
+def _refuse(message: str) -> Response:
+    return Response(message, status_code=403, media_type="text/plain")
+
+
+def _with_headers(send: Any) -> Any:
+    async def wrapped(message: Any) -> None:
+        if message["type"] == "http.response.start":
+            message["headers"] = [
+                *message.get("headers", []),
+                (b"content-security-policy", CONTENT_POLICY.encode()),
+                (b"x-content-type-options", b"nosniff"),
+                (b"referrer-policy", b"no-referrer"),
+                (b"cross-origin-resource-policy", b"same-origin"),
+            ]
+        await send(message)
+
+    return wrapped
+
+
+# --- the routes ---------------------------------------------------------------------------------
+
+
+def build_routes(studio: Studio) -> list[Route | Mount]:
+    routes: list[Route | Mount] = []
+
+    def route(path: str, method: str = "GET") -> Callable[[Handler], Handler]:
+        def register(handler: Handler) -> Handler:
+            routes.append(Route(path, _answering(handler), methods=[method]))
+            return handler
+
+        return register
+
+    def agent_of(request: Request) -> Agent:
+        name = request.path_params["agent"]
+        if name not in ("claude", "chatgpt"):
+            raise NotFound("There is no such account.")
+        return name  # type: ignore[no-any-return]
+
+    @route("/")
+    async def index(_: Request) -> Response:
+        return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-store"})
+
+    @route("/api/state")
+    async def state(_: Request) -> dict[str, Any]:
+        return studio.state()
+
+    @route("/api/events")
+    async def events(request: Request) -> Response:
+        after = request.headers.get("last-event-id") or request.query_params.get("after", "0")
+        stream = _event_stream(studio, int(after) if after.isdecimal() else 0)
+        return StreamingResponse(
+            stream, media_type="text/event-stream", headers={"Cache-Control": "no-store"}
+        )
+
+    # conversations
+
+    @route("/api/conversations", "POST")
+    async def create(_: Request) -> dict[str, Any]:
+        return studio.conversations.create().model_dump()
+
+    @route("/api/conversations/{id}")
+    async def read(request: Request) -> dict[str, Any]:
+        found = studio.conversations.get(request.path_params["id"])
+        return {**found.model_dump(), "seq": studio.hub.seq}
+
+    @route("/api/conversations/{id}", "PATCH")
+    async def rename(request: Request) -> dict[str, Any]:
+        body = await _read(request, TitleBody)
+        changed = studio.conversations.rename(request.path_params["id"], body.title)
+        studio.hub.publish("conversation", **changed.head())
+        return changed.head()
+
+    @route("/api/conversations/{id}", "DELETE")
+    async def delete(request: Request) -> None:
+        studio.delete_conversation(request.path_params["id"])
+
+    @route("/api/conversations/{id}/messages", "POST")
+    async def send(request: Request) -> dict[str, Any]:
+        body = await _read(request, SendBody)
+        conversation = studio.conversations.get(request.path_params["id"])
+        return (await studio.runs.start(conversation, body.text, body.to)).model_dump()
+
+    @route("/api/run/stop", "POST")
+    async def stop(_: Request) -> None:
+        await studio.runs.stop()
+
+    @route("/api/approvals/{id}", "POST")
+    async def approve(request: Request) -> None:
+        body = await _read(request, DecisionBody)
+        studio.toolbox.answer(request.path_params["id"], body.decision)
+
+    # accounts
+
+    @route("/api/preferences", "PUT")
+    async def prefer(request: Request) -> None:
+        studio.choose(await _read(request, Preferences))
+
+    @route("/api/accounts/claude/check", "POST")
+    async def check_claude(_: Request) -> dict[str, Any]:
+        await studio.claude_code.check()
+        studio.tell_accounts()
+        return studio.accounts()
+
+    @route("/api/accounts/chatgpt/sign-in", "POST")
+    async def sign_in(request: Request) -> dict[str, Any]:
+        return studio.sign_in_chatgpt((await _read(request, SignInBody)).account)
+
+    @route("/api/accounts/chatgpt/sign-out", "POST")
+    async def sign_out(_: Request) -> dict[str, Any]:
+        confirmed = await studio.chatgpt.sign_out()
+        studio.tell_accounts()
+        return {"confirmed": confirmed}
+
+    @route("/api/accounts/chatgpt/welcomed", "POST")
+    async def welcomed(_: Request) -> None:
+        studio.chatgpt.welcomed()
+        studio.tell_accounts()
+
+    @route("/api/accounts/{agent}/key", "PUT")
+    async def save_key(request: Request) -> None:
+        studio.keys[agent_of(request)].save((await _read(request, KeyBody)).key)
+        studio.tell_accounts()
+
+    @route("/api/accounts/{agent}/key", "DELETE")
+    async def forget_key(request: Request) -> None:
+        studio.keys[agent_of(request)].forget()
+        studio.tell_accounts()
+
+    @route("/api/accounts/{agent}/models")
+    async def models(request: Request) -> dict[str, Any]:
+        engine = await studio.engine(agent_of(request))
+        return {"models": await engine.models()}
+
+    @route(CALLBACK_PATH)
+    async def signed_in(request: Request) -> Response:
+        return await _finish_sign_in(studio, dict(request.query_params))
+
+    # the scene
+
+    @route("/api/stage.glb")
+    async def model(_: Request) -> Response:
+        if not studio.stage.path.is_file():
+            raise NotFound("There is no model yet.")
+        return FileResponse(
+            studio.stage.path, media_type="model/gltf-binary", headers={"Cache-Control": "no-store"}
+        )
+
+    @route("/api/images/{id}")
+    async def image(request: Request) -> Response:
+        path = studio.toolbox.image_path(request.path_params["id"])
+        return FileResponse(
+            path, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"}
+        )
+
+    @route("/api/tools/{name}", "POST")
+    async def run_tool(request: Request) -> dict[str, Any]:
+        body = await _read(request, ToolBody)
+        result = await studio.toolbox.call_as_user(request.path_params["name"], body.arguments)
+        return result.model_dump(mode="json")
+
+    @route("/api/blender", "POST")
+    async def look_for_blender(request: Request) -> None:
+        body = await _read(request, BlenderBody)
+        await studio.look_for_blender(Path(body.path) if body.path else None)
+
+    @route("/api/reveal", "POST")
+    async def reveal(request: Request) -> None:
+        path = studio.app.policy.resolve(Path((await _read(request, PathBody)).path))
+        if not path.exists():
+            raise NotFound("This file is gone.")
+        _reveal(path)
+
+    routes.append(Mount("/static", StaticFiles(directory=WEB)))
+    return routes
+
+
+async def _event_stream(studio: Studio, after: int) -> AsyncIterator[bytes]:
+    yield b"retry: 1000\n\n"
+    async for event in studio.hub.follow(after):
+        if event is None:
+            yield b": still here\n\n"
+        else:
+            body = json.dumps({"kind": event.kind, **event.data}, ensure_ascii=False)
+            yield f"id: {event.seq}\ndata: {body}\n\n".encode()
+
+
+SIGN_IN_PAGE = """<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width"><title>Forge Studio</title>
+<link rel="stylesheet" href="/static/callback.css">
+<main><h1>{title}</h1><p>{text}</p></main></html>"""
+
+
+async def _finish_sign_in(studio: Studio, query: dict[str, str]) -> Response:
+    """The page the system browser shows. It never repeats anything from the address."""
+    result: dict[str, Any] = {"ok": True}
+    title, text = "ChatGPT is connected", "You can close this tab and go back to Forge Studio."
+    try:
+        await studio.chatgpt.finish(query)
+    except ForgeError as exc:
+        result = {"ok": False, "message": exc.message, "hint": exc.hint}
+        title, text = exc.message, exc.hint or ""
+    studio.tell_accounts()  # first, so that the page knows the account when it reads the result
+    studio.hub.publish("sign_in", **result)
+    page = SIGN_IN_PAGE.format(title=html.escape(title), text=html.escape(text))
+    headers = {
+        "Content-Security-Policy": "default-src 'none'; style-src 'self'",
+        "Referrer-Policy": "no-referrer", "Cache-Control": "no-store",
+    }  # fmt: skip
+    return HTMLResponse(page, headers=headers)
+
+
+def _reveal(path: Path) -> None:
+    """Show a file in the system's file manager."""
+    if sys.platform == "win32":
+        command = ["explorer", f"/select,{path}"]
+    elif sys.platform == "darwin":
+        command = ["open", "-R", str(path)]
+    else:
+        command = ["xdg-open", str(path if path.is_dir() else path.parent)]
+    try:
+        subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: S603
+    except OSError as exc:
+        raise StudioError("The file manager could not be opened.", hint=str(path)) from exc
+
+
+# --- running it ---------------------------------------------------------------------------------
+
+
+class RunningStudio:
+    """The server and everything behind it, as an async context."""
+
+    def __init__(self, settings: ForgeSettings, **studio_options: Any) -> None:
+        self._settings = settings
+        self._options = studio_options
+        self._stack = contextlib.AsyncExitStack()
+        self.address = ""  # holds the key: give it to the window, never to a log
+        self.studio: Studio
+
+    async def __aenter__(self) -> RunningStudio:
+        async with self._stack as stack:
+            listener = _listen("127.0.0.1", self._settings.studio.port)
+            stack.callback(listener.close)
+            port = int(listener.getsockname()[1])
+            app = AppContext(self._settings)
+            stack.push_async_callback(app.aclose)
+            self.studio = Studio(app, port, **self._options)
+            key = secrets.token_urlsafe(32)
+            web: Starlette = self.studio.door.build(build_routes(self.studio))
+            server = _Server(
+                uvicorn.Config(
+                    StudioGuard(web, self.studio, key), log_config=None, access_log=False,
+                    log_level=self._settings.logging.level.lower(), server_header=False,
+                    proxy_headers=False, timeout_graceful_shutdown=CLOSE_CONNECTIONS_AFTER_S,
+                )
+            )  # fmt: skip
+            serving = asyncio.create_task(server.serve(sockets=[listener]))
+
+            async def close() -> None:
+                await self.studio.stop()
+                server.should_exit = True
+                await asyncio.gather(serving, return_exceptions=True)
+
+            stack.push_async_callback(close)
+            while not server.started:
+                if serving.done():
+                    await serving
+                    raise StudioError("Forge Studio could not start; see the log.")
+                await asyncio.sleep(0.02)
+            await self.studio.start()
+            self.address = f"http://127.0.0.1:{port}/?key={key}"
+            self._stack = stack.pop_all()
+        return self
+
+    async def __aexit__(self, *details: Any) -> None:
+        await self._stack.__aexit__(*details)

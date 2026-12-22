@@ -1,0 +1,162 @@
+"""Conversations: what was said, what the agents did, and the files that keep both."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, ValidationError
+
+from forge_studio.errors import ForgeError, NotFound
+from forge_studio.gateway.files import read_private_json, write_private_json
+from forge_studio.ids import new_ulid
+from forge_studio.projects.store import now_iso
+
+Agent = Literal["claude", "chatgpt"]
+Role = Literal["planner", "builder", "reviewer"]
+AGENTS: tuple[Agent, ...] = ("claude", "chatgpt")
+AGENT_NAMES: dict[str, str] = {"claude": "Claude", "chatgpt": "ChatGPT", "you": "The user"}
+TITLE_CHARS = 60
+_ID = re.compile(r"^[0-9A-Z]{26}$")
+
+
+class TextPart(BaseModel):
+    kind: Literal["text"] = "text"
+    text: str = ""
+
+
+class ActionPart(BaseModel):
+    """One tool call of an agent."""
+
+    kind: Literal["action"] = "action"
+    id: str
+    tool: str
+    title: str
+    risk: str
+    arguments: str = ""  # readable and shortened, secrets removed
+    state: Literal["waiting", "running", "done", "failed", "refused"] = "running"
+    summary: str = ""
+    image: str | None = None  # id of a preview the tool made
+
+
+Part = Annotated[TextPart | ActionPart, Field(discriminator="kind")]
+
+
+class Usage(BaseModel):
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+    @property
+    def total(self) -> int:
+        return self.input_tokens + self.output_tokens
+
+
+class Problem(BaseModel):
+    code: str
+    message: str
+    hint: str | None = None
+    action: str | None = None
+    agent: Agent | None = None
+
+
+class Message(BaseModel):
+    id: str = Field(default_factory=new_ulid)
+    author: Literal["you", "claude", "chatgpt"]
+    to: str | None = None  # of the user's messages: claude, chatgpt, both or team
+    role: Role | None = None
+    round: int | None = None
+    model: str | None = None
+    parts: list[Part] = Field(default_factory=list)
+    status: Literal["working", "done", "stopped", "failed"] = "done"
+    verdict: Literal["approved", "changes"] | None = None  # of a reviewer
+    usage: Usage = Field(default_factory=Usage)
+    problem: Problem | None = None
+    created_at: str = Field(default_factory=now_iso)
+
+    @property
+    def text(self) -> str:
+        return "\n\n".join(p.text for p in self.parts if isinstance(p, TextPart) and p.text.strip())
+
+
+class Conversation(BaseModel):
+    version: Literal[1] = 1
+    id: str = Field(default_factory=new_ulid)
+    title: str = ""
+    created_at: str = Field(default_factory=now_iso)
+    updated_at: str = Field(default_factory=now_iso)
+    messages: list[Message] = Field(default_factory=list)
+
+    def head(self) -> dict[str, str]:
+        return {"id": self.id, "title": self.title, "updated_at": self.updated_at}
+
+
+class ConversationStore:
+    """One private JSON file per conversation."""
+
+    def __init__(self, folder: Path) -> None:
+        self._folder = folder
+        folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self._open: dict[str, Conversation] = {}
+
+    def _path(self, id_: str) -> Path:
+        if not _ID.match(id_):  # the id comes from a URL and becomes a file name
+            raise NotFound("There is no such conversation.")
+        return self._folder / f"{id_}.json"
+
+    def create(self) -> Conversation:
+        conversation = Conversation()
+        self._open[conversation.id] = conversation
+        return conversation  # written with its first message, so empty ones leave no file
+
+    def get(self, id_: str) -> Conversation:
+        path = self._path(id_)
+        if id_ not in self._open:
+            data = read_private_json(path)
+            if data is None:
+                raise NotFound("There is no such conversation.")
+            self._open[id_] = _settle(Conversation.model_validate(data))
+        return self._open[id_]
+
+    def save(self, conversation: Conversation) -> None:
+        conversation.updated_at = now_iso()
+        write_private_json(self._path(conversation.id), conversation.model_dump(mode="json"))
+
+    def rename(self, id_: str, title: str) -> Conversation:
+        conversation = self.get(id_)
+        conversation.title = title.strip()[:TITLE_CHARS] or conversation.title
+        self.save(conversation)
+        return conversation
+
+    def delete(self, id_: str) -> None:
+        self._path(id_).unlink(missing_ok=True)
+        self._open.pop(id_, None)
+
+    def heads(self) -> list[dict[str, str]]:
+        """Newest first. A damaged file is left out here and reported when it is opened."""
+        heads = []
+        for path in self._folder.glob("*.json"):
+            try:
+                heads.append(self.get(path.stem).head())
+            except (ForgeError, ValidationError):  # one bad file must not hide the others
+                continue
+        return sorted(heads, key=lambda head: head["updated_at"], reverse=True)
+
+
+def _settle(conversation: Conversation) -> Conversation:
+    """After a crash nothing is running any more, whatever the file says."""
+    for message in conversation.messages:
+        if message.status == "working":
+            message.status = "stopped"
+        for part in message.parts:
+            if isinstance(part, ActionPart) and part.state in ("waiting", "running"):
+                part.state = "failed"
+                part.summary = "The app was closed before this finished."
+    return conversation
+
+
+def title_from(text: str) -> str:
+    line = next((line.strip() for line in text.splitlines() if line.strip()), "New conversation")
+    if len(line) <= TITLE_CHARS:
+        return line
+    return line[:TITLE_CHARS].rsplit(" ", 1)[0].rstrip(" ,.;:") + "…"

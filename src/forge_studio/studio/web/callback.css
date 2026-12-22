@@ -1,0 +1,5 @@
+@font-face{font-family:Archivo;src:url(/static/fonts/archivo-latin-wdth-normal.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%}
+html{background:#24282c;color:#e8eceb;font:400 17px/1.5 Archivo,system-ui,sans-serif}
+main{max-width:34rem;margin:18vh auto 0;padding:0 1.5rem}
+h1{font-size:2rem;font-weight:620;font-stretch:112%;line-height:1.15;margin:0 0 .75rem}
+p{margin:0;color:#b4bdc1}

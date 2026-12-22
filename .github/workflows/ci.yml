@@ -60,6 +60,8 @@ jobs:
       # X11/GL client libraries the bpy module links against (derived from ldd, see Dockerfile).
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libice6 libsm6 libxext6 libxfixes3 libxi6 libxrender1 libxkbcommon0 libxxf86vm1
       - run: pip install -e ".[dev,bpy]"
+      # The Studio's page is tested in the Chrome that the runner image already has.
+      - run: pip install playwright && echo "FORGE_TEST_CHROMIUM=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - run: forge-studio-mcp doctor
       - run: pytest -q -p no:cacheprovider
       - run: python scripts/smoke_test.py --mode bpy

@@ -1,0 +1,149 @@
+"""Claude through Anthropic's Messages API, with the user's own API key."""
+
+from __future__ import annotations
+
+import base64
+from typing import TYPE_CHECKING, Any
+
+import anthropic
+
+from forge_studio.adapters_nonmcp.schemas import to_anthropic
+from forge_studio.errors import AccountError
+from forge_studio.studio.engines.base import Brief
+from forge_studio.studio.turn import ToolOutcome, Turn
+
+if TYPE_CHECKING:
+    from anthropic.types.beta import BetaMessage
+
+DEFAULT_MODEL = "claude-opus-5-6"
+MAX_OUTPUT_TOKENS = 32_000
+BROKEN_CALLS_ALLOWED = 2
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
+# Models whose requests may name a fallback for a declined request, and that take an effort.
+WITH_FALLBACK = ("claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-6", "claude-opus-5-5",
+                 "claude-opus-5", "claude-sonnet-5-6", "claude-sonnet-5-5")  # fmt: skip
+
+
+class AnthropicEngine:
+    def __init__(self, key: str, *, base_url: str | None = None) -> None:
+        self._key = key
+        self._base_url = base_url
+
+    def _client(self) -> anthropic.AsyncAnthropic:
+        return anthropic.AsyncAnthropic(api_key=self._key, base_url=self._base_url)
+
+    async def models(self) -> list[dict[str, str]]:
+        async with self._client() as client:
+            try:
+                return [{"id": m.id, "name": m.display_name} async for m in client.models.list()]
+            except anthropic.AnthropicError as exc:
+                raise _explain(exc) from exc
+
+    async def run(self, brief: Brief, turn: Turn) -> None:
+        model = brief.model or DEFAULT_MODEL
+        turn.message.model = model
+        request: dict[str, Any] = {
+            "model": model,
+            "max_tokens": MAX_OUTPUT_TOKENS,
+            "system": brief.instructions,
+            "tools": [
+                {**to_anthropic(tool), "eager_input_streaming": True} for tool in brief.tools
+            ],
+            "cache_control": {"type": "ephemeral"},
+        }
+        if model in WITH_FALLBACK:
+            request |= {
+                "betas": [FALLBACK_BETA], "fallbacks": "default",
+                "output_config": {"effort": "medium"},
+            }  # fmt: skip
+        history: list[Any] = [{"role": "user", "content": brief.prompt}]
+        broken = 0
+        async with self._client() as client:
+            while True:
+                try:
+                    answer = await self._answer(client, request, history, turn)
+                except anthropic.AnthropicError as exc:
+                    raise _explain(exc) from exc
+                except ValueError as exc:  # a tool call that is not JSON: ask for the turn again
+                    broken += 1
+                    if broken > BROKEN_CALLS_ALLOWED:
+                        raise AccountError("Claude's tool call could not be read.",
+                                           hint="Try again.") from exc  # fmt: skip
+                    continue
+                broken = 0
+                history.append({"role": "assistant", "content": answer.content})
+                if answer.stop_reason != "tool_use":
+                    _check_end(answer)
+                    return
+                results = []
+                for block in answer.content:
+                    if block.type == "tool_use":
+                        outcome = await turn.call_tool(block.name, dict(block.input))
+                        results.append(_result(block.id, outcome))
+                history.append({"role": "user", "content": results})
+                turn.break_text()
+
+    @staticmethod
+    async def _answer(
+        client: anthropic.AsyncAnthropic, request: dict[str, Any], history: list[Any], turn: Turn
+    ) -> BetaMessage:
+        async with client.beta.messages.stream(**request, messages=history) as stream:
+            async for event in stream:
+                if event.type == "text":
+                    turn.add_text(event.text)
+            answer = await stream.get_final_message()
+        usage = answer.usage
+        turn.add_usage(
+            usage.input_tokens
+            + (usage.cache_creation_input_tokens or 0)
+            + (usage.cache_read_input_tokens or 0),
+            usage.output_tokens,
+        )
+        return answer
+
+
+def _check_end(answer: BetaMessage) -> None:
+    if answer.stop_reason == "refusal":
+        raise AccountError("Claude declined this request.", hint="Say it differently.")
+    if answer.stop_reason not in ("end_turn", "stop_sequence"):
+        raise AccountError(
+            f"Claude stopped early ({answer.stop_reason}).",
+            hint="Ask it to continue, or ask for a smaller step.",
+        )
+
+
+def _result(call_id: str, outcome: ToolOutcome) -> dict[str, Any]:
+    content: list[dict[str, Any]] = [{"type": "text", "text": outcome.text}]
+    if outcome.ok:  # an error result may only hold text
+        content += [
+            {
+                "type": "image",
+                "source": {
+                    "type": "base64",
+                    "media_type": image.mime,
+                    "data": base64.b64encode(image.data).decode(),
+                },
+            }
+            for image in outcome.images
+        ]
+    return {
+        "type": "tool_result", "tool_use_id": call_id, "content": content,
+        "is_error": not outcome.ok,
+    }  # fmt: skip
+
+
+def _explain(exc: anthropic.AnthropicError) -> AccountError:
+    if isinstance(exc, anthropic.APIConnectionError):
+        return AccountError("Anthropic cannot be reached.", hint="Check the internet connection.")
+    if isinstance(exc, anthropic.AuthenticationError):
+        return AccountError("Anthropic did not accept this API key.", hint="Check or replace it.",
+                            action="connect")  # fmt: skip
+    if isinstance(exc, anthropic.RateLimitError):
+        return AccountError("Your Anthropic account reached its rate limit.",
+                            hint="Wait a little and try again.", code="USAGE_LIMIT")  # fmt: skip
+    if isinstance(exc, anthropic.APIStatusError):
+        body = exc.body if isinstance(exc.body, dict) else {}
+        error = body.get("error")
+        message = error.get("message") if isinstance(error, dict) else None
+        return AccountError(f"Claude could not answer: {str(message or exc.message)[:300]}")
+    return AccountError("Anthropic's answer could not be read.", hint="Try again.")

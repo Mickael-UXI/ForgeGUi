@@ -1,33 +1,106 @@
-# Builds and checks the distribution when a version tag is pushed. Publishing to PyPI is a separate,
-# manually approved job that needs a "pypi" environment with trusted publishing configured on PyPI.
-# STATUS: not executed yet.
+# Prepares a release as a DRAFT. A person looks at it and publishes it on GitHub; nothing here does.
+#
+# Start it by hand (Actions > release > Run workflow), or by pushing a tag vX.Y.Z. Started by hand no tag is
+# needed: GitHub creates it when the draft is published, and that second run stops at the first job.
 name: release
 
 on:
+  workflow_dispatch:
   push:
     tags: ["v*"]
 
 permissions:
   contents: read
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
-  build:
+  version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # drafts are only listed for those who may write
+    outputs:
+      tag: ${{ steps.read.outputs.tag }}
+      wanted: ${{ steps.read.outputs.wanted }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(python3 scripts/release_notes.py --version)"
+          python3 scripts/release_notes.py > /dev/null # fails when the changelog has no entry
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but the package says $tag"; exit 1
+          fi
+          found=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\") | .html_url")
+          if [ -n "$found" ]; then
+            echo "A release or draft of $tag exists already and is left alone: $found"
+            echo "wanted=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "wanted=yes" >> "$GITHUB_OUTPUT"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: version
+    if: needs.version.outputs.wanted == 'yes'
+    uses: ./.github/workflows/windows.yml
+
+  python:
+    needs: version
+    if: needs.version.outputs.wanted == 'yes'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: pip install build twine
+      - run: pip install build twine cyclonedx-bom
       - run: python -m build
-      - run: twine check dist/*
+      - run: twine check --strict dist/*
+      - run: cyclonedx-py requirements packaging/requirements-windows.txt --output-format JSON -o dist/ForgeStudio-windows.cdx.json
       - uses: actions/upload-artifact@v4
         with:
-          name: dist
+          name: python
           path: dist/
+          if-no-files-found: error
 
-  publish:
-    needs: build
+  draft:
+    needs: [version, windows, python]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: files
+      - uses: actions/download-artifact@v4
+        with:
+          name: python
+          path: files
+      - run: cd files && sha256sum -- * | tee ../SHA256SUMS.txt && mv ../SHA256SUMS.txt .
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: files/*
+      - name: create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          python3 scripts/release_notes.py > notes.md
+          gh release create "$TAG" files/* --draft --target "$GITHUB_SHA" --title "Forge Studio ${TAG#v}" --notes-file notes.md
+
+  # Off until the project is registered on PyPI with trusted publishing and the variable is set.
+  pypi:
+    needs: python
+    if: vars.PUBLISH_TO_PYPI == 'true' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -35,6 +108,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: dist
-          path: dist/
+          name: python
+          path: files
+      - run: mkdir dist && mv files/*.whl files/*.tar.gz dist/
       - uses: pypa/gh-action-pypi-publish@release/v1

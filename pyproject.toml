@@ -8,13 +8,13 @@ dynamic = ["version"]
 description = "Open-source MCP server that lets AI assistants create, inspect, render and export 3D assets with Blender."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 authors = [{ name = "Forge Studio MCP contributors" }]
 keywords = ["mcp", "model-context-protocol", "blender", "3d", "claude", "game-assets"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",
-  "License :: OSI Approved :: MIT License",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
@@ -86,7 +86,7 @@ path = "src/forge_studio/__init__.py"
 packages = ["src/forge_studio", "blender_runtime"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "blender_runtime", "tests", "docs", "examples", "scripts", "README.md", "LICENSE", "CHANGELOG.md", "pyproject.toml", "forge.example.toml", ".env.example"]
+include = ["src", "blender_runtime", "tests", "docs", "examples", "scripts", "packaging", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "CHANGELOG.md", "pyproject.toml", "forge.example.toml", ".env.example"]
 
 [tool.pytest.ini_options]
 minversion = "8.0"

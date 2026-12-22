@@ -1,11 +1,23 @@
 # Installation on Windows
 
-> **Not verified with a real Blender.** CI runs the tests that do not need Blender on Windows; no Windows machine with
-> Blender was available. Windows-specific code
-> exists (process-group creation for clean worker shutdown, `%APPDATA%` and `Program Files`
-> discovery, UNC/device path rejection) and the path rules are unit-tested. SIGTERM-style graceful shutdown is a POSIX behaviour; on Windows the worker relies on
-> the server's connection dropping. Please report problems with the output of
-> `forge-studio-mcp doctor`.
+## The app, without Python
+
+Windows 10 or 11, 64-bit.
+
+1. Install [Blender](https://www.blender.org/download/) 4.2 or newer. It is free.
+2. Download `ForgeStudio-Setup-X.Y.Z.exe` from the [releases](https://github.com/Mickael-UXI/ForgeGUi/releases) and run it.
+   It installs for your user only and needs no administrator rights.
+3. Open **Forge Studio** from the Start menu and connect an account ([how](../studio.md#connect-your-accounts)).
+
+The files are **not signed**, so Windows may show "Windows protected your PC". Compare the file with `SHA256SUMS.txt` from the
+same release first (`Get-FileHash .\ForgeStudio-Setup-X.Y.Z.exe`), then choose **More info** and **Run anyway** if you want to
+go on. If an antivirus program stops it, report it to that vendor as a false alarm and tell us in an issue.
+
+There is also a zip with the same app for use without installing, and a single `forge-X.Y.Z-windows-x64.exe` with only the
+[`forge` command](../cli.md). `forge connect` writes the program's own path into your AI client, so put it where it can stay.
+
+The window uses Microsoft Edge WebView2, which Windows 11 and current Windows 10 already have. Without it the app opens in your
+browser. Uninstalling removes the program and keeps your projects in `%LOCALAPPDATA%`.
 
 ## Blender
 
@@ -13,7 +25,7 @@
   is searched), or set `FORGE_BLENDER_PATH` to `blender.exe`.
 - Or use the `bpy` module: `pip install -e ".[bpy]"` (wheels for CPython 3.11 and 3.13).
 
-## Install (PowerShell)
+## From source (PowerShell)
 
 ```powershell
 git clone https://github.com/Mickael-UXI/ForgeGUi.git

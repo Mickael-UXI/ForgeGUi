@@ -5,7 +5,15 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-22
+
 ### Added
+- `forge studio`, a desktop app: the live 3D scene beside a conversation with Claude, ChatGPT, both, or a team in which one
+  plans, one builds and one reviews. Claude plans work through the installed Claude Code, ChatGPT plans through "Sign in with
+  ChatGPT", and both also with API keys from the system's password store. Risky edits wait for permission; steps and tokens
+  are limited. English and Portuguese. New `[studio]` extra and configuration section.
+- Windows files that need no Python: an installer without administrator rights, a portable folder and a single `forge.exe`.
+  Each one is tried on a Windows machine before a release is drafted. They are not signed.
 - MCP server (official SDK `mcp>=2.3,<3`) over stdio and local streamable HTTP with optional bearer
   token, DNS-rebinding protection and a refusal to bind non-loopback addresses without opt-in.
 - 18 tools: server info, Blender check, project management, asset registry, primitive creation
@@ -18,7 +26,7 @@ while the version is 0.x the tool contract may still change (breaking changes ar
   versioned file names, secret redaction, configurable limits.
 - CLI: `serve`, `doctor`, `install-config` (timestamped backup), `export-config`, `version`.
 - `scripts/smoke_test.py`, `scripts/gen_tool_docs.py`, generated `docs/tools/`.
-- Documentation, ADRs, support matrix, roadmap, CI workflows (written, not executed at release time).
+- Documentation, ADRs, support matrix, roadmap, CI workflows.
 
 - Phase 2, 34 more tools (52 in total), all procedural:
   - Undo: `forge_snapshot`, `forge_list_snapshots`, `forge_restore_snapshot`, `forge_undo`; edits that
@@ -35,10 +43,6 @@ while the version is 0.x the tool contract may still change (breaking changes ar
     report that matches them.
 - SQLite migration 2: stored QC reports.
 
-- `forge studio`, a desktop app: the live 3D scene beside a conversation with Claude, ChatGPT, both, or a team in which one
-  plans, one builds and one reviews. Claude plans work through the installed Claude Code, ChatGPT plans through "Sign in with
-  ChatGPT", and both also with API keys from the system's password store. Risky edits wait for permission; steps and tokens
-  are limited. English and Portuguese. New `[studio]` extra and configuration section.
 - `forge gateway`: MCP and REST over HTTP for clients that need a URL. Loopback by default; `--expose` with a
   tunnel program, a proxy address or a network address. Revocable tokens stored as digests, Host and Origin
   checks, rate and size limits, an audit log, and a warning in `forge doctor` while it is exposed. `--oauth`

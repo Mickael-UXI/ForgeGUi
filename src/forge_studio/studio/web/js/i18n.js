@@ -16,7 +16,20 @@ export function t(text, values = {}) {
   return found.replace(/\{(\w+)\}/g, (whole, name) => values[name] ?? whole);
 }
 
+/** The translation of a word from the program, or null when there is none in this language. */
+export const known = (text) => (language === "en" ? text : words[text] ?? null);
+
+/** A name such as `rotation_deg` in plain words. */
+export function plain(name) {
+  const text = name.replaceAll("_", " ");
+  const said = t(text);
+  return said.charAt(0).toUpperCase() + said.slice(1);
+}
+
 function pattern(text) {
   const [from, to] = (language === "pt" && PT_PATTERNS.find(([test]) => test.test(text))) || [];
   return from ? text.replace(from, to) : text;
 }
+
+export const number = (value, digits = 0) => new Intl.NumberFormat(language, { maximumFractionDigits: digits }).format(value);
+export const short = (value) => new Intl.NumberFormat(language, { notation: "compact", maximumFractionDigits: 1 }).format(value);

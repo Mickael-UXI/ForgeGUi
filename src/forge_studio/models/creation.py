@@ -184,12 +184,26 @@ class ClipsData(BaseModel):
 
 class ListAnimationsInput(ToolInput):
     target: str | None = Field(None, max_length=63, description="Only this object or skeleton.")
+    keyframes_of: str | None = Field(
+        None,
+        max_length=63,
+        description="Also return the keyframes of this clip, as forge_set_keyframes takes them.",
+    )
+
+
+class ClipKeys(BaseModel):
+    clip: str
+    target: str
+    keyframes: list[Keyframe]
+    interpolation: Literal["smooth", "linear", "steps"]
+    loop: bool
 
 
 class AnimationsData(BaseModel):
     fps: float
     rigs: list[RigInfo]
     clips: list[ClipInfo]
+    keys: ClipKeys | None = None
 
 
 class ManageAnimationInput(ToolInput):

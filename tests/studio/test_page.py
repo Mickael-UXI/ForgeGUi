@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -46,7 +47,7 @@ async def page(window: Window) -> AsyncIterator[Any]:
 
 async def test_from_a_message_to_an_export(window: Window, vendor: Vendor, page: Any) -> None:
     expect = playwright.expect
-    await page.get_by_role("button", name="Connect").last.click()
+    await page.get_by_role("button", name="Settings", exact=True).click()
     await page.get_by_role("button", name="Continue with ChatGPT").click()
     await expect(page.get_by_text("Finish signing in")).to_be_visible()
     other = await page.context.new_page()
@@ -54,7 +55,7 @@ async def test_from_a_message_to_an_export(window: Window, vendor: Vendor, page:
     await expect(other.get_by_role("heading")).to_have_text("ChatGPT is connected")
     await other.close()
     await page.get_by_role("button", name="Got it").click()
-    await page.keyboard.press("Escape")
+    await page.get_by_role("button", name="Conversation", exact=True).click()
 
     steps = {
         0: Say("I will build **it**.", [("forge_create_project", {"name": "Crate"}),
@@ -63,7 +64,8 @@ async def test_from_a_message_to_an_export(window: Window, vendor: Vendor, page:
         3: Say("<img src=x onerror=alert(1)> The box stays."),
     }  # fmt: skip
     vendor.brain = lambda _i, _r, done: steps[done]
-    await page.get_by_text("ChatGPT", exact=True).last.click()
+    await page.get_by_role("button", name=re.compile("^Who answers")).click()
+    await page.locator(".menu button", has_text="ChatGPT").last.click()
     await page.get_by_label("Message").fill("A crate")
     await page.keyboard.press("Enter")
     question = page.get_by_role("group", name="Your permission is needed")
@@ -73,9 +75,10 @@ async def test_from_a_message_to_an_export(window: Window, vendor: Vendor, page:
     await expect(page.get_by_text("The box stays.")).to_be_visible()
     assert await page.locator(".messages img").count() == 0  # a model's HTML stays text
 
+    await page.get_by_role("button", name="3D studio").click()
     await expect(page.get_by_role("button", name="Crate", exact=True)).to_be_visible()
     await page.locator(".objects button").click()
-    await page.get_by_role("button", name="Mention").click()
+    await page.get_by_role("button", name="Mention", exact=True).first.click()
     await expect(page.get_by_label("Message")).to_have_value("“Box” ")
     await page.get_by_role("button", name="Export").click()
     await page.get_by_role("button", name=re.compile("GLB")).click()
@@ -92,3 +95,123 @@ async def test_a_reload_brings_the_conversation_back(
     await page.reload()
     await playwright.expect(page.locator(".message ol li")).to_have_count(2)
     await playwright.expect(page.locator(".message.you")).to_have_text("Hello")
+
+
+async def test_a_figure_gets_an_animation_of_its_own(window: Window, page: Any) -> None:
+    expect = playwright.expect
+    await page.get_by_role("button", name="3D studio").click()
+    await page.get_by_role("button", name="Create something").click()
+    await page.get_by_role("button", name="Humanoid").click()
+    await page.get_by_label("Name").fill("Ana")
+    await page.locator(".studio-side button.main").click()
+    await expect(page.get_by_text(re.compile("2 objects"))).to_be_visible(timeout=60_000)
+    await page.get_by_role("button", name="Animate", exact=True).click()
+    await page.get_by_role("button", name="Walk", exact=True).click()
+    await expect(page.locator(".studio-side .line")).to_have_text(re.compile("Ana_Walk"))
+
+    await page.get_by_role("button", name="Own animation").click()
+    await page.keyboard.type("Hello")
+    await page.keyboard.press("Enter")
+    await page.locator(".joints button[title=RightUpperArm]").click()
+    turn = page.locator(".studio-side .vector").first.locator("input")
+    await turn.nth(2).fill("10")
+    await turn.nth(2).press("Tab")
+    ruler = await page.locator(".ruler").bounding_box()
+    await page.mouse.click(ruler["x"] + ruler["width"] / 2, ruler["y"] + ruler["height"] / 2)
+    await turn.nth(2).fill("-120")
+    await turn.nth(2).press("Tab")
+    await expect(page.get_by_text("2 keys")).to_be_visible()
+    await page.get_by_role("button", name="Save the clip").click()
+    await expect(page.get_by_text("The clip is saved")).to_be_visible(timeout=30_000)
+    read = await window.post(
+        "/api/tools/forge_list_animations", arguments={"keyframes_of": "Ana_Hello"}
+    )
+    keys = [k for k in read["data"]["keys"]["keyframes"] if k["bone"] == "RightUpperArm"]
+    assert [round(k["rotation_deg"][2]) for k in keys] == [10, -120]
+    assert keys[1]["time"] == pytest.approx(0.5, abs=0.05)
+
+
+async def test_a_sound_and_a_drawing_are_saved(window: Window, page: Any) -> None:
+    expect = playwright.expect
+    await window.post("/api/tools/forge_create_project", arguments={"name": "Game"})
+    await page.get_by_role("button", name="Sounds and music").click()
+    await page.get_by_role("button", name="Coin", exact=True).click()
+    await page.get_by_role("button", name="Save to the project").click()
+    await expect(page.get_by_text("Saved as “coin”")).to_be_visible()
+
+    await page.get_by_role("button", name="Sprites and effects").click()
+    easel = await page.locator(".easel canvas").first.bounding_box()
+    step = easel["width"] / 16
+    await page.mouse.move(easel["x"] + step * 2.5, easel["y"] + step * 3.5)
+    await page.mouse.down()
+    await page.mouse.move(easel["x"] + step * 6.5, easel["y"] + step * 3.5, steps=6)
+    await page.mouse.up()
+    await page.get_by_placeholder("Name of the sprite").fill("Bar")
+    await page.locator("#area-pixels").get_by_role("button", name="Save to the project").click()
+    await expect(page.get_by_text("Saved as “Bar”")).to_be_visible()
+    listed = await window.post("/api/tools/forge_list_media", arguments={})
+    files = {f["name"]: f["info"] for f in listed["data"]["files"]}
+    assert files["coin"]["preset"] == "coin"
+    rows = files["Bar"]["drawing"]["frames"][0]
+    assert rows[3][2:7] == rows[3][2] * 5
+    assert sum(c != "." for row in rows for c in row) == 5
+
+
+async def test_notes_and_code_are_changed_on_the_disk(
+    window: Window, page: Any, tmp_path: Path
+) -> None:
+    expect = playwright.expect
+    vault, code = tmp_path / "vault", tmp_path / "code"
+    (vault / ".obsidian").mkdir(parents=True)
+    code.mkdir()
+    (vault / "Idea.md").write_text("A [[Dragon]] in a cave", encoding="utf-8")
+    (code / "main.js").write_text("const a = 1;\n", encoding="utf-8")
+    await window.send("PUT", "/api/folders/vault", path=str(vault))
+    await window.send("PUT", "/api/folders/code", path=str(code))
+
+    await page.get_by_role("button", name="Obsidian vault").click()
+    await page.get_by_label("Search notes").fill("cave")
+    await page.locator(".found button").click()
+    await page.get_by_role("button", name="Dragon").first.click()
+    await page.get_by_role("button", name="Create note").click()
+    await page.locator("#area-vault .cm-content").click()
+    await page.keyboard.type("It sleeps by day.")
+    await page.keyboard.press("Control+s")
+    await expect(page.locator("#area-vault").get_by_text("Saved", exact=True)).to_be_visible()
+    assert "It sleeps by day." in (vault / "Dragon.md").read_text(encoding="utf-8")
+
+    await page.get_by_role("button", name="Code", exact=True).click()
+    await page.get_by_role("button", name="main.js").first.click()
+    await page.locator("#area-code .cm-content").click()
+    await page.keyboard.press("Control+End")
+    await page.keyboard.type("const b = 2;")
+    await page.keyboard.press("Control+s")
+    await expect(page.get_by_text("Not saved yet")).to_have_count(0)
+    assert (code / "main.js").read_text(encoding="utf-8") == "const a = 1;\nconst b = 2;"
+
+
+@pytest.mark.parametrize("width", [1440, 900, 640])
+async def test_every_area_fits_its_window(window: Window, page: Any, width: int) -> None:
+    await page.set_viewport_size({"width": width, "height": 700})
+    places = page.locator(".rail .place")
+    assert await places.count() == 9
+    for index in range(9):
+        await places.nth(index).click()
+        wide = await page.evaluate("document.documentElement.scrollWidth")
+        assert wide <= width, await places.nth(index).get_attribute("aria-label")
+        assert await page.locator(".area:not([hidden]), .talk:not([hidden])").count() >= 1
+
+
+async def test_a_better_prompt_is_offered_and_not_forced(
+    window: Window, program: ClaudeProgram, page: Any
+) -> None:
+    expect = playwright.expect
+    program.steps({"text": "A pine chair, 0.9 m tall.\n=== CHANGES ===\n- Added a size"})
+    box = page.get_by_label("Message")
+    await box.fill("a chair")
+    await page.get_by_role("button", name="Improve the prompt").click()
+    await expect(page.get_by_text("Claude improved your prompt")).to_be_visible()
+    await expect(page.get_by_text("Added a size")).to_be_visible()
+    await expect(box).to_have_value("a chair")
+    await page.get_by_role("button", name="Use this one").click()
+    await expect(box).to_have_value("A pine chair, 0.9 m tall.")

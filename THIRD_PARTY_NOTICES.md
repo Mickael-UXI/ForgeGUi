@@ -5,6 +5,7 @@ Forge Studio MCP is MIT licensed. These files in the package come from others an
 | What | Where | Licence |
 |---|---|---|
 | three.js r188 and its loader, controls and helpers | `src/forge_studio/studio/web/vendor/three/` | MIT, `LICENSE` in that folder. Import paths were made relative |
+| CodeMirror 6 and its languages | `src/forge_studio/studio/web/vendor/codemirror/` | MIT, `LICENSE` in that folder. Bundled into one file by `scripts/editor/`, which pins every version |
 | Archivo, variable font | `src/forge_studio/studio/web/fonts/` | SIL Open Font License 1.1, `OFL-Archivo.txt` |
 | The OpenAI mark on the "Continue with ChatGPT" button | `src/forge_studio/studio/web/index.html` | OpenAI's trademark, drawn from the Simple Icons outline (CC0) and used only where OpenAI's sign-in requires it |
 

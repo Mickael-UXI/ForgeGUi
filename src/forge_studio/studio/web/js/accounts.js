@@ -1,52 +1,23 @@
-// Connecting Claude and ChatGPT, and who does what in a team.
+// Connecting Claude, ChatGPT and the other providers, and who does what in a team.
 
+import { VENDORS, isReady, nameOf } from "./agents.js";
 import { call, get, post } from "./api.js";
-import { AGENTS } from "./chat.js";
 import { dialog, h, icon, toast } from "./dom.js";
-import { language, t } from "./i18n.js";
+import { t } from "./i18n.js";
 
 const USAGE = "https://chatgpt.com/settings/usage";
 const outside = (href, text, cls) => h("a", { href, class: cls, target: "_blank", rel: "noreferrer noopener" }, text);
 
 export class Accounts {
-  constructor(app) {
+  /** `redraw` draws the page again after a list of models came. */
+  constructor(app, redraw) {
     this.app = app;
-    this.box = null;
-    this.models = {}; // agent + connection -> list, or an error message
+    this.redraw = redraw;
+    this.models = {}; // agent + connection -> list
   }
 
-  open() {
-    if (this.box) return;
-    this.body = h("div");
-    this.box = dialog(t("Accounts"), this.body, { close: t("Close"), onclose: () => { this.box = null; } });
-    this.draw();
-  }
-
-  /** Called whenever accounts or preferences change. Keeps a half-typed key. */
-  draw() {
-    if (!this.box) return;
-    const typed = Object.fromEntries([...this.body.querySelectorAll("input[type=password]")].map((i) => [i.id, i.value]));
-    const focus = document.activeElement?.id;
-    const { accounts, preferences } = this.app.state;
-    const speech = h("select", { id: "language", onchange: async (e) => {
-      await this.prefer({ language: e.target.value });
-      location.reload();
-    } }, [["auto", t("Same as the system")], ["en", "English"], ["pt", "Português"]].map(([value, name]) =>
-      h("option", { value, selected: preferences.language === value }, name)));
-    this.body.replaceChildren(
-      h("div", { class: "accounts" }, this.claude(accounts.claude), this.chatgpt(accounts.chatgpt)),
-      h("div", { class: "fineprint" },
-        h("p", {}, t("Keys go into your system’s password store. Forge Studio sends your messages, the scene’s details and previews only to the account you choose here.")),
-        h("div", { class: "row" }, h("label", { for: "language" }, t("Language")), h("div", {}, speech))));
-    for (const [id, value] of Object.entries(typed)) {
-      const input = this.body.querySelector(`#${id}`);
-      if (input) input.value = value;
-    }
-    if (focus) this.body.querySelector(`#${CSS.escape(focus)}`)?.focus();
-  }
-
-  async prefer(change) {
-    await this.app.attempt(() => call("PUT", "/api/preferences", { ...this.app.state.preferences, ...change }));
+  prefer(change) {
+    return this.app.prefer(change);
   }
 
   choice(agent, via, options) {
@@ -143,7 +114,7 @@ export class Accounts {
 
   // --- shared ---
 
-  key(agent, account) {
+  key(agent, account, optional = false) {
     const { source, variable } = account.key;
     if (source === "environment") return h("div", { class: "state" }, ready(t("Uses the key in {name}", { name: variable })));
     if (source) {
@@ -158,23 +129,78 @@ export class Accounts {
         await call("PUT", `/api/accounts/${agent}/key`, { key: value });
         input.value = "";
       });
-    } }, h("label", { class: "field" }, h("span", {}, t("API key")), input), h("button", { class: "button main" }, t("Save the key")));
+    } }, h("label", { class: "field" }, h("span", {}, optional ? t("API key, if it needs one") : t("API key")), input), h("button", { class: "button main" }, t("Save the key")));
+  }
+
+  listed(agent, at) {
+    if (!this.models[at]) {
+      this.models[at] = [];
+      get(`/api/accounts/${agent}/models`).then(({ models }) => { this.models[at] = models; }, (error) => { this.models[at].problem = error; }).then(() => this.redraw());
+    }
+    return this.models[at];
   }
 
   model(agent, account) {
-    const at = `${agent} ${account.via} ${account.account.email ?? ""}`;
-    const listed = this.models[at];
-    if (!listed) {
-      this.models[at] = [];
-      get(`/api/accounts/${agent}/models`).then(({ models }) => { this.models[at] = models; }, () => {}).then(() => this.draw());
-    }
+    const listed = this.listed(agent, `${agent} ${account.via} ${account.account.email ?? ""}`);
     const chosen = this.app.state.preferences[agent].model;
-    const known = [...(listed ?? [])];
+    return this.pick(agent, listed, chosen, t("The account’s default"), (model) => this.prefer({ [agent]: { via: account.via, model } }));
+  }
+
+  pick(agent, listed, chosen, nothing, choose) {
+    const known = [...listed];
     if (chosen && !known.some((m) => m.id === chosen)) known.push({ id: chosen, name: chosen });
     return h("label", { class: "field" }, h("span", {}, t("Model")),
-      h("select", { id: `model-${agent}`, onchange: (e) => this.prefer({ [agent]: { via: account.via, model: e.target.value || null } }) },
-        h("option", { value: "" }, t("The account’s default")),
-        known.map((m) => h("option", { value: m.id, selected: m.id === chosen }, m.name))));
+      h("select", { id: `model-${agent}`, onchange: (e) => choose(e.target.value || null) },
+        h("option", { value: "" }, nothing), known.map((m) => h("option", { value: m.id, selected: m.id === chosen }, m.name))));
+  }
+
+  // --- the other providers ---
+
+  /** One line that opens. Ready ones say so. */
+  provider(about, open) {
+    const { id, name, kind, note, page, variable, source, ready } = about;
+    const chosen = this.app.state.preferences.providers[id] ?? {};
+    const change = (part) => this.prefer({ providers: { ...this.app.state.preferences.providers, [id]: { tools: "few", ...chosen, ...part } } });
+    const reachable = kind === "local" || kind === "own" ? Boolean(chosen.address || kind === "local") : Boolean(source);
+    const body = h("div", { class: "provider-body" });
+    if (open.has(id)) body.append(...this.providerForm(about, chosen, change, reachable));
+    return h("details", { class: "provider", id: `provider-${id}`, open: open.has(id), ontoggle: (e) => {
+      if (e.target.open === open.has(id)) return;
+      if (e.target.open) open.add(id);
+      else open.delete(id);
+      this.redraw();
+    } }, h("summary", {}, h("i", { class: ready ? "dot on" : "dot off" }), h("b", {}, name), h("span", { class: "dim" }, note && t(note)),
+      h("span", { class: "size" }, ready ? chosen.model : source ? t("choose a model") : ""), icon("down")), body);
+  }
+
+  providerForm({ id, kind, page, variable, source, address }, chosen, change, reachable) {
+    const parts = [];
+    if (kind === "local" || kind === "own") {
+      const at = h("input", { type: "text", id: `address-${id}`, value: chosen.address ?? address, placeholder: "http://localhost:8000/v1", spellcheck: "false" });
+      parts.push(h("form", { class: "inline-form", onsubmit: (e) => { e.preventDefault(); this.forget(id); change({ address: at.value.trim() || null }); } },
+        h("label", { class: "field" }, h("span", {}, t("Address")), at), h("button", { class: "button" }, t("Use this address"))));
+    }
+    if (kind !== "local") {
+      parts.push(this.key(id, { key: { source, variable } }, kind === "own"));
+      if (page && !source) parts.push(h("p", {}, outside(page, t("Make a key on their site"))));
+    } else parts.push(h("p", {}, outside(page, t("Get the program"))));
+    if (reachable) {
+      const listed = this.listed(id, `${id} ${chosen.address ?? ""} ${source ?? ""}`);
+      if (listed.problem) {
+        parts.push(h("p", { class: "bad" }, t(listed.problem.message), " ", listed.problem.hint && t(listed.problem.hint)),
+          h("button", { class: "button", onclick: () => { this.forget(id); this.redraw(); } }, t("Try again")));
+      } else {
+        parts.push(this.pick(id, listed, chosen.model, t("Choose a model"), (model) => change({ model })));
+        parts.push(h("label", { class: "field" }, h("span", {}, t("Tools it may see")),
+          h("select", { onchange: (e) => change({ tools: e.target.value }) }, [["few", t("A few, for small models")], ["core", t("The usual ones")], ["all", t("Many, for strong models")]]
+            .map(([value, name]) => h("option", { value, selected: (chosen.tools ?? "few") === value }, name)))));
+      }
+    }
+    return parts;
+  }
+
+  forget(id) {
+    for (const at of Object.keys(this.models)) if (at.startsWith(`${id} `)) delete this.models[at];
   }
 
   async busy(event, work) {
@@ -187,40 +213,22 @@ export class Accounts {
   // --- the team ---
 
   team() {
-    const { team } = this.app.state.preferences;
-    const ready = this.app.state.accounts;
-    const change = async (part) => {
-      await this.prefer({ team: { ...this.app.state.preferences.team, ...part } });
-    };
-    const seat = (role, title, about, optional) => {
-      const bar = h("div", { class: `bar ${team[role] ?? ""}` });
-      const select = h("select", { "aria-label": title, onchange: (e) => {
-        bar.className = `bar ${e.target.value}`;
-        change({ [role]: e.target.value || null });
-      } }, Object.entries(AGENTS).map(([id, name]) => h("option", { value: id, selected: team[role] === id },
-        ready[id].ready ? name : t("{name} (not connected)", { name }))),
-      optional && h("option", { value: "", selected: !team[role] }, t("Nobody")));
-      return h("div", { class: "seat" }, bar, h("div", {}, h("b", {}, title), h("p", {}, about)), select);
-    };
-    const box = dialog(t("The team"), h("div", { class: "dialog-body" },
-      h("div", { class: "seats" },
-        seat("planner", t("Plans"), t("Looks at your request and writes the steps."), true),
-        seat("builder", t("Builds"), t("Makes and changes the objects."), false),
-        seat("reviewer", t("Reviews"), t("Looks from several sides and asks for changes."), true)),
-      h("label", { class: "field" }, h("span", {}, t("Rounds of building and reviewing, at most")),
-        h("select", { onchange: (e) => change({ rounds: Number(e.target.value) }) },
-          [1, 2, 3, 4, 5].map((n) => h("option", { value: String(n), selected: team.rounds === n }, String(n))))),
-      h("p", { class: "dim" }, t("More rounds use more of your plans. The team stops as soon as the reviewer approves.")),
-      h("div", { class: "row end" }, h("button", { class: "button main", onclick: () => box.close() }, t("Done")))),
-    { size: "small", close: t("Close") });
+    const { accounts, preferences: { team } } = this.app.state;
+    const agents = [...Object.keys(VENDORS), ...accounts.providers.filter((p) => p.ready || Object.values(team).includes(p.id)).map((p) => p.id)];
+    const change = (part) => this.prefer({ team: { ...this.app.state.preferences.team, ...part } });
+    const seat = (role, title, about, optional) => h("div", { class: "seat" }, h("div", {}, h("b", {}, title), h("p", {}, about)),
+      h("select", { id: `seat-${role}`, "aria-label": title, onchange: (e) => change({ [role]: e.target.value || null }) },
+        agents.map((id) => h("option", { value: id, selected: team[role] === id }, isReady(accounts, id) ? nameOf(id) : t("{name} (not connected)", { name: nameOf(id) }))),
+        optional && h("option", { value: "", selected: !team[role] }, t("Nobody"))));
+    return [h("div", { class: "seats" },
+      seat("planner", t("Plans"), t("Looks at your request and writes the steps."), true),
+      seat("builder", t("Builds"), t("Makes and changes the objects."), false),
+      seat("reviewer", t("Reviews"), t("Looks from several sides and asks for changes."), true)),
+    h("label", { class: "field narrow" }, h("span", {}, t("Rounds of building and reviewing, at most")),
+      h("select", { id: "rounds", onchange: (e) => change({ rounds: Number(e.target.value) }) },
+        [1, 2, 3, 4, 5].map((n) => h("option", { value: String(n), selected: team.rounds === n }, String(n))))),
+    h("p", { class: "dim" }, t("More rounds use more of your plans. The team stops as soon as the reviewer approves."))];
   }
-}
-
-export function teamInWords({ planner, builder, reviewer }) {
-  const say = { planner: t("{name} plans"), builder: t("{name} builds"), reviewer: t("{name} reviews") };
-  const parts = Object.entries({ planner, builder, reviewer }).filter(([, who]) => who)
-    .map(([role, who]) => say[role].replace("{name}", AGENTS[who]));
-  return new Intl.ListFormat(language, { type: "conjunction" }).format(parts) + ".";
 }
 
 const ready = (text) => h("p", { class: "row" }, icon("check"), h("span", {}, text));

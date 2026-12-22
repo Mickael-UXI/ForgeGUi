@@ -13,6 +13,7 @@ from dataclasses import fields, replace
 from pathlib import Path
 from typing import Any, Literal
 
+from forge_studio.errors import NotFound
 from forge_studio.media import effects, music, pixels, synth
 from forge_studio.models.common import Artifact
 from forge_studio.models.media import (
@@ -46,6 +47,39 @@ def recipe_for(preset: str, seed: int, settings: SoundSettings) -> synth.Recipe:
         changes["notes"] = tuple((n["at"], n["semitones"]) for n in changes["notes"])
     known = {f.name for f in fields(synth.Recipe)}
     return replace(recipe, **{k: v for k, v in changes.items() if k in known})
+
+
+def compose(params: CreateMusicInput) -> Any:
+    return music.compose(
+        params.mood, key=params.key, tempo=params.tempo, bars=params.bars, seed=params.seed,
+        drums=params.drums,
+    )  # fmt: skip
+
+
+def tempo_of(params: CreateMusicInput) -> int:
+    return params.tempo or music.MOODS[params.mood].tempo
+
+
+def effect_facts(params: CreateVfxInput) -> dict[str, Any]:
+    _, _, _, repeats, fps = effects.EFFECTS[params.effect]
+    side = math.isqrt(params.frames)
+    return {
+        "effect": params.effect, "seed": params.seed, "colors": colors_of(params),
+        "frames": params.frames, "columns": side, "rows": side, "frame_width": params.frame_px,
+        "frame_height": params.frame_px, "fps": fps, "loop": repeats,
+    }  # fmt: skip
+
+
+def colors_of(params: CreateVfxInput) -> list[str]:
+    _, main, second, _, _ = effects.EFFECTS[params.effect]
+    return [params.color or main, params.second_color or second]
+
+
+def draw_effect(params: CreateVfxInput) -> bytes:
+    a, b = ((r / 255, g / 255, b / 255) for r, g, b, _ in map(pixels.parse_hex, colors_of(params)))
+    made = effects.draw_frames(params.effect, params.frames, params.frame_px, a, b, params.seed)
+    side = math.isqrt(params.frames)
+    return pixels.png(*pixels.sheet(made, params.frame_px, params.frame_px, side))
 
 
 def draw_sprite(params: CreateSpriteInput) -> tuple[bytes, dict[str, Any]]:
@@ -115,6 +149,31 @@ class MediaService:
         art = Artifact(path=str(path), kind=kind, size_bytes=len(data), sha256=sha256_file(path))
         return MediaFile(name=path.stem, kind=kind, path=str(path), info=info), [art], warnings
 
+    # --- files that exist ------------------------------------------------------------------
+
+    def find(self, kind: str, name: str) -> Path:
+        project = self._projects.active
+        if project is None or kind not in SUFFIX or Path(name).name != name:
+            raise NotFound("There is no such file.")
+        folder = self._projects.manager.directory(project) / "media" / kind
+        path = self._projects.policy.resolve(folder / (name + SUFFIX[kind]), within=folder)
+        if not path.is_file():
+            raise NotFound("There is no such file.")
+        return path
+
+    def throw_away(self, kind: str, name: str) -> None:
+        """Into the project's bin, with its recipe. Nothing is deleted for good."""
+        path = self.find(kind, name)
+        bin_ = path.parents[1] / ".bin"
+        bin_.mkdir(exist_ok=True)
+        target = versioned_path(bin_ / f"{kind} {path.name}")
+        path.replace(target)
+        recipe = path.with_suffix(".json")
+        if recipe.is_file():
+            recipe.replace(target.with_suffix(".json"))
+
+    # --- making them ------------------------------------------------------------------------
+
     async def sound(self, params: CreateSoundInput) -> Made:
         recipe = recipe_for(params.preset.value, params.seed, params.settings)
         samples = await asyncio.to_thread(synth.render, recipe)
@@ -126,17 +185,11 @@ class MediaService:
         return await self._keep("sound", name, synth.to_wav(samples), info)
 
     async def music(self, params: CreateMusicInput) -> Made:
-        def work() -> tuple[bytes, float]:
-            samples = music.compose(
-                params.mood, key=params.key, tempo=params.tempo, bars=params.bars, seed=params.seed,
-                drums=params.drums,
-            )  # fmt: skip
-            return synth.to_wav(samples), len(samples) / synth.RATE
-
-        data, seconds = await asyncio.to_thread(work)
+        samples = await asyncio.to_thread(compose, params)
+        data, seconds = synth.to_wav(samples), len(samples) / synth.RATE
         info = {
             **params.model_dump(exclude={"name"}), "seconds": round(seconds, 3), "loop": True,
-            "rate": synth.RATE, "tempo": params.tempo or music.MOODS[params.mood].tempo,
+            "rate": synth.RATE, "tempo": tempo_of(params),
         }  # fmt: skip
         return await self._keep("music", params.name or params.mood, data, info)
 
@@ -146,24 +199,8 @@ class MediaService:
         return await self._keep("sprite", params.name, data, {**facts, "drawing": drawing})
 
     async def vfx(self, params: CreateVfxInput) -> Made:
-        _, main, second, repeats, fps = effects.EFFECTS[params.effect]
-        colors = [params.color or main, params.second_color or second]
-        side = math.isqrt(params.frames)
-
-        def work() -> bytes:
-            a, b = ((r / 255, g / 255, b / 255) for r, g, b, _ in map(pixels.parse_hex, colors))
-            made = effects.draw_frames(
-                params.effect, params.frames, params.frame_px, a, b, params.seed
-            )
-            return pixels.png(*pixels.sheet(made, params.frame_px, params.frame_px, side))
-
-        info = {
-            "effect": params.effect, "seed": params.seed, "colors": colors, "frames": params.frames,
-            "columns": side, "rows": side, "frame_width": params.frame_px,
-            "frame_height": params.frame_px, "fps": fps, "loop": repeats,
-        }  # fmt: skip
-        data = await asyncio.to_thread(work)
-        return await self._keep("vfx", params.name or params.effect, data, info)
+        data = await asyncio.to_thread(draw_effect, params)
+        return await self._keep("vfx", params.name or params.effect, data, effect_facts(params))
 
     async def list(self, params: ListMediaInput) -> MediaList:
         project = self._projects.active

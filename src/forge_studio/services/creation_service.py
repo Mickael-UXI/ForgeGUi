@@ -12,6 +12,7 @@ from forge_studio.models.creation import (
     AnimationsData,
     CharacterData,
     ClipInfo,
+    ClipKeys,
     ClipsData,
     CreateCharacterInput,
     CreateMapInput,
@@ -151,6 +152,11 @@ class CreationService:
             rigs = [r for r in found.rigs if params.target in (r.name, *r.meshes)]
             names = {params.target, *(r.name for r in rigs)}
             found.rigs, found.clips = rigs, [c for c in found.clips if c.target in names]
+        if params.keyframes_of is not None:
+            keys = await self._modeling.backend.execute(
+                "animation.read", {"clip": params.keyframes_of}
+            )
+            found.keys = ClipKeys.model_validate(keys.data)
         return found
 
     async def manage(self, params: ManageAnimationInput) -> tuple[ClipsData, list[str]]:

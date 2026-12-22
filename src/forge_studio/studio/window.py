@@ -21,7 +21,7 @@ from forge_studio.studio.server import RunningStudio
 log = get_logger("studio.window")
 SIZE = (1440, 900)
 SMALLEST = (960, 620)
-BACKGROUND = "#23272B"  # the page's own, so the window does not flash while it loads
+BACKGROUND = "#000000"  # the page's own, so the window does not flash while it loads
 START_S = 60
 
 

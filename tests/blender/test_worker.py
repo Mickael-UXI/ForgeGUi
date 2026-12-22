@@ -62,7 +62,7 @@ async def test_start_is_idempotent_and_stop_releases_the_process(backend: Headle
 # Every command the worker may run. Each one takes validated data and does a fixed job; none takes
 # code, an expression or a command line. Adding one means reading it for that property first.
 REVIEWED_COMMANDS = {
-    "animation.character", "animation.keyframes", "animation.list", "animation.manage",
+    "animation.character", "animation.keyframes", "animation.list", "animation.manage", "animation.read",
     "animation.object", "character.add_rig", "character.create", "props.create",
     "world.map", "world.scatter", "world.terrain",
     "bake.run",

@@ -27,6 +27,7 @@ class Stage:
         self.state: dict[str, Any] = {
             "version": 0, "blender": "starting", "problem": None, "project": None,
             "objects": [], "totals": {}, "bounds": None, "has_model": False, "unsaved": False,
+            "rigs": [], "clips": [],
         }  # fmt: skip
         self._dirty = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
@@ -69,6 +70,7 @@ class Stage:
         found = await self._app.backend.execute(
             "inspect.scene", {"limit": MAX_OBJECTS, "offset": 0}
         )
+        moving = await self._app.backend.execute("animation.list", {})
         has_model = bool(found.data["totals"]["meshes"])
         problem = None
         if has_model:
@@ -100,4 +102,6 @@ class Stage:
             "bounds": found.data["bounds_world"],
             "has_model": has_model,
             "unsaved": self._app.projects.unsaved,
+            "rigs": moving.data["rigs"],
+            "clips": moving.data["clips"],
         }  # fmt: skip

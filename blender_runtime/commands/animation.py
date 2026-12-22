@@ -263,17 +263,19 @@ def animate_object(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any
     return {"clip": _finish(obj, action, loop), "rig": None}
 
 
+def _curves(action: bpy.types.Action) -> list[bpy.types.FCurve]:
+    curves = getattr(action, "fcurves", None)
+    if curves is None:  # Blender 5: the curves are in the channel bags of the layers
+        return [
+            c for layer in action.layers for strip in layer.strips for bag in strip.channelbags
+            for c in bag.fcurves
+        ]  # fmt: skip
+    return list(curves)
+
+
 def _straight(obj: bpy.types.Object, interpolation: str = "LINEAR") -> None:
     """Set how the active clip moves between its keys."""
-    action = obj.animation_data.action
-    curves = getattr(action, "fcurves", None)
-    if curves is None:  # Blender 5: the curves are in the channel bag of the object's slot
-        slot = obj.animation_data.action_slot
-        curves = [
-            c for layer in action.layers for strip in layer.strips for bag in strip.channelbags
-            if bag.slot == slot for c in bag.fcurves
-        ]  # fmt: skip
-    for curve in curves:
+    for curve in _curves(obj.animation_data.action):
         for key in curve.keyframe_points:
             key.interpolation = interpolation
 
@@ -366,6 +368,61 @@ def list_clips(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
         "rigs": [rig_facts(o) for o in objects if o.type == "ARMATURE"],
         "clips": [_facts(o, a) for o in objects for a in _clips_of(o)],
     }
+
+
+WAYS = {"BEZIER": "smooth", "LINEAR": "linear", "CONSTANT": "steps"}
+MOST_KEYS = 2000  # as many as animation.keyframes takes
+
+
+@command("animation.read", {"clip": S.str(required=True, max_len=63)})
+def read(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
+    """The keys of a clip in the form that animation.keyframes takes, so that it can be changed."""
+    owner, action = _find(params["clip"])
+    channels: dict[str | None, dict[str, dict[int, bpy.types.FCurve]]] = {}
+    frames: dict[str | None, set[float]] = {}
+    first = action.frame_range[0]
+    way = "BEZIER"
+    for curve in _curves(action):
+        path, _, prop = curve.data_path.rpartition(".")
+        bone = path.partition('["')[2].rpartition('"]')[0] or None
+        if prop not in ("location", "rotation_euler", "rotation_quaternion", "scale"):
+            continue
+        channels.setdefault(bone, {}).setdefault(prop, {})[curve.array_index] = curve
+        frames.setdefault(bone, set()).update(round(k.co.x, 3) for k in curve.keyframe_points)
+        way = curve.keyframe_points[0].interpolation
+
+    def at(curves: dict[int, bpy.types.FCurve], frame: float, rest: tuple[float, ...]) -> Any:
+        return [curves[i].evaluate(frame) if i in curves else v for i, v in enumerate(rest)]
+
+    keys = []
+    for bone, props in channels.items():
+        rest = rest_matrix(owner, bone) if bone else Matrix.Identity(3)
+        for frame in sorted(frames[bone]):
+            key: dict[str, Any] = {"time": round((frame - first) / fps(), 4)}
+            if bone:
+                key["bone"] = bone
+            if "location" in props:
+                key["location"] = round_list(rest @ Vector(at(props["location"], frame, (0,) * 3)))
+            turn = None
+            if "rotation_quaternion" in props:
+                turn = Quaternion(
+                    at(props["rotation_quaternion"], frame, (1, 0, 0, 0))
+                ).normalized()
+            elif "rotation_euler" in props:
+                turn = Euler(at(props["rotation_euler"], frame, (0,) * 3))
+            if turn is not None:
+                if bone:
+                    turn = (rest @ turn.to_matrix() @ rest.inverted()).to_euler()
+                key["rotation_deg"] = round_list([math.degrees(a) for a in turn])
+            if "scale" in props:
+                key["scale"] = round_list(at(props["scale"], frame, (1,) * 3))
+            keys.append(key)
+    if len(keys) > MOST_KEYS:
+        raise InvalidParams("this clip has %d keys; %d can be read" % (len(keys), MOST_KEYS))
+    return {
+        "clip": action.name, "target": owner.name, "keyframes": sorted(keys, key=lambda k: k["time"]),
+        "interpolation": WAYS.get(way, "smooth"), "loop": bool(action.get(LOOP, False)),
+    }  # fmt: skip
 
 
 @command(

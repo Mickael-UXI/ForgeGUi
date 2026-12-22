@@ -77,6 +77,46 @@ async def test_own_keyframes_and_what_a_quadruped_cannot_do(app: AppContext) -> 
     assert (await call(app, "forge_manage_animation", clip="Yes", action="delete")).data.clips == []
 
 
+async def test_a_clip_can_be_read_changed_and_written_again(app: AppContext) -> None:
+    await call(app, "forge_create_character", name="Hero")
+    turned = {
+        "time": 0.5,
+        "bone": "LeftUpperArm",
+        "rotation_deg": [10, 20, 30],
+        "location": [0, 0, 0.1],
+    }
+    keys = [
+        {"time": 0, "bone": "LeftUpperArm", "rotation_deg": [0, 0, 0], "location": [0, 0, 0]},
+        turned,
+    ]
+    made = await call(
+        app,
+        "forge_set_keyframes",
+        target="Hero",
+        name="Lift",
+        keyframes=keys,
+        interpolation="linear",
+    )
+    assert made.ok, made.summary
+    read = (await call(app, "forge_list_animations", keyframes_of="Hero_Lift")).data.keys
+    assert (read.target, read.interpolation, read.loop) == ("Hero_Rig", "linear", False)
+    assert [k.time for k in read.keyframes] == [0, 0.5]
+    last = read.keyframes[1]
+    assert last.bone == "LeftUpperArm"
+    assert last.rotation_deg == pytest.approx([10, 20, 30], abs=0.01)
+    assert last.location == pytest.approx([0, 0, 0.1], abs=0.001)
+
+    made = await call(app, "forge_animate_character", target="Hero", clips=["walk"])
+    name = made.data.clips[0].name
+    walk = (await call(app, "forge_list_animations", keyframes_of=name)).data.keys
+    again = await call(app, "forge_set_keyframes", target="Hero", name="mine", loop=True, interpolation=walk.interpolation,
+                       keyframes=[k.model_dump(exclude_none=True) for k in walk.keyframes])  # fmt: skip
+    assert again.ok, again.summary
+    mine = (await call(app, "forge_list_animations", keyframes_of="Hero_mine")).data.keys
+    for a, b in zip(walk.keyframes, mine.keyframes, strict=True):
+        assert a.bone == b.bone and a.rotation_deg == pytest.approx(b.rotation_deg, abs=0.05)
+
+
 async def test_a_mesh_without_bones_gets_a_skeleton(app: AppContext) -> None:
     for name, size, place in (
         ("Body", [0.5, 0.3, 0.7], [0, 0, 1.15]), ("Skull", [0.3, 0.3, 0.3], [0, 0, 1.65]),

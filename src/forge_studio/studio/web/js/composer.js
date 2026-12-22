@@ -1,0 +1,275 @@
+// The message box: who answers, with which model, what to mention, and the improver.
+
+import { VENDORS, isReady, members, nameOf, readyOnes, teamInWords, tint } from "./agents.js";
+import { get, post } from "./api.js";
+import { byId, fill, h, icon, toggleMenu } from "./dom.js";
+import { t } from "./i18n.js";
+import { ember, still } from "./sprites.js";
+
+const MOST = { side: 180, home: 240 };
+
+export class Composer {
+  constructor(app) {
+    this.app = app;
+    this.root = byId("composer");
+    this.models = {}; // agent and connection -> list
+    this.chosen = null;
+    this.better = null; // {before, text, changes}
+    this.sitters = [];
+    setInterval(() => this.moveSitters(), 260);
+  }
+
+  get to() {
+    const { accounts } = this.app.state;
+    if (this.chosen) return this.chosen;
+    if (accounts.claude.ready && accounts.chatgpt.ready) return "team";
+    return readyOnes(accounts)[0] ?? "claude";
+  }
+
+  choose(to) {
+    this.chosen = to;
+    this.draw();
+    byId("write").focus();
+  }
+
+  get text() {
+    return byId("write")?.value ?? "";
+  }
+
+  write(text) {
+    const box = byId("write");
+    box.value = text;
+    this.grow();
+    box.focus();
+    box.setSelectionRange(text.length, text.length);
+  }
+
+  /** Put words where the cursor is, with a space before them when one is needed. */
+  insert(words) {
+    const box = byId("write");
+    const [from, to] = [box.selectionStart, box.selectionEnd];
+    const before = box.value.slice(0, from).replace(/@$/, "");
+    const text = `${before}${before && !/\s$/.test(before) ? " " : ""}${words} `;
+    box.value = text + box.value.slice(to);
+    this.grow();
+    box.focus();
+    box.setSelectionRange(text.length, text.length);
+  }
+
+  // --- drawing ---
+
+  draw() {
+    const old = byId("write");
+    const text = old?.value ?? "";
+    const focused = document.activeElement === old && old;
+    const at = focused ? [old.selectionStart, old.selectionEnd] : null;
+    const { run } = this.app.state;
+    const alone = this.app.area === "home";
+    const empty = !this.app.chat.messages.length;
+    const write = h("textarea", { id: "write", rows: "1", "aria-label": t("Message"),
+      placeholder: empty ? t("Describe what to make. @ mentions something, Enter sends.") : t("Describe what to make or change"),
+      oninput: () => this.typed(),
+      onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.send(); } } });
+    write.value = text;
+    const who = run ? members(run.to, this.app.state.preferences) : [];
+    const heat = !run ? "box" : who.length > 1 ? "box hot" : `box hot by-${tint(who[0])}`;
+    this.sitters = alone && empty ? ["left", "right"].map((side) => {
+      const canvas = h("canvas", { class: `sitter ${side}`, width: 66, height: 60, "aria-hidden": "true" });
+      return { side, canvas };
+    }) : [];
+    fill(this.root, ...[
+      this.drawBetter(),
+      h("div", { class: `${heat}${this.app.chat.asking ? " asking" : ""}` }, this.sitters.map((s) => s.canvas), write,
+        h("div", { class: "bar-row" },
+          h("div", { class: "menu-holder" }, this.plus = h("button", { class: "quiet square", title: t("Mention something"), "aria-label": t("Mention something"), "aria-haspopup": "true", "aria-expanded": "false",
+            onclick: (e) => this.mentions(e.currentTarget) }, icon("plus"))),
+          this.whoButton(), this.modelButton(),
+          h("div", { class: "push" }),
+          h("button", { class: "quiet square", id: "improve", title: t("Improve the prompt"), "aria-label": t("Improve the prompt"), disabled: Boolean(run) || this.improving,
+            onclick: () => this.improve() }, this.improving ? h("span", { class: "spin" }) : icon("wand")),
+          run ? h("button", { class: "go", title: t("Stop"), "aria-label": t("Stop the agents"), onclick: () => this.app.attempt(() => post("/api/run/stop")) }, icon("stop"))
+            : h("button", { class: "go", title: t("Send"), "aria-label": t("Send"), onclick: () => this.send() }, icon("send")))),
+      this.under = h("div", { class: "under" }),
+    ].filter(Boolean));
+    this.drawUnder();
+    this.drawMore();
+    this.moveSitters();
+    this.grow();
+    if (at) { write.focus(); write.setSelectionRange(...at); }
+  }
+
+  whoButton() {
+    const names = { team: t("Team"), both: t("Both") };
+    const { accounts, preferences } = this.app.state;
+    const open = (e) => {
+      const line = (id, about) => h("button", { "aria-current": this.to === id && "true", onclick: () => this.choose(id) },
+        h("i", { class: `dot ${tint(id)}` }), h("span", {}, names[id] ?? nameOf(id), about && h("small", {}, about)));
+      const missing = Object.keys(VENDORS).filter((a) => !accounts[a].ready);
+      const others = accounts.providers.filter((p) => p.ready);
+      toggleMenu(e.currentTarget, [
+        line("team", teamInWords(preferences.team)), line("both", t("Claude answers first, then ChatGPT.")), h("hr"),
+        Object.keys(VENDORS).filter((a) => accounts[a].ready).map((a) => line(a)), others.map((p) => line(p.id)),
+        missing.map((a) => h("button", { onclick: () => this.app.openAccounts() }, h("i", { class: "dot off" }), h("span", {}, nameOf(a)), h("span", { class: "last" }, t("Connect")))),
+        h("hr"), h("button", { onclick: () => this.app.openAccounts("team") }, icon("team"), h("span", {}, t("Change the team"))),
+        h("button", { onclick: () => this.app.openAccounts("providers") }, icon("plus"), h("span", {}, t("Connect another provider"))),
+      ].flat(), { up: this.app.area !== "home" || this.app.chat.messages.length > 0 });
+    };
+    return h("div", { class: "menu-holder" }, h("button", { class: "pick", id: "who", "aria-label": t("Who answers: {name}", { name: names[this.to] ?? nameOf(this.to) }), "aria-haspopup": "true", "aria-expanded": "false", onclick: open },
+      h("i", { class: `dot ${tint(this.to)}` }), h("b", {}, names[this.to] ?? nameOf(this.to)), icon("down")));
+  }
+
+  modelButton() {
+    if (this.to === "team" || this.to === "both") return null;
+    const { accounts, preferences } = this.app.state;
+    if (!isReady(accounts, this.to)) return h("button", { class: "pick", onclick: () => this.app.openAccounts() }, h("span", {}, t("Connect {name}", { name: nameOf(this.to) })));
+    const now = this.modelOf(this.to);
+    return h("div", { class: "menu-holder" }, h("button", { class: "pick", "aria-label": t("Model"), "aria-haspopup": "true", "aria-expanded": "false", onclick: async (e) => {
+      const button = e.currentTarget;
+      const listed = await this.app.attempt(() => this.list(this.to));
+      if (!listed || !button.isConnected) return;
+      const vendor = this.to in VENDORS;
+      const pick = (id) => () => this.app.prefer(vendor ? { [this.to]: { ...preferences[this.to], model: id } }
+        : { providers: { ...preferences.providers, [this.to]: { ...preferences.providers[this.to], model: id } } });
+      const lines = (words) => [vendor && !words && h("button", { "aria-current": !now && "true", onclick: pick(null) }, h("span", {}, t("The account’s default"))),
+        listed.filter((m) => `${m.name} ${m.id}`.toLowerCase().includes(words)).slice(0, 120).map((m) => h("button", { "aria-current": m.id === now && "true", title: m.id, onclick: pick(m.id) }, h("span", {}, m.name)))];
+      toggleMenu(button, lines("").flat(), { find: listed.length > 10 && lines, hint: t("Search the models"), up: this.app.area !== "home" || this.app.chat.messages.length > 0 });
+    } }, h("span", {}, now ? this.nameOfModel(now) : t("Default model")), icon("down")));
+  }
+
+  modelOf(agent) {
+    const { preferences } = this.app.state;
+    return agent in VENDORS ? preferences[agent].model : preferences.providers[agent]?.model;
+  }
+
+  nameOfModel(id) {
+    return Object.values(this.models).flat().find((m) => m.id === id)?.name ?? id.split("/").at(-1);
+  }
+
+  async list(agent) {
+    const { accounts } = this.app.state;
+    const about = accounts[agent];
+    const at = `${agent} ${about?.via ?? ""} ${about?.account?.email ?? ""}`;
+    this.models[at] ??= (await get(`/api/accounts/${agent}/models`)).models;
+    return this.models[at];
+  }
+
+  drawUnder() {
+    if (!this.under) return;
+    const { accounts, preferences, stage, folders } = this.app.state;
+    const plan = members(this.to, preferences).includes("chatgpt") && accounts.chatgpt.via === "account" && accounts.chatgpt.ready;
+    const alone = this.app.area === "home";
+    const place = folders.code?.path ?? folders.vault?.path;
+    fill(this.under, ...[
+      this.to === "team" ? h("span", {}, teamInWords(preferences.team)) : alone
+        ? h("span", {}, stage.project ? stage.project.name : t("No project is open yet"))
+        : this.to === "both" ? h("span", {}, t("Claude answers first, then ChatGPT.")) : h("span"),
+      plan ? h("span", {}, t("Using ChatGPT plan"), " ", h("a", { href: "https://chatgpt.com/settings/usage", target: "_blank", rel: "noreferrer noopener" }, t("Manage usage")))
+        : alone && place && h("span", {}, place),
+    ].filter(Boolean));
+  }
+
+  drawMore() {
+    const { providers } = this.app.state.accounts;
+    fill(byId("more"), this.app.area === "home" ? h("button", { class: "quiet", onclick: () => this.app.openAccounts(this.app.none ? "accounts" : "providers") },
+      t("Connect Claude, ChatGPT and {n} other providers, free ones included", { n: providers.length }), icon("right")) : "");
+  }
+
+  /** The two embers on the box. They sleep in still mode. */
+  moveSitters() {
+    if (!this.sitters.length || document.hidden) return;
+    this.beat = (this.beat ?? 0) + 1;
+    const quiet = still();
+    for (const { side, canvas } of this.sitters) {
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(3, 0, 0, 3, 0, 0);
+      ctx.clearRect(0, 0, 22, 20);
+      const n = quiet ? 0 : this.beat;
+      if (side === "left") ember(ctx, 0, 3, "claude", { flame: n, mood: n % 17 === 5 ? "blink" : "idle", tool: n % 24 > 18 ? (n % 2 ? "down" : "up") : "up" });
+      else ember(ctx, 3, 3, "chatgpt", { flame: n + 1, mood: n % 13 === 3 ? "blink" : n % 40 > 34 ? "happy" : "idle", flip: true });
+    }
+  }
+
+  // --- writing ---
+
+  typed() {
+    this.grow();
+    const box = byId("write");
+    if (/(^|\s)@$/.test(box.value.slice(0, box.selectionStart))) this.mentions(this.plus);
+  }
+
+  grow() {
+    const box = byId("write");
+    if (!box) return;
+    box.style.height = "26px";
+    box.style.height = `${Math.min(Math.max(box.scrollHeight - 14, 26), this.app.area === "home" ? MOST.home : MOST.side)}px`;
+  }
+
+  async mentions(button) {
+    const { stage, folders, preferences } = this.app.state;
+    const names = async (which) => (folders[which] && preferences[which].agents
+      ? (await get(`/api/folders/${which}/tree`)).entries.filter((e) => !e.folder).map((e) => e.path) : []);
+    const [notes, files, skills] = await Promise.all([names("vault").catch(() => []), names("code").catch(() => []),
+      get("/api/skills").then((found) => found.skills.filter((s) => s.on)).catch(() => [])]);
+    const all = [
+      ...stage.objects.map((o) => ["cube", o.name, `“${o.name}”`]),
+      ...notes.filter((n) => n.endsWith(".md")).map((n) => ["vault", n.slice(0, -3), `[[${n.slice(0, -3)}]]`]),
+      ...files.map((f) => ["code", f, `\`${f}\``]),
+      ...skills.map((s) => ["skill", s.name, t("Use the skill {name}.", { name: s.name })]),
+    ];
+    const lines = (words) => {
+      const found = all.filter(([, name]) => name.toLowerCase().includes(words)).slice(0, 60)
+        .map(([kind, name, text]) => h("button", { title: name, onclick: () => setTimeout(() => this.insert(text)) }, icon(kind), h("span", {}, name)));
+      return found.length ? found : [h("p", {}, all.length ? t("Nothing has this name.") : t("Objects, notes, files and skills appear here once there are some."))];
+    };
+    toggleMenu(button, lines(""), { find: lines, hint: t("Object, note, file or skill"), up: this.app.area !== "home" || this.app.chat.messages.length > 0 });
+  }
+
+  send() {
+    const { app } = this;
+    const text = this.text.trim();
+    if (!text || app.state.run || this.sending) return;
+    this.sending = true;
+    app.attempt(async () => {
+      const id = app.chat.id ?? (await post("/api/conversations")).id;
+      if (!app.chat.id) await app.open(id);
+      await post(`/api/conversations/${id}/messages`, { text, to: this.to });
+      byId("write").value = "";
+      this.better = null;
+      this.grow();
+      app.chat.box.scrollTop = app.chat.box.scrollHeight;
+    }).finally(() => { this.sending = false; });
+  }
+
+  continueWith(agent) {
+    this.choose(agent);
+    this.write(t("Go on from here."));
+  }
+
+  // --- the improver ---
+
+  async improve() {
+    const before = this.text.trim();
+    if (!before) return byId("write").focus();
+    const { accounts, preferences } = this.app.state;
+    const agent = [this.to === "team" ? preferences.team.planner ?? preferences.team.builder : this.to, ...readyOnes(accounts)].find((a) => a && isReady(accounts, a));
+    if (!agent) return this.app.openAccounts();
+    this.improving = true;
+    this.draw();
+    const found = await this.app.attempt(() => post("/api/improve", { text: before, agent }));
+    this.improving = false;
+    this.better = found ? { ...found, before, agent } : null;
+    this.draw();
+    return undefined;
+  }
+
+  drawBetter() {
+    if (!this.better) return null;
+    const { text, changes, before, agent } = this.better;
+    const done = (value) => () => { this.better = null; this.draw(); if (value !== undefined) this.write(value); };
+    return h("section", { class: "better", "aria-label": t("Improved prompt") },
+      h("header", {}, icon("wand"), t("{name} improved your prompt", { name: nameOf(agent) })),
+      h("div", { class: "sides" }, h("div", {}, before), h("div", {}, text)),
+      changes.length > 0 && h("ul", {}, changes.map((c) => h("li", {}, c))),
+      h("div", { class: "row end" }, h("button", { class: "button", onclick: done() }, t("Keep mine")), h("button", { class: "button main", onclick: done(text) }, t("Use this one"))));
+  }
+}

@@ -70,6 +70,7 @@ class Toolbox:
         # The Studio's own tools, for what is open beside the scene.
         self.extra: Callable[[], list[ToolDefinition]] = list
         self.on_extra_change: Callable[[], None] = lambda: None
+        self.on_media: Callable[[], None] = lambda: None  # a sound or a picture was made
 
     @property
     def _image_folder(self) -> Path:
@@ -109,7 +110,7 @@ class Toolbox:
             return ToolOutcome(f"{exc.message} {exc.hint or ''}".strip(), ok=False)
 
         risk = risk_of(definition)
-        changed = self.on_change if extra is None else self.on_extra_change
+        changed = self._changed_by(definition) if extra is None else self.on_extra_change
         action = ActionPart(
             id=new_ulid(), tool=definition.name, title=definition.title, risk=risk,
             arguments=_shorten(
@@ -144,6 +145,10 @@ class Toolbox:
         if risk != "read":
             changed()
         return outcome
+
+    def _changed_by(self, definition: ToolDefinition) -> Callable[[], None]:
+        """Sounds and pictures are files; the scene stays as it is."""
+        return self.on_media if definition.group == "media" else self.on_change
 
     @staticmethod
     def _allowed(turn: Turn, definition: ToolDefinition) -> bool:
@@ -231,5 +236,5 @@ class Toolbox:
         params = parse_arguments(definition, arguments)
         result = await run_tool(definition, self.app, params, client=USER)
         if risk_of(definition) != "read":
-            self.on_change()
+            self._changed_by(definition)()
         return result

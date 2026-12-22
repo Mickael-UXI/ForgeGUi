@@ -1,27 +1,35 @@
-// The lit stage: shows the GLB copy of the scene that the server renews after every change.
+// The stage: shows the GLB copy of the scene that the server renews after every change, plays its
+// clips, and lets the user move objects and pose bones by hand. Blender's axes go up along z, those
+// of glTF along y; `degrees` and `fromDegrees` go between them.
 
 import * as THREE from "../vendor/three/three.module.js";
 import { OrbitControls } from "../vendor/three/OrbitControls.js";
 import { GLTFLoader } from "../vendor/three/GLTFLoader.js";
 import { RoomEnvironment } from "../vendor/three/RoomEnvironment.js";
+import { TransformControls } from "../vendor/three/TransformControls.js";
+import { still } from "./sprites.js";
 
 const CLAY = { color: 0xd8d6d0, roughness: 0.72, metalness: 0 };
-const INK = 0x1f2427;
-const CALM = matchMedia("(prefers-reduced-motion: reduce)");
+const LIGHT = 0xf1f1f3;
 
+// The dots of the app go on as the floor, in a pool of light that also shows the shadows.
 const GRID = {
   transparent: true,
   depthWrite: false,
   vertexShader: `varying vec2 at; void main() { at = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `varying vec2 at; uniform float step; uniform float reach;
-    float line(float size, float width) { vec2 p = at / size; vec2 g = abs(fract(p - 0.5) - 0.5) / fwidth(p); return 1.0 - min(min(g.x, g.y) / width, 1.0); }
-    void main() { float fade = 1.0 - smoothstep(reach * 0.25, reach, length(at));
-      float a = max(line(step, 1.0) * 0.13, line(step * 10.0, 1.4) * 0.3) * fade;
-      gl_FragColor = vec4(0.12, 0.14, 0.15, a); }`,
+  fragmentShader: `varying vec2 at; uniform float step; uniform float reach; uniform vec2 centre;
+    float dots(float size, float radius) { vec2 p = at / size; vec2 w = max(fwidth(p), vec2(1e-6));
+      float far = max(w.x, w.y); float d = length((fract(p - 0.5) - 0.5) / w);
+      return (1.0 - smoothstep(radius - 0.6, radius + 0.6, d)) * (1.0 - smoothstep(0.12, 0.3, far)); }
+    void main() { float away = length(at - centre) / reach; float fade = 1.0 - smoothstep(0.2, 1.0, away);
+      float pool = 0.105 * exp(-away * away * 9.0);
+      float d = max(dots(step, 1.0) * 0.26, dots(step * 5.0, 1.7) * 0.6) * fade;
+      gl_FragColor = vec4(mix(vec3(0.62, 0.64, 0.70), vec3(1.0), d), pool + d * 0.8); }`,
 };
 
 export class StageView {
-  /** `on.pick(name | null)` when an object is clicked; `on.move()` after the view changed. */
+  /** `on.pick(name | null)`: an object is clicked. `on.move()`: the view changed. `on.time(seconds)`:
+   *  the clip went on. `on.moved(name, place)` and `on.posed(bone, pose)`: a handle was let go. */
   constructor(canvas, on) {
     this.canvas = canvas;
     this.on = on;
@@ -44,7 +52,7 @@ export class StageView {
     this.camera = new THREE.PerspectiveCamera(32, 1, 0.01, 1000);
     this.camera.position.set(5, 3.4, 6.5);
     this.controls = new OrbitControls(this.camera, canvas);
-    this.controls.enableDamping = !CALM.matches;
+    this.controls.enableDamping = !still();
     this.controls.autoRotateSpeed = 1.6;
     this.controls.maxPolarAngle = Math.PI * 0.62;
     this.controls.target.set(0, 0.5, 0);
@@ -55,21 +63,28 @@ export class StageView {
     this.key.shadow.radius = 14;
     this.key.shadow.blurSamples = 20;
     this.key.shadow.bias = -0.0002;
-    this.floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.22, depthWrite: false }));
+    this.floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.62, depthWrite: false }));
     this.floor.renderOrder = 2; // after the grid
     this.floor.rotation.x = -Math.PI / 2;
     this.floor.receiveShadow = true;
     this.grid = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
-      ...GRID, uniforms: { step: { value: 1 }, reach: { value: 10 } },
+      ...GRID, uniforms: { step: { value: 1 }, reach: { value: 10 }, centre: { value: new THREE.Vector2() } },
     }));
     this.grid.rotation.x = -Math.PI / 2;
-    this.marks = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: INK }));
+    this.marks = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: LIGHT }));
     this.marks.visible = false;
     this.scene.add(this.key, this.key.target, this.floor, this.grid, this.marks);
     this.model = null;
     this.setFloor(new THREE.Box3(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 1, 1)));
 
     this.controls.addEventListener("change", () => this.draw());
+    this.handles = new TransformControls(this.camera, canvas);
+    this.handles.setSize(0.8);
+    this.handles.addEventListener("change", () => this.draw());
+    this.handles.addEventListener("dragging-changed", ({ value }) => { this.controls.enabled = !value; this.dragged = true; });
+    this.handles.addEventListener("mouseUp", () => this.letGo());
+    this.scene.add(this.handles.getHelper());
+    this.clock = null; // {action, clip, playing}
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
     this.watchClicks();
     this.resize();
@@ -83,9 +98,10 @@ export class StageView {
       this.pending = 0;
       if (this.flight) this.fly(now);
       const moving = this.controls.update();
+      const playing = this.advance(now);
       this.renderer.render(this.scene, this.camera);
       this.on.move();
-      if (moving || this.flight || this.controls.autoRotate) this.draw();
+      if (moving || playing || this.flight || this.controls.autoRotate) this.draw();
     });
   }
 
@@ -101,17 +117,25 @@ export class StageView {
 
   // --- the model ---
 
-  async show({ version, has_model: hasModel, objects, project }) {
-    this.names = new Set(objects.map((o) => o.name));
+  async show({ version, has_model: hasModel, objects, project, rigs, clips }) {
+    this.names = new Set([...objects.map((o) => o.name), ...rigs.flatMap((r) => r.meshes)]);
+    this.rigs = rigs;
+    this.clips = clips;
     const turn = ++this.version;
     let model = null;
+    let moves = [];
     if (hasModel) {
       const gltf = await new GLTFLoader().loadAsync(`/api/stage.glb?v=${version}`);
       if (turn !== this.version) return free(gltf.scene); // a newer one is on its way
       model = gltf.scene;
+      moves = gltf.animations;
       this.dress(model);
     }
+    this.handles.detach();
+    this.halt();
+    this.moves = moves;
     if (this.model) {
+      this.mixer.uncacheRoot(this.model);
       this.scene.remove(this.model);
       free(this.model);
     }
@@ -122,6 +146,12 @@ export class StageView {
     this.bounds = null;
     if (model) {
       this.scene.add(model);
+      this.mixer = new THREE.AnimationMixer(model);
+      model.updateMatrixWorld(true);
+      this.rest = new Map(); // bone -> its rest pose here and in the world
+      model.traverse((part) => {
+        if (part.isBone) this.rest.set(part, { place: part.position.clone(), turn: part.quaternion.clone(), scale: part.scale.clone(), world: part.getWorldQuaternion(new THREE.Quaternion()) });
+      });
       this.bounds = new THREE.Box3().setFromObject(model);
       this.setFloor(this.bounds);
       const grew = before && size(this.bounds) / size(before);
@@ -129,18 +159,25 @@ export class StageView {
     }
     this.select(this.selected && this.names.has(this.selected) ? this.selected : null);
     this.draw();
+    return undefined;
   }
 
   dress(model) {
     const clay = new THREE.MeshStandardMaterial(CLAY);
-    const lines = new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.5 });
+    const lines = new THREE.LineBasicMaterial({ color: LIGHT, transparent: true, opacity: 0.38 });
     const meshes = [];
     model.traverse((part) => part.isMesh && meshes.push(part));
     for (const mesh of meshes) {
       mesh.castShadow = mesh.receiveShadow = true;
       const m = mesh.material;
       if (!m.name && m.metalness === 1 && m.roughness === 1 && !m.map) mesh.material = clay; // glTF's default
-      const wire = new THREE.LineSegments(undefined, lines);
+      let wire = new THREE.LineSegments(undefined, lines);
+      if (mesh.isSkinnedMesh) { // lines that bend with the skeleton
+        mesh.frustumCulled = false;
+        wire = new THREE.SkinnedMesh(mesh.geometry, new THREE.MeshBasicMaterial({ color: LIGHT, transparent: true, opacity: 0.3, wireframe: true }));
+        wire.bind(mesh.skeleton, mesh.bindMatrix);
+        wire.frustumCulled = false;
+      }
       wire.userData.wire = true;
       wire.visible = false;
       mesh.add(wire);
@@ -152,7 +189,7 @@ export class StageView {
     this.wire = on;
     model?.traverse((part) => {
       if (!part.userData.wire) return;
-      if (on && !part.geometry.attributes.position) part.geometry = new THREE.WireframeGeometry(part.parent.geometry);
+      if (on && part.isLineSegments && !part.geometry.attributes.position) part.geometry = new THREE.WireframeGeometry(part.parent.geometry);
       part.visible = on;
     });
     this.draw();
@@ -168,8 +205,11 @@ export class StageView {
     this.grid.geometry.dispose();
     const wide = reach * 14 + centre.length() * 2;
     this.grid.geometry = new THREE.PlaneGeometry(wide, wide);
-    this.grid.material.uniforms.step.value = 10 ** Math.floor(Math.log10(reach * 0.8));
-    this.grid.material.uniforms.reach.value = reach * 5 + centre.length();
+    const { step, reach: far, centre: middle } = this.grid.material.uniforms;
+    const ten = 10 ** Math.floor(Math.log10(reach * 0.4));
+    step.value = reach * 0.4 > ten * 5 ? ten * 2 : reach * 0.4 > ten * 2 ? ten : ten * 0.5;
+    far.value = reach * 5 + centre.length();
+    middle.value.set(centre.x, -centre.z);
     this.key.position.copy(centre).add(new THREE.Vector3(-0.7, 2.3, 0.8).multiplyScalar(reach * 1.4));
     this.key.target.position.copy(centre);
     const shadow = this.key.shadow.camera;
@@ -201,7 +241,7 @@ export class StageView {
 
   fly(now) {
     const { start, from, to } = this.flight;
-    const t = CALM.matches ? 1 : Math.min((now - start) / 450, 1);
+    const t = still() ? 1 : Math.min((now - start) / 450, 1);
     const eased = 1 - (1 - t) ** 3;
     this.camera.position.lerpVectors(from[0], to[0], eased);
     this.controls.target.lerpVectors(from[1], to[1], eased);
@@ -217,7 +257,7 @@ export class StageView {
 
   watchClicks() {
     let down = null;
-    this.canvas.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; this.flight = null; });
+    this.canvas.addEventListener("pointerdown", (e) => { down = this.handles.dragging ? null : [e.clientX, e.clientY]; this.flight = null; });
     this.canvas.addEventListener("pointerup", (e) => {
       if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) this.on.pick(this.at(e));
       down = null;
@@ -231,7 +271,7 @@ export class StageView {
       ((event.clientX - box.left) / box.width) * 2 - 1, 1 - ((event.clientY - box.top) / box.height) * 2);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(point, this.camera);
-    const hit = ray.intersectObject(this.model, true).find((found) => found.object.isMesh);
+    const hit = ray.intersectObject(this.model, true).find((found) => found.object.isMesh && !found.object.userData.wire);
     for (let part = hit?.object; part; part = part.parent) {
       if (this.names.has(nameOf(part))) return nameOf(part);
     }
@@ -247,6 +287,7 @@ export class StageView {
   select(name) {
     this.selected = name;
     const part = name && this.find(name);
+    this.grip();
     this.marks.visible = Boolean(part);
     this.top = null;
     if (part) {
@@ -257,6 +298,140 @@ export class StageView {
       this.top = new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y, (box.min.z + box.max.z) / 2);
     }
     this.draw();
+  }
+
+  // --- moving things by hand ---
+
+  /** `how`: null, translate, rotate or scale. With a bone the handles turn that bone. */
+  hold(how, bone = null) {
+    this.how = how;
+    this.bone = bone;
+    this.grip();
+    this.draw();
+  }
+
+  /** The skeleton when a character is chosen: moving only its skin would tear it. */
+  ownerOf(name) {
+    return this.rigs?.find((r) => r.meshes.includes(name))?.name ?? name;
+  }
+
+  grip() {
+    const part = this.how && (this.bone ? this.find(this.bone) : this.selected && this.find(this.ownerOf(this.selected)));
+    this.marks.visible = this.marks.visible && !part;
+    if (!part) return void this.handles.detach();
+    this.handles.setMode(this.bone && this.how === "scale" ? "rotate" : this.how);
+    this.handles.setSpace(this.how === "translate" ? "world" : "local");
+    this.handles.attach(part);
+  }
+
+  letGo() {
+    const part = this.handles.object;
+    if (!part) return;
+    if (this.bone) this.on.posed(this.bone, this.poseOf(part));
+    else this.on.moved(this.ownerOf(this.selected), this.placeOf(this.ownerOf(this.selected)));
+  }
+
+  /** Where an object is, in Blender's axes. */
+  placeOf(name) {
+    const place = new THREE.Vector3();
+    const turn = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+    this.find(name).matrixWorld.decompose(place, turn, scale);
+    return { location: [place.x, -place.z, place.y], rotation_deg: degrees(turn), scale: [scale.x, scale.z, scale.y] };
+  }
+
+  /** How far a bone is from its rest pose, along the axes of Blender's world. */
+  poseOf(bone) {
+    const { place, turn, world } = this.rest.get(bone);
+    const basis = turn.clone().invert().multiply(bone.quaternion);
+    const inWorld = world.clone().multiply(basis).multiply(world.clone().invert());
+    const parent = world.clone().multiply(turn.clone().invert());
+    const move = bone.position.clone().sub(place).applyQuaternion(parent);
+    return { rotation_deg: degrees(inWorld), location: [move.x, -move.z, move.y] };
+  }
+
+  // --- clips ---
+
+  /** Show a clip of the scene. */
+  load(name) {
+    const found = this.moves?.find((m) => m.name === name) ?? this.moves?.[this.clips.findIndex((c) => c.name === name)];
+    return this.use(found);
+  }
+
+  use(clip) {
+    this.halt();
+    if (!clip || !this.model) return 0;
+    const action = this.mixer.clipAction(clip);
+    action.setLoop(THREE.LoopRepeat).play();
+    this.clock = { action, clip, playing: false };
+    this.seek(0);
+    return clip.duration;
+  }
+
+  /** Show keyframes that are not saved yet, in the form of forge_set_keyframes. */
+  preview(target, keys, way) {
+    const tracks = [];
+    const smooth = { smooth: THREE.InterpolateSmooth, linear: THREE.InterpolateLinear, steps: THREE.InterpolateDiscrete }[way];
+    for (const bone of new Set(keys.map((k) => k.bone ?? null))) {
+      const part = this.find(bone ?? this.ownerOf(target));
+      if (!part) continue;
+      const own = keys.filter((k) => (k.bone ?? null) === bone).sort((a, b) => a.time - b.time);
+      const track = (field, Kind, property, read) => {
+        const with_ = own.filter((k) => k[field]);
+        if (with_.length) tracks.push(new Kind(`${part.uuid}.${property}`, with_.map((k) => k.time), with_.flatMap((k) => read(k[field]).toArray()), way === "smooth" && property === "quaternion" ? THREE.InterpolateLinear : smooth));
+      };
+      const rest = bone && this.rest.get(part);
+      track("location", THREE.VectorKeyframeTrack, "position", ([x, y, z]) => {
+        const move = new THREE.Vector3(x, z, -y);
+        return rest ? rest.place.clone().add(move.applyQuaternion(rest.turn.clone().multiply(rest.world.clone().invert()))) : move;
+      });
+      track("rotation_deg", THREE.QuaternionKeyframeTrack, "quaternion", (angles) => {
+        const turn = fromDegrees(angles);
+        return rest ? rest.turn.clone().multiply(rest.world.clone().invert()).multiply(turn).multiply(rest.world) : turn;
+      });
+      track("scale", THREE.VectorKeyframeTrack, "scale", ([x, y, z]) => (rest ? new THREE.Vector3(x, y, z).multiply(rest.scale) : new THREE.Vector3(x, z, y)));
+    }
+    if (tracks.length) this.use(new THREE.AnimationClip("preview", Math.max(...keys.map((k) => k.time), 0.01), tracks));
+    else this.halt();
+  }
+
+  play(on) {
+    if (!this.clock) return;
+    this.clock.playing = on;
+    this.last = performance.now();
+    this.draw();
+  }
+
+  seek(time) {
+    if (!this.clock) return;
+    this.clock.action.time = Math.min(Math.max(time, 0), this.clock.clip.duration - 1e-4);
+    this.mixer.update(0);
+    this.draw();
+  }
+
+  halt() {
+    this.mixer?.stopAllAction();
+    this.clock = null;
+    this.draw();
+  }
+
+  advance(now) {
+    if (!this.clock?.playing) return false;
+    this.mixer.update(Math.min((now - this.last) / 1000, 0.1));
+    this.last = now;
+    this.on.time(this.clock.action.time);
+    return true;
+  }
+
+  /** Where the joints of a skeleton are, in pixels. */
+  joints(rig) {
+    const { clientWidth: w, clientHeight: hgt } = this.canvas.parentElement;
+    return (this.rigs?.find((r) => r.name === rig)?.bones ?? []).map((name) => {
+      const part = this.find(name);
+      if (!part) return null;
+      const p = part.getWorldPosition(new THREE.Vector3()).project(this.camera);
+      return { name, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * hgt };
+    }).filter(Boolean);
   }
 
   /** Where the name of the selected object goes, in pixels; null when it is out of view. */
@@ -278,6 +453,15 @@ export const WAYS = {
 
 const nameOf = (part) => part.userData.name ?? part.name;
 const size = (box) => box.getSize(new THREE.Vector3()).length();
+
+const degrees = (turn) => { // Blender turns around x first: that is ZYX here
+  const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion(turn.x, -turn.z, turn.y, turn.w), "ZYX");
+  return [e.x, e.y, e.z].map(THREE.MathUtils.radToDeg);
+};
+const fromDegrees = ([x, y, z]) => {
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...[x, y, z].map(THREE.MathUtils.degToRad), "ZYX"));
+  return new THREE.Quaternion(q.x, q.z, -q.y, q.w);
+};
 
 function corners(box) {
   const { min, max } = box;

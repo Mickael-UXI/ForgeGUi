@@ -89,6 +89,7 @@ class Studio:
         self._open_folders()
         self.toolbox.extra = self._own_tools
         self.toolbox.on_extra_change = lambda: self.hub.publish("files")
+        self.toolbox.on_media = lambda: self.hub.publish("media")
         self.runs = Runs(
             self.conversations, self.hub, self.toolbox, self.engine, lambda: self.preferences.value,
             self._scene_in_words, self.book, self._extras_in_words, max_steps=settings.max_steps,
@@ -304,6 +305,11 @@ class Studio:
             self.hub.publish("folders", folders=self.folders())
         self.hub.publish("preferences", preferences=value.model_dump())
         self.tell_accounts()
+
+    def keep_tabs(self, tabs: list[str]) -> None:
+        """Quietly: the page that asked already shows them."""
+        value = self.preferences.value.model_copy(update={"tabs": tabs})
+        self.preferences.replace(Preferences.model_validate(value.model_dump()))
 
     async def look_for_blender(self, path: Path | None) -> None:
         """Search again, or use the program the user pointed at and remember it."""

@@ -7,8 +7,8 @@
 ```text
 Lists the skeletons of the scene with their bones and meshes, and every clip with its length.
 Engine: Procedural generation: deterministic Blender geometry, no AI involved.
-When to use: Before writing keyframes, before an export, or to find a clip's exact name.
-Returns: Skeletons, clips and frames per second.
+When to use: Before writing keyframes, before an export, or to find a clip's exact name. To change a clip, ask for its keyframes with keyframes_of, change them and give them to forge_set_keyframes.
+Returns: Skeletons, clips and frames per second; with keyframes_of also that clip's keyframes.
 ```
 
 - Annotations: read-only: **yes**, destructive: **no**, idempotent: **yes**, open-world (network): **no**
@@ -20,6 +20,7 @@ Returns: Skeletons, clips and frames per second.
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `target` | string (max length 63) or null | no | `null` | Only this object or skeleton. |
+| `keyframes_of` | string (max length 63) or null | no | `null` | Also return the keyframes of this clip, as forge_set_keyframes takes them. |
 
 Unknown parameters are rejected. Arrays may also be sent as JSON strings (a client quirk we tolerate).
 
@@ -40,5 +41,6 @@ Every call returns the standard envelope `{ok, summary, data, warnings, artifact
 | `fps` | number |  |
 | `rigs` | list[object] |  |
 | `clips` | list[object] |  |
+| `keys` | object or null |  |
 
 On failure `ok` is `false`, `error` holds `{code, message, hint, details}` and the MCP result has `isError: true`.

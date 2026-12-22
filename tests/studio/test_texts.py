@@ -2,20 +2,86 @@
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 
-WEB = Path(__file__).parents[2] / "src/forge_studio/studio/web"
+from forge_studio.studio import server
+from forge_studio.studio.providers import PROVIDERS
+
+STUDIO = Path(__file__).parents[2] / "src/forge_studio/studio"
+WEB = STUDIO / "web"
+SCRIPTS = [p for p in (WEB / "js").rglob("*.js") if p.name != "pt.js"]
+
+
+def _portuguese() -> set[str]:
+    text = (WEB / "js" / "pt.js").read_text(encoding="utf-8")
+    found = re.findall(r'^\s+(?:"((?:[^"\\]|\\.)*)"|(\w+)):', text, re.M)
+    return {(quoted or bare).replace('\\"', '"') for quoted, bare in found}
 
 
 def test_every_text_of_the_page_has_a_translation() -> None:
-    code = "".join(p.read_text(encoding="utf-8") for p in (WEB / "js").glob("*.js"))
-    portuguese = (WEB / "js" / "pt.js").read_text(encoding="utf-8")
-    known = {a or b for a, b in re.findall(r'^\s+(?:"((?:[^"\\]|\\.)*)"|(\w+)):', portuguese, re.M)}
-    assert set(re.findall(r'\bt\("([^"]+)"', code)) - known == set()
+    code = "".join(p.read_text(encoding="utf-8") for p in SCRIPTS)
+    called = set(re.findall(r'\bt\("([^"]+)"', code))
+    chosen = set(re.findall(r'\bt\([^()"]*\? "([^"]+)" : "([^"]+)"', code))
+    assert len(called) > 300
+    assert (called | {text for pair in chosen for text in pair}) - _portuguese() == set()
+
+
+def test_every_word_of_a_tool_form_has_a_translation() -> None:
+    words: set[str] = set()
+
+    def read(part: object) -> None:
+        if isinstance(part, dict):
+            words.update((part.get("properties") or {}).keys())
+            choices = part.get("enum")
+            if isinstance(choices, list):
+                words.update(c for c in choices if isinstance(c, str))
+            for inner in part.values():
+                read(inner)
+        elif isinstance(part, list):
+            for inner in part:
+                read(inner)
+
+    titles = set()
+    for tool in server.tools_in("full"):
+        if tool.name != server.DISPATCHER:
+            titles.add(tool.title)
+            read(tool.input_model.model_json_schema())
+    spoken = {w.replace("_", " ") for w in words}
+    missing = {w for w in spoken - _portuguese() if len(w) > 2 and w not in SAME_WORDS}
+    assert missing == set()
+    assert titles - _portuguese() == set()
+
+
+# The names of formats and of programs are the same in both languages.
+SAME_WORDS = {
+    "catmull clark", "srgb", "opengl", "directx", "orm", "png", "exr", "tga", "engine", "clip",
+    "glb", "fbx", "obj", "stl", "json", "markdown", "cycles cpu", "workbench", "eevee",
+}  # fmt: skip
+
+
+def test_the_words_about_providers_and_the_servers_messages_have_a_translation() -> None:
+    known = _portuguese()
+    assert {p.note for p in PROVIDERS.values() if p.note} - known == set()
+    said = set()
+    for path in STUDIO.rglob("*.py"):
+        for call in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(call, ast.Call) and getattr(call.func, "id", "") in MESSAGES:
+                values = [*call.args, *(k.value for k in call.keywords if k.arg == "hint")]
+                said |= {
+                    str(v.value)
+                    for v in values
+                    if isinstance(v, ast.Constant) and isinstance(v.value, str)
+                }
+    assert len(said) > 30
+    assert said - known - {"Forge Studio could not start; see the log."} == set()
+
+
+MESSAGES = {"StudioError", "NotFound"}
 
 
 def test_the_page_loads_nothing_from_elsewhere() -> None:
-    for path in [WEB / "index.html", WEB / "app.css", WEB / "callback.css"]:
-        text = path.read_text(encoding="utf-8").replace("http://www.w3.org/2000/svg", "")
-        assert not re.search(r"(src|href)=.https?:|url\(.?https?:|@import", text), path
+    for name in ["index.html", "app.css", "areas.css", "callback.css"]:
+        text = (WEB / name).read_text(encoding="utf-8").replace("http://www.w3.org/2000/svg", "")
+        assert not re.search(r"(src|href)=.https?:|url\(.?https?:|@import", text), name

@@ -9,9 +9,14 @@ export function h(tag, props = {}, ...children) {
     else if (name in el && typeof value !== "string") el[name] = value;
     else el.setAttribute(name, value === true ? "" : value);
   }
-  el.append(...children.flat(3).filter((c) => c !== null && c !== undefined && c !== false));
+  el.append(...real(children));
   return el;
 }
+
+const real = (children) => children.flat(4).filter((c) => c !== null && c !== undefined && c !== false);
+
+/** Put other children into an element. Nothing at all is no element, so it may be asked for freely. */
+export const fill = (el, ...children) => el?.replaceChildren(...real(children));
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -54,25 +59,34 @@ export function closeMenu(focus = false) {
   if (focus) button.focus();
 }
 
-export function toggleMenu(button, items, { right = false } = {}) {
+/** `find` adds a field that filters: a function that gets the words and returns the items. */
+export function toggleMenu(button, items, { right = false, up = false, find = null, hint = "" } = {}) {
   const same = openMenu?.button === button;
   closeMenu();
   if (same) return;
-  const menu = h("div", { class: right ? "menu right" : "menu" }, items);
+  const list = [items].flat().filter(Boolean);
+  const menu = h("div", { class: `menu${right ? " right" : ""}${up ? " up" : ""}` }, list);
+  if (find) {
+    const field = h("input", { type: "search", placeholder: hint, "aria-label": hint, oninput: () => {
+      fill(menu, field, ...[find(field.value.trim().toLowerCase())].flat(2).filter(Boolean));
+    } });
+    menu.prepend(field);
+  }
   button.after(menu);
   button.setAttribute("aria-expanded", "true");
   openMenu = { menu, button };
   menu.addEventListener("click", (event) => {
-    if (event.target.closest("button")) closeMenu();
+    if (event.target.closest("button, a")) closeMenu();
   });
   menu.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target.type === "search") menu.querySelector("button")?.click();
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     event.preventDefault();
-    const all = [...menu.querySelectorAll("button")];
+    const all = [...menu.querySelectorAll("input, button")];
     const step = event.key === "ArrowDown" ? 1 : -1;
     all[(all.indexOf(document.activeElement) + step + all.length) % all.length]?.focus();
   });
-  menu.querySelector("button")?.focus();
+  menu.querySelector("input, button")?.focus();
 }
 
 document.addEventListener("pointerdown", (event) => {
@@ -81,6 +95,43 @@ document.addEventListener("pointerdown", (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeMenu(true);
 });
+
+/** Ask for one line of text. Resolves with it, or with null. */
+export function askText(title, { label, value = "", go, close }) {
+  return new Promise((resolve) => {
+    let answer = null;
+    const input = h("input", { type: "text", value, maxlength: "300", required: true });
+    const box = dialog(title, h("div", { class: "dialog-body" }, h("form", { onsubmit: (e) => {
+      e.preventDefault();
+      answer = input.value.trim() || null;
+      box.close();
+    } }, h("label", { class: "field" }, h("span", {}, label), input),
+    h("div", { class: "row end" }, h("button", { class: "button main" }, go)))), { size: "small", close, onclose: () => resolve(answer) });
+    input.select();
+  });
+}
+
+/** Ask before something that is hard to take back. */
+export function confirm(title, text, { go, keep, close }) {
+  return new Promise((resolve) => {
+    let answer = false;
+    const box = dialog(title, h("div", { class: "dialog-body" }, h("p", {}, text), h("div", { class: "row end" },
+      h("button", { class: "button", onclick: () => box.close() }, keep),
+      h("button", { class: "button main", onclick: () => { answer = true; box.close(); } }, go))), { size: "small", close, onclose: () => resolve(answer) });
+  });
+}
+
+/** A slider with its value beside it. `oninput` gets the number. */
+export function slider(label, { min, max, step = "any", value, show = (v) => v, title, oninput }) {
+  const said = h("output", {}, show(value));
+  const input = h("input", { type: "range", min: String(min), max: String(max), step: String(step), value: String(value), oninput: () => { draw(); oninput(Number(input.value)); } });
+  const draw = () => {
+    input.style.setProperty("--part", `${((input.value - min) / (max - min)) * 100}%`);
+    said.textContent = show(Number(input.value));
+  };
+  draw();
+  return h("label", { class: "slide", title }, h("span", {}, label), said, input);
+}
 
 export function dialog(title, content, { size = "", close = "Close", onclose } = {}) {
   const box = h("dialog", { class: size, "aria-label": title });

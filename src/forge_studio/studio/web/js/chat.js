@@ -1,12 +1,43 @@
 // The conversation: messages as they are written, tool calls, questions, and the seam beside them.
 
+import { isReady, nameOf, readyOnes, tint } from "./agents.js";
 import { get, post } from "./api.js";
-import { byId, dialog, h, icon, toast } from "./dom.js";
+import { byId, dialog, fill, h, icon, toast } from "./dom.js";
+import { number, t } from "./i18n.js";
 import { markdown } from "./markdown.js";
-import { t } from "./i18n.js";
+import { portrait } from "./sprites.js";
 
-export const AGENTS = { claude: "Claude", chatgpt: "ChatGPT" };
 const NEAR_END = 80;
+const IDEAS = [
+  "Make a village with a well, and a knight who walks through it",
+  "Make a coin sound, an 8-bit tune and an explosion effect",
+  "Look at the scene and tell me what could be better",
+];
+
+export const roleInWords = (message) => ({
+  planner: t("planning"), builder: message.round > 1 ? t("building, round {n}", { n: message.round }) : t("building"),
+  reviewer: message.round > 1 ? t("reviewing, round {n}", { n: message.round }) : t("reviewing"),
+}[message.role]);
+
+/** Put one event into a list of messages. Says which message and part changed. */
+export function follow(messages, event) {
+  if (event.kind === "message") {
+    const message = structuredClone(event.message); // the conversation and the workshop each keep their own
+    const at = messages.findIndex((m) => m.id === message.id);
+    if (at < 0) messages.push(message);
+    else messages[at] = message;
+    return { message };
+  }
+  const message = messages.find((m) => m.id === event.message);
+  if (!message) return null;
+  if (event.kind === "text") {
+    message.parts[event.part] ??= { kind: "text", text: "" };
+    message.parts[event.part].text += event.delta;
+  } else if (event.kind === "action") message.parts[event.part] = event.action;
+  else if (event.kind === "usage") message.usage = event.usage;
+  else return null;
+  return { message, part: event.part };
+}
 
 export class Chat {
   constructor(app) {
@@ -46,35 +77,38 @@ export class Chat {
 
   take(event) {
     if (this.waiting) return void this.waiting.push(event);
-    if (event.kind === "message") {
-      if (event.conversation === this.id) this.put(event.message);
-      return;
+    if (event.kind === "message" && event.conversation !== this.id) return;
+    const first = !this.messages.length;
+    const before = this.asking;
+    const changed = follow(this.messages, event);
+    if (!changed) return;
+    if (event.kind === "message") this.put(changed.message, first);
+    else if (event.kind !== "usage") {
+      this.later(changed.message, changed.part);
+      if (event.kind === "action") this.drawSeam();
     }
-    const message = this.messages.find((m) => m.id === event.message);
-    if (!message) return;
-    if (event.kind === "text") {
-      message.parts[event.part] ??= { kind: "text", text: "" };
-      message.parts[event.part].text += event.delta;
-      this.later(message, event.part);
-    } else if (event.kind === "action") {
-      message.parts[event.part] = event.action;
-      this.later(message, event.part);
-      this.drawSeam();
-    } else if (event.kind === "usage") message.usage = event.usage;
+    if (before !== this.asking) {
+      this.app.drawRail();
+      document.querySelector(".box")?.classList.toggle("asking", this.asking);
+    }
   }
 
-  put(message) {
-    const at = this.messages.findIndex((m) => m.id === message.id);
-    if (at < 0) this.messages.push(message);
-    else this.messages[at] = message;
+  /** Whether an agent waits for a permission. */
+  get asking() {
+    return this.messages.some((m) => m.status === "working" && m.parts.some((p) => p.state === "waiting"));
+  }
+
+  put(message, first) {
+    if (first) {
+      this.render();
+      this.app.composer.draw();
+      return;
+    }
     this.keepEnd(() => {
       const view = this.view(message);
       const old = this.views.get(message.id);
       if (old) old.el.replaceWith(view.el);
-      else {
-        this.box.querySelector(".welcome")?.remove();
-        this.box.append(view.el);
-      }
+      else this.box.append(view.el);
       this.views.set(message.id, view);
     });
     this.drawSeam();
@@ -108,9 +142,10 @@ export class Chat {
 
   render() {
     this.views.clear();
-    if (!this.messages.length) this.box.replaceChildren(this.app.welcome());
+    byId("talk").classList.toggle("empty", !this.messages.length);
+    if (!this.messages.length) fill(this.box, this.welcome());
     else {
-      this.box.replaceChildren(...this.messages.map((m) => {
+      fill(this.box, ...this.messages.map((m) => {
         const view = this.view(m);
         this.views.set(m.id, view);
         return view.el;
@@ -120,16 +155,22 @@ export class Chat {
     this.drawSeam();
   }
 
+  welcome() {
+    const { app } = this;
+    return h("div", { class: "brand" }, icon("anvil"), h("h1", {}, app.area === "home" ? "Forge Studio" : t("What do you want to make?")),
+      app.none ? h("button", { class: "button", onclick: () => app.openAccounts() }, t("Connect Claude or ChatGPT"))
+        : h("div", { class: "ideas" }, IDEAS.map((idea) => h("button", { onclick: () => app.composer.write(t(idea)) }, t(idea)))));
+  }
+
   view(message) {
     if (message.author === "you") {
       return { el: h("article", { class: "message you", "aria-label": t("You") }, message.parts.map((p) => p.text).join("\n")), parts: [] };
     }
     const parts = message.parts.map((part) => this.part(part));
     const holder = h("div", { class: "parts" }, parts);
-    const role = { planner: t("planning"), builder: message.round > 1 ? t("building, round {n}", { n: message.round }) : t("building"),
-      reviewer: message.round > 1 ? t("reviewing, round {n}", { n: message.round }) : t("reviewing") }[message.role];
-    const el = h("article", { class: `message ${message.author}`, "aria-label": AGENTS[message.author] },
-      h("div", { class: "who", title: message.model ?? "" }, h("b", {}, AGENTS[message.author]), role && h("span", { class: "dim" }, role)),
+    const role = roleInWords(message);
+    const el = h("article", { class: `message ${tint(message.author)}`, "aria-label": nameOf(message.author) },
+      h("div", { class: "who", title: message.model ?? "" }, portrait(message.author), h("b", {}, nameOf(message.author)), role && h("span", { class: "dim" }, role)),
       holder, this.ending(message));
     return { el, parts, holder };
   }
@@ -156,7 +197,8 @@ export class Chat {
       : part.state === "done" ? icon("check") : h("span", { class: part.state }, icon("close"));
     const words = { failed: t("did not work"), refused: t("not allowed") }[part.state];
     const line = h("details", { class: "part action" },
-      h("summary", {}, mark, h("span", {}, t(part.title)), h("b", {}, subject(part)), words && h("span", { class: part.state }, words)),
+      h("summary", {}, mark, h("span", {}, t(part.title)), h("b", {}, subject(part)), words && h("span", { class: part.state }, words),
+        part.ms !== null && part.ms !== undefined && h("span", { class: "ms" }, `${number(part.ms)} ms`)),
       part.summary && h("p", { class: "said" }, part.summary),
       part.arguments && part.arguments !== "{}" && h("pre", {}, part.arguments));
     if (!part.image) return line;
@@ -206,9 +248,10 @@ export class Chat {
       buttons.push(h("a", { class: "button main", href: "https://chatgpt.com/settings/usage", target: "_blank", rel: "noreferrer noopener" }, t("Manage usage")));
     }
     if (problem.action) buttons.push(h("button", { class: "button", onclick: () => this.app.openAccounts() }, t("Open accounts")));
-    const other = author === "claude" ? "chatgpt" : "claude";
-    if (this.app.state.accounts[other].ready) {
-      buttons.push(h("button", { class: "button", onclick: () => this.app.continueWith(other) }, t("Continue with {name}", { name: AGENTS[other] })));
+    const { accounts } = this.app.state;
+    const other = readyOnes(accounts).find((a) => a !== author);
+    if (other && isReady(accounts, other)) {
+      buttons.push(h("button", { class: "button", onclick: () => this.app.composer.continueWith(other) }, t("Continue with {name}", { name: nameOf(other) })));
     }
     return h("div", { class: "problem" }, h("p", {}, t(problem.message)), problem.hint && h("p", { class: "dim" }, t(problem.hint)),
       buttons.length > 0 && h("div", { class: "row" }, buttons));
@@ -220,11 +263,11 @@ export class Chat {
     const last = this.messages.findLastIndex((m) => m.author === "you");
     const turns = this.messages.slice(last + 1);
     this.seam.setAttribute("aria-label", t("Turns of the last run"));
-    this.seam.replaceChildren(...turns.map((m) => {
+    fill(this.seam, ...turns.map((m) => {
       const asking = m.status === "working" && m.parts.some((p) => p.state === "waiting");
       const words = asking ? t("waits for you") : { working: t("working"), done: t("finished"), stopped: t("stopped"), failed: t("failed") }[m.status];
-      const label = `${AGENTS[m.author]}: ${words}`;
-      return h("button", { class: `${m.author} ${m.status}${asking ? " asking" : ""}`, title: label, "aria-label": label,
+      const label = `${nameOf(m.author)}: ${words}`;
+      return h("button", { class: `${tint(m.author)} ${m.status}${asking ? " asking" : ""}`, title: label, "aria-label": label,
         onclick: () => this.views.get(m.id)?.el.scrollIntoView({ block: "start", behavior: "smooth" }) });
     }));
   }
@@ -240,7 +283,7 @@ function read(part) {
 }
 
 /** What a tool call is about, in the user's own names. */
-function subject(part) {
+export function subject(part) {
   const given = read(part) ?? {};
   const named = given.name ?? given.objects ?? given.names ?? given.object ?? given.target ?? given.material ?? given.project ?? "";
   return typeof named === "string" ? named : Array.isArray(named) ? named.join(", ") : "";

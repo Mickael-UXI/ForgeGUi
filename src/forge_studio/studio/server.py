@@ -12,10 +12,10 @@ import subprocess
 import sys
 from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, Literal, TypeVar
 
 import uvicorn
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, RootModel, ValidationError
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import (
@@ -28,12 +28,23 @@ from starlette.responses import (
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
+from forge_studio.catalog import risk_of
 from forge_studio.config import ForgeSettings
 from forge_studio.context import AppContext
 from forge_studio.errors import ForgeError, NotFound, StudioError
 from forge_studio.gateway.server import _listen, _Server
 from forge_studio.logging_setup import get_logger
+from forge_studio.media import synth
+from forge_studio.models.media import CreateMusicInput, CreateSoundInput, CreateVfxInput
 from forge_studio.outside import outside_program
+from forge_studio.profiles import DISPATCHER, tools_in
+from forge_studio.services.media_service import (
+    compose,
+    draw_effect,
+    effect_facts,
+    recipe_for,
+    tempo_of,
+)
 from forge_studio.studio.accounts.chatgpt import CALLBACK_PATH
 from forge_studio.studio.accounts.keys import ApiKey
 from forge_studio.studio.app import Studio
@@ -44,6 +55,7 @@ from forge_studio.studio.preferences import Preferences
 from forge_studio.studio.runs import To
 from forge_studio.studio.toolbox import Decision
 from forge_studio.studio.vault import Vault
+from forge_studio.tools.registry import ToolDefinition
 
 log = get_logger("studio.server")
 WEB = Path(__file__).parent / "web"
@@ -54,7 +66,7 @@ SAFE_METHODS = frozenset(["GET", "HEAD"])
 CLOSE_CONNECTIONS_AFTER_S = 2
 CONTENT_POLICY = (
     "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
-    "img-src 'self' blob: data:; connect-src 'self' blob:; base-uri 'none'; form-action 'none'; "
+    "img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob:; base-uri 'none'; form-action 'none'; "
     "frame-ancestors 'none'"
 )
 
@@ -120,6 +132,34 @@ class NewBody(_Body):
 
 class MoveBody(NewBody):
     to: str = Field(max_length=1000)
+
+
+class TabsBody(_Body):
+    tabs: list[str] = Field(max_length=40)
+
+
+class TrySoundBody(_Body):
+    kind: Literal["sound"]
+    arguments: CreateSoundInput
+
+
+class TryMusicBody(_Body):
+    kind: Literal["music"]
+    arguments: CreateMusicInput
+
+
+class TryVfxBody(_Body):
+    kind: Literal["vfx"]
+    arguments: CreateVfxInput
+
+
+class TryBody(RootModel[TrySoundBody | TryMusicBody | TryVfxBody]):
+    """A sound, a tune or an effect that is only listened to or looked at."""
+
+
+class MediaBody(_Body):
+    kind: str = Field(max_length=20)
+    name: str = Field(max_length=200)
 
 
 class SkillBody(_Body):
@@ -449,7 +489,36 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
     async def signed_in(request: Request) -> Response:
         return await _finish_sign_in(studio, dict(request.query_params))
 
+    @route("/api/tabs", "PUT")
+    async def keep_tabs(request: Request) -> None:
+        studio.keep_tabs((await _read(request, TabsBody)).tabs)
+
+    # sounds and pictures
+
+    @route("/api/media/try", "POST")
+    async def try_out(request: Request) -> Response:
+        wanted = (await _read(request, TryBody)).root
+        data, type_, facts = await asyncio.to_thread(_make, wanted.arguments)
+        headers = {"Cache-Control": "no-store", "X-Forge-Facts": json.dumps(facts)}
+        return Response(data, media_type=type_, headers=headers)
+
+    @route("/api/media/bin", "POST")
+    async def throw_media_away(request: Request) -> None:
+        body = await _read(request, MediaBody)
+        studio.app.media.throw_away(body.kind, body.name)
+        studio.hub.publish("media")
+
+    @route("/api/media/{kind}/{name}")
+    async def media(request: Request) -> Response:
+        path = studio.app.media.find(request.path_params["kind"], request.path_params["name"])
+        type_ = "audio/wav" if path.suffix == ".wav" else "image/png"
+        return FileResponse(path, media_type=type_, headers={"Cache-Control": "no-store"})
+
     # the scene
+
+    @route("/api/tools")
+    async def tools(_: Request) -> dict[str, Any]:
+        return {"tools": [_tool_in_words(t) for t in tools_in("full") if t.name != DISPATCHER]}
 
     @route("/api/stage.glb")
     async def model(_: Request) -> Response:
@@ -486,6 +555,26 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     routes.append(Mount("/static", StaticFiles(directory=WEB)))
     return routes
+
+
+def _make(
+    params: CreateSoundInput | CreateMusicInput | CreateVfxInput,
+) -> tuple[bytes, str, dict[str, Any]]:
+    """The file, its type, and what the page needs to know to show it."""
+    if isinstance(params, CreateVfxInput):
+        return draw_effect(params), "image/png", effect_facts(params)
+    if isinstance(params, CreateMusicInput):
+        return synth.to_wav(compose(params)), "audio/wav", {"tempo": tempo_of(params)}
+    recipe = recipe_for(params.preset.value, params.seed, params.settings)
+    return synth.to_wav(synth.render(recipe)), "audio/wav", synth.as_dict(recipe)
+
+
+def _tool_in_words(tool: ToolDefinition) -> dict[str, Any]:
+    """What the page needs to draw a form for a tool."""
+    return {
+        "name": tool.name, "title": tool.title, "group": tool.group, "risk": risk_of(tool),
+        "what": tool.description.split("\n", 1)[0], "schema": tool.input_model.model_json_schema(),
+    }  # fmt: skip
 
 
 async def _event_stream(studio: Studio, after: int) -> AsyncIterator[bytes]:

@@ -72,6 +72,7 @@ class Preferences(_Section):
     code: FolderPreferences = Field(default_factory=FolderPreferences)
     skills_off: list[str] = Field(default_factory=list)
     language: Literal["auto", "en", "pt"] = "auto"
+    tabs: list[str] = Field(default_factory=list, max_length=40)  # the open conversations
 
     def of(self, agent: Agent) -> AgentPreferences:
         """The connection of Claude or ChatGPT; every other agent only knows a key."""

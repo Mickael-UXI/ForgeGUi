@@ -5,10 +5,10 @@
 **Create a sound effect** · group: media
 
 ```text
-Synthesizes a game sound as a 16-bit WAV file from a preset (coin, jump, laser, explosion, hit, magic, footstep, rain and more), a seed that varies it, and optional fine settings. Same input, same sound.
+Synthesizes a game sound as a 16-bit WAV file from one of 65 presets for interfaces, rewards, movement, fighting, magic, the world, creatures and machines. A seed varies it, fine settings change it, more layers go on top, a room can be put around it, and several takes that differ a little can be made at once.
 Engine: Procedural generation: deterministic Blender geometry, no AI involved.
-When to use: For retro and stylised effects. It is a synthesizer: it makes no voices and no recordings of real things.
-Returns: The file, its length and the full recipe.
+When to use: For stylised effects. It is a synthesizer: it makes no speech and no recordings of real things. Use forge_create_ambience for rain, forests and other backgrounds.
+Returns: The file, its length, measured loudness and peak, and the recipe.
 ```
 
 - Annotations: read-only: **no**, destructive: **no**, idempotent: **no**, open-world (network): **no**
@@ -19,10 +19,15 @@ Returns: The file, its length and the full recipe.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `preset` | `coin` \| `jump` \| `laser` \| `explosion` \| `hit` \| `hurt` \| `powerup` \| `click` \| `blip` \| `whoosh` \| `sword` \| `footstep` \| `door` \| `magic` \| `heal` \| `drop` \| `alarm` \| `win` \| `lose` \| `engine` \| `rain` \| `wind` | yes | — | The kind of sound to start from. |
+| `preset` | `click` \| `hover` \| `blip` \| `confirm` \| `cancel` \| `error` \| `notification` \| `open_menu` \| `close_menu` \| `tick` \| `coin` \| `gem` \| `powerup` \| `level_up` \| `purchase` \| `chest_open` \| `win` \| `lose` \| `jump` \| `land` \| `dash` \| `whoosh` \| `footstep` \| `footstep_grass` \| `footstep_wood` \| `footstep_metal` \| `footstep_snow` \| `splash` \| `hit` \| `heavy_hit` \| `critical` \| `hurt` \| `sword` \| `sword_hit` \| `shield_block` \| `bow` \| `arrow_hit` \| `gunshot` \| `laser` \| `explosion` \| `magic` \| `heal` \| `fire_spell` \| `ice_spell` \| `lightning_spell` \| `teleport` \| `shield_up` \| `drop` \| `door` \| `gate` \| `lever` \| `key` \| `bell` \| `glass_break` \| `wood_break` \| `stone_break` \| `thunder` \| `roar` \| `growl` \| `slime` \| `chirp` \| `alarm` \| `engine` \| `rain` \| `wind` | yes | — | The kind of sound to start from. |
 | `name` | string (min length 1, max length 60) or null | no | `null` | Name of the file. |
 | `seed` | integer (≥ 1, ≤ 2147483647) | no | `1` | 1 is the preset; others vary it. |
-| `settings` | object | no | `wave=None pitch=None slide=None notes=None attack=None hold=None release=None punch=None duty=None duty_slide=None vibrato=None vibrato_speed=None tremolo=None tremolo_speed=None noise=None lowpass=None lowpass_end=None highpass=None drive=None crush=None echo=None echo_time=None volume=None loop=None` | Fine changes to the preset. |
+| `settings` | object | no | `wave=None pitch=None slide=None notes=None attack=None hold=None release=None punch=None duty=None duty_slide=None vibrato=None vibrato_speed=None tremolo=None tremolo_speed=None noise=None sub=None unison=None detune=None fm_ratio=None fm_depth=None lowpass=None lowpass_end=None resonance=None highpass=None drive=None crush=None echo=None echo_time=None volume=None loop=None` | Fine changes to the preset's main voice. pitch moves all of its voices. |
+| `layers` | list[object] | no | `[]` | More sounds on top, such as a low boom or a sparkle. |
+| `space` | `dry` \| `room` \| `studio` \| `hall` \| `cathedral` \| `cave` \| `outside` or null | no | `null` | The room it is heard in; dry is none. |
+| `space_amount` | number (≥ 0, ≤ 1) or null | no | `null` | How much of the room. |
+| `stereo` | boolean | no | `false` | Two channels. Leave it off for sounds that a game places in 3D. |
+| `takes` | integer (≥ 1, ≤ 8) | no | `1` | Files that differ a little, so that steps and hits do not repeat exactly. |
 
 Unknown parameters are rejected. Arrays may also be sent as JSON strings (a client quirk we tolerate).
 
@@ -30,9 +35,9 @@ Unknown parameters are rejected. Arrays may also be sent as JSON strings (a clie
 
 ```json
 {
-  "preset": "coin",
-  "name": "pickup_coin",
-  "seed": 3
+  "preset": "footstep_grass",
+  "name": "step_grass",
+  "takes": 4
 }
 ```
 

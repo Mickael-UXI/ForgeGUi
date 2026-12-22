@@ -13,8 +13,8 @@ import pytest
 from pydantic import ValidationError
 
 from forge_studio.context import AppContext
-from forge_studio.media import effects, music, synth
-from forge_studio.models.media import CreateSpriteInput, CreateVfxInput, SoundPreset
+from forge_studio.media import effects
+from forge_studio.models.media import CreateSpriteInput, CreateVfxInput
 from tests.conftest import make_settings
 from tests.helpers import call
 
@@ -32,36 +32,10 @@ def pixels_of(path: Path) -> tuple[int, int, bytes]:
     return width, height, b"".join(raw[y * row + 1 : (y + 1) * row] for y in range(height))
 
 
-@pytest.mark.parametrize("name", synth.PRESETS)
-def test_every_preset_is_heard_and_does_not_clip(name: str) -> None:
-    recipe = synth.PRESETS[name]
-    samples = synth.render(recipe)
-    loudest = max(abs(s) for s in samples)
-    assert 0.5 < loudest <= 1.0
-    assert len(samples) / synth.RATE == pytest.approx(recipe.seconds, abs=0.3)
-    assert synth.render(recipe) == samples, "the same recipe has to give the same sound"
-    if not recipe.loop:
-        assert abs(samples[-1]) < 0.02, "a sound that stops suddenly clicks"
-
-
-def test_presets_and_schema_agree() -> None:
-    assert {p.value for p in SoundPreset} == set(synth.PRESETS)
+def test_effects_and_schema_agree() -> None:
     assert set(CreateVfxInput.model_json_schema()["properties"]["effect"]["enum"]) == set(
         effects.EFFECTS
     )
-
-
-def test_seeds_vary_a_sound() -> None:
-    coin = synth.PRESETS["coin"]
-    assert synth.varied(coin, 1) == coin
-    assert synth.varied(coin, 2) != synth.varied(coin, 3)
-
-
-@pytest.mark.parametrize("mood", music.MOODS)
-def test_a_tune_has_the_length_of_its_bars(mood: str) -> None:
-    samples = music.compose(mood, bars=4, tempo=200)
-    assert len(samples) / synth.RATE == pytest.approx(4 * 4 * 60 / 200, abs=0.01)
-    assert 0.5 < max(abs(s) for s in samples) <= 1.0
 
 
 @pytest.fixture

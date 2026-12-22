@@ -44,6 +44,13 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: pip
       - run: pip install -e ".[dev]"
+      - name: Luau, to run the screens that are generated for Roblox
+        if: runner.os == 'Linux'
+        run: |
+          curl -fsSL --retry 3 -o luau.zip https://github.com/luau-lang/luau/releases/download/0.751/luau-ubuntu.zip
+          echo "5078ded062b0fbc9a9250974b4bcaa6cd10886c24ca4cefa75ef6ab6bd4af1e9  luau.zip" | sha256sum -c
+          unzip -q luau.zip luau -d "$RUNNER_TEMP/luau"
+          echo "FORGE_TEST_LUAU=$RUNNER_TEMP/luau/luau" >> "$GITHUB_ENV"
       # No Blender here: Blender-marked tests are skipped; everything else must pass.
       - run: pytest -q -m "not blender" -p no:cacheprovider
       - run: python scripts/check_doctor_without_blender.py

@@ -12,7 +12,7 @@ import subprocess
 import sys
 from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
-from typing import Annotated, Any, Literal, TypeVar
+from typing import Annotated, Any, Literal, TypeVar, get_args
 
 import uvicorn
 from pydantic import BaseModel, ConfigDict, Field, RootModel, ValidationError
@@ -34,17 +34,21 @@ from forge_studio.context import AppContext
 from forge_studio.errors import ForgeError, NotFound, StudioError
 from forge_studio.gateway.server import _listen, _Server
 from forge_studio.logging_setup import get_logger
-from forge_studio.media import synth
-from forge_studio.models.media import CreateMusicInput, CreateSoundInput, CreateVfxInput
+from forge_studio.media import audio, draw, uikit
+from forge_studio.media.ambience import ELEMENTS, PLACES
+from forge_studio.media.audio import SPACES
+from forge_studio.media.icons import ICONS
+from forge_studio.media.music import FORMS, MOODS, STYLES
+from forge_studio.media.screen import DEVICES
+from forge_studio.media.screens import TEMPLATES
+from forge_studio.media.sounds import SOUNDS
+from forge_studio.models.audio import CreateAmbienceInput, CreateMusicInput, CreateSoundInput
+from forge_studio.models.media import CreateVfxInput
+from forge_studio.models.ui import CreateUiKitInput, CreateUiScreenInput, Role
 from forge_studio.outside import outside_program
 from forge_studio.profiles import DISPATCHER, tools_in
-from forge_studio.services.media_service import (
-    compose,
-    draw_effect,
-    effect_facts,
-    recipe_for,
-    tempo_of,
-)
+from forge_studio.services import audio_making, ui_making
+from forge_studio.services.media_service import draw_effect, effect_facts
 from forge_studio.studio import goals
 from forge_studio.studio.accounts.chatgpt import CALLBACK_PATH
 from forge_studio.studio.accounts.keys import ApiKey
@@ -168,6 +172,11 @@ class TrySoundBody(_Body):
     arguments: CreateSoundInput
 
 
+class TryAmbienceBody(_Body):
+    kind: Literal["ambience"]
+    arguments: CreateAmbienceInput
+
+
 class TryMusicBody(_Body):
     kind: Literal["music"]
     arguments: CreateMusicInput
@@ -178,8 +187,22 @@ class TryVfxBody(_Body):
     arguments: CreateVfxInput
 
 
-class TryBody(RootModel[TrySoundBody | TryMusicBody | TryVfxBody]):
-    """A sound, a tune or an effect that is only listened to or looked at."""
+class TryKitBody(_Body):
+    kind: Literal["ui_kit"]
+    arguments: CreateUiKitInput
+
+
+class TryScreenBody(_Body):
+    kind: Literal["ui_screen"]
+    arguments: CreateUiScreenInput
+
+
+class TryBody(
+    RootModel[
+        TrySoundBody | TryAmbienceBody | TryMusicBody | TryVfxBody | TryKitBody | TryScreenBody
+    ]
+):
+    """Something that is only listened to or looked at."""
 
 
 class MediaBody(_Body):
@@ -608,9 +631,29 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
     @route("/api/media/try", "POST")
     async def try_out(request: Request) -> Response:
         wanted = (await _read(request, TryBody)).root
-        data, type_, facts = await asyncio.to_thread(_make, wanted.arguments)
+        data, type_, facts = await asyncio.to_thread(
+            _make, wanted.arguments, studio.app.media.picture
+        )
         headers = {"Cache-Control": "no-store", "X-Forge-Facts": json.dumps(facts)}
         return Response(data, media_type=type_, headers=headers)
+
+    @route("/api/media/choices")
+    async def media_choices(request: Request) -> Any:
+        """The names that the engine knows, so that the page has no list of its own."""
+        groups: dict[str, list[str]] = {}
+        for name, preset in SOUNDS.items():
+            groups.setdefault(preset.group, []).append(name)
+        return {
+            "sounds": groups, "places": list(PLACES), "elements": list(ELEMENTS), "moods": list(MOODS),
+            "styles": list(STYLES), "forms": {k: list(v) for k, v in FORMS.items()}, "spaces": ["dry", *SPACES],
+            "looks": {k: {role: getattr(v, role) for role in get_args(Role)} for k, v in uikit.LOOKS.items()},
+            "templates": list(TEMPLATES), "icons": list(ICONS),
+            "devices": {k: [w, h] for k, (w, h, _) in DEVICES.items()},
+        }  # fmt: skip
+
+    @route("/api/media/screen/{name}")
+    async def screen_recipe(request: Request) -> Any:
+        return studio.app.media.recipe_of_screen(request.path_params["name"])
 
     @route("/api/media/bin", "POST")
     async def throw_media_away(request: Request) -> None:
@@ -668,15 +711,33 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
 
 def _make(
-    params: CreateSoundInput | CreateMusicInput | CreateVfxInput,
+    params: CreateSoundInput
+    | CreateAmbienceInput
+    | CreateMusicInput
+    | CreateVfxInput
+    | CreateUiKitInput
+    | CreateUiScreenInput,
+    picture: ui_making.Finder,
 ) -> tuple[bytes, str, dict[str, Any]]:
     """The file, its type, and what the page needs to know to show it."""
     if isinstance(params, CreateVfxInput):
         return draw_effect(params), "image/png", effect_facts(params)
+    if isinstance(params, CreateUiKitInput):
+        look = uikit.look_of(params.style, {str(k): v for k, v in params.colors.items()})
+        drawn = draw.png(uikit.specimen(look, params.title))
+        return drawn, "image/png", {"contrast": uikit.readability(look)}
+    if isinstance(params, CreateUiScreenInput):
+        it = ui_making.designed(params, picture)
+        findings = [f.model_dump() for f in it.findings]
+        facts = {"findings": findings, "places": it.places, "parts": it.written}
+        return draw.png(it.drawn), "image/png", facts
     if isinstance(params, CreateMusicInput):
-        return synth.to_wav(compose(params)), "audio/wav", {"tempo": tempo_of(params)}
-    recipe = recipe_for(params.preset.value, params.seed, params.settings)
-    return synth.to_wav(synth.render(recipe)), "audio/wav", synth.as_dict(recipe)
+        samples, _, facts = audio_making.played(audio_making.arranged(params))
+    elif isinstance(params, CreateAmbienceInput):
+        samples, facts = audio_making.ambience_of(params)
+    else:
+        samples, facts = audio_making.sound(params)
+    return audio.to_wav(samples), "audio/wav", facts
 
 
 def _tool_in_words(tool: ToolDefinition) -> dict[str, Any]:

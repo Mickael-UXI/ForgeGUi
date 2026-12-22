@@ -5,7 +5,7 @@
 **List sounds and pictures** · group: media
 
 ```text
-Lists the sounds, music, sprites and effect sheets of the open project, newest first, with their recipes.
+Lists the sounds, music, sprites, effect sheets, interface parts, pictures and videos of the open project, newest first, with their recipes.
 Engine: Procedural generation: deterministic Blender geometry, no AI involved.
 When to use: To find a file again or to change an earlier one: repeat its recipe with other values.
 Returns: Files with name, kind, path and recipe.
@@ -19,7 +19,7 @@ Returns: Files with name, kind, path and recipe.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `kind` | `sound` \| `music` \| `sprite` \| `vfx` or null | no | `null` | Only this kind. |
+| `kind` | `sound` \| `music` \| `sprite` \| `vfx` \| `ui` \| `picture` \| `video` or null | no | `null` | Only this kind. |
 
 Unknown parameters are rejected. Arrays may also be sent as JSON strings (a client quirk we tolerate).
 

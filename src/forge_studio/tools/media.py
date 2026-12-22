@@ -1,12 +1,10 @@
-"""Sounds, music, sprites and effect sheets. These work without Blender."""
+"""Sprites, effect sheets and the list of files. These work without Blender."""
 
 from __future__ import annotations
 
 from forge_studio.context import AppContext
 from forge_studio.models.common import ToolOutput
 from forge_studio.models.media import (
-    CreateMusicInput,
-    CreateSoundInput,
     CreateSpriteInput,
     CreateVfxInput,
     ListMediaInput,
@@ -14,54 +12,6 @@ from forge_studio.models.media import (
     MediaList,
 )
 from forge_studio.tools.registry import ToolCallContext, ToolHints, forge_tool
-
-
-@forge_tool(
-    name="forge_create_sound",
-    title="Create a sound effect",
-    group="media",
-    what="Synthesizes a game sound as a 16-bit WAV file from a preset (coin, jump, laser, explosion, hit, magic, footstep, rain and more), a seed that varies it, and optional fine settings. Same input, same sound.",
-    when="For retro and stylised effects. It is a synthesizer: it makes no voices and no recordings of real things.",
-    returns="The file, its length and the full recipe.",
-    input_model=CreateSoundInput,
-    data_model=MediaData,
-    hints=ToolHints(),
-    engine="procedural",
-    example={"preset": "coin", "name": "pickup_coin", "seed": 3},
-)
-async def create_sound(
-    app: AppContext, params: CreateSoundInput, ctx: ToolCallContext
-) -> ToolOutput[MediaData]:
-    file, artifacts, warnings = await app.media.sound(params)
-    return ToolOutput(
-        summary=f"Made the sound '{file.name}' ({file.info['seconds']:g} s{', loops' if file.info['loop'] else ''}).",
-        data=MediaData(file=file), artifacts=artifacts, warnings=warnings,
-        next_steps=["forge_list_media", "forge_create_vfx"],
-    )  # fmt: skip
-
-
-@forge_tool(
-    name="forge_create_music",
-    title="Create background music",
-    group="media",
-    what="Composes a short tune that loops without a gap, with chords, bass, melody and drums in a chiptune style, and writes it as a WAV file. Mood, key, tempo, length and seed can be chosen.",
-    when="For the background of a level or a menu. Try two or three seeds and let the person choose.",
-    returns="The file, its length and what it was composed from.",
-    input_model=CreateMusicInput,
-    data_model=MediaData,
-    hints=ToolHints(),
-    engine="procedural",
-    example={"mood": "adventure", "name": "level_1", "seed": 5},
-)
-async def create_music(
-    app: AppContext, params: CreateMusicInput, ctx: ToolCallContext
-) -> ToolOutput[MediaData]:
-    file, artifacts, warnings = await app.media.music(params)
-    return ToolOutput(
-        summary=f"Composed '{file.name}', a {params.mood} loop of {file.info['seconds']:g} s at {file.info['tempo']} beats per minute.",
-        data=MediaData(file=file), artifacts=artifacts, warnings=warnings,
-        next_steps=["forge_list_media"],
-    )  # fmt: skip
 
 
 @forge_tool(
@@ -121,7 +71,7 @@ async def create_vfx(
     name="forge_list_media",
     title="List sounds and pictures",
     group="media",
-    what="Lists the sounds, music, sprites and effect sheets of the open project, newest first, with their recipes.",
+    what="Lists the sounds, music, sprites, effect sheets, interface parts, pictures and videos of the open project, newest first, with their recipes.",
     when="To find a file again or to change an earlier one: repeat its recipe with other values.",
     returns="Files with name, kind, path and recipe.",
     input_model=ListMediaInput,

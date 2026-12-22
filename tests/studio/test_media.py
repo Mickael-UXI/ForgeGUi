@@ -28,14 +28,22 @@ async def test_a_sound_is_heard_before_it_is_saved(window: Window) -> None:
     with wave.open(io.BytesIO(answer.content)) as sound:
         assert sound.getnframes() > 4000
     facts = json.loads(answer.headers["x-forge-facts"])
-    assert facts["pitch"] > 0
-    assert facts["wave"] == "square"
+    assert facts["recipe"]["pitch"] > 0
+    assert facts["recipe"]["wave"] == "square"
 
     picture = await window.send(
         "POST", "/api/media/try", kind="vfx", arguments={"effect": "fire", "name": "x"}
     )
     assert picture.content.startswith(b"\x89PNG")
     assert json.loads(picture.headers["x-forge-facts"])["frames"] > 1
+
+    place = await window.send(
+        "POST", "/api/media/try", kind="ambience", arguments={"place": "cave", "seconds": 6}
+    )
+    assert json.loads(place.headers["x-forge-facts"])["elements"]["drips"] > 0
+    choices = await window.get("/api/media/choices")
+    assert "coin" in choices["sounds"]["reward"]
+    assert 48 in choices["forms"]["full"]
 
     wrong = await window.send("POST", "/api/media/try", kind="sound", arguments={"preset": "moo"})
     assert wrong.status_code == 409
@@ -62,6 +70,6 @@ async def test_a_file_is_read_and_thrown_away(window: Window) -> None:
 
 async def test_the_page_gets_a_form_for_every_tool(window: Window) -> None:
     tools = {t["name"]: t for t in (await window.get("/api/tools"))["tools"]}
-    assert len(tools) == 73
+    assert len(tools) == 77
     assert tools["forge_delete_object"]["risk"] == "destructive"
     assert "properties" in tools["forge_create_character"]["schema"]

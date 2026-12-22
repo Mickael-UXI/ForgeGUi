@@ -17,7 +17,12 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 - Characters and animation: people and animals with a skeleton, nine ready-made clips, your own keyframes, a skeleton for a
   mesh that has none, ready-made movements for objects; skeletons and clips are exported to GLB, glTF and FBX.
 - Worlds: 22 props, terrain, scattering over a surface, and whole maps (island, forest, village, mountains, canyon).
-- Sound and 2D without Blender: a synthesizer with 22 presets, looping music, pixel-art sprites, 12 effect sheets.
+- Sound without Blender: 65 sounds in eight groups with layers, rooms and takes that differ a little, 13 places to hear in the
+  background, music in 15 moods and 13 styles with stems and a MIDI file, and songs written note by note.
+- Interfaces: kits of buttons, windows and 50 icons in seven styles with 9-slice borders, and whole screens from ten
+  templates. A check measures touch sizes, gaps, contrast, cut text and the safe area. Screens come out as a Roblox module
+  and as a web page. In the desktop app every part is changed by clicking on it.
+- Pixel-art sprites and 12 effect sheets.
 - MCP server (official SDK `mcp>=2.3,<3`) over stdio and local streamable HTTP with optional bearer
   token, DNS-rebinding protection and a refusal to bind non-loopback addresses without opt-in.
 - 18 tools: server info, Blender check, project management, asset registry, primitive creation

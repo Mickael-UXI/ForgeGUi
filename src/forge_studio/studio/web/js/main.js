@@ -17,6 +17,7 @@ const AREAS = {
   room: { icon: "team", name: "Agents’ workshop", load: () => import("./areas/room.js") },
   sound: { icon: "wave", name: "Sounds and music", talk: true, load: () => import("./areas/sound.js") },
   pixels: { icon: "pixels", name: "Sprites and effects", talk: true, load: () => import("./areas/pixels.js") },
+  interface: { icon: "screen", name: "Game screens", talk: true, load: () => import("./areas/interface.js") },
   code: { icon: "code", name: "Code", talk: true, load: () => import("./areas/code.js") },
   vault: { icon: "vault", name: "Obsidian vault", talk: true, load: () => import("./areas/vault.js") },
   journey: { icon: "flame", name: "Journey", load: () => import("./areas/journey.js") },
@@ -86,9 +87,9 @@ class App {
       h("button", { class: "home", title: "Forge Studio", "aria-label": t("Start"), onclick: () => this.go("home") }, icon("anvil")),
       place("home", { icon: "chat", name: "Conversation" }, this.area !== "home" && mark),
       h("hr"),
-      areas.slice(0, 6).map(([name, about]) => place(name, about, name === "room" && this.area !== "room" && mark)),
+      areas.slice(0, 7).map(([name, about]) => place(name, about, name === "room" && this.area !== "room" && mark)),
       h("div", { class: "push" }),
-      areas.slice(6).map(([name, about]) => place(name, about)));
+      areas.slice(7).map(([name, about]) => place(name, about)));
   }
 
   // --- areas ---

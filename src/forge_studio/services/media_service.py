@@ -9,23 +9,27 @@ from __future__ import annotations
 import asyncio
 import json
 import math
-from dataclasses import fields, replace
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from forge_studio.errors import NotFound
-from forge_studio.media import effects, music, pixels, synth
-from forge_studio.models.common import Artifact
-from forge_studio.models.media import (
+from forge_studio.media import audio, draw, effects, pixels, score
+from forge_studio.models.audio import (
+    ComposeSongInput,
+    CreateAmbienceInput,
     CreateMusicInput,
     CreateSoundInput,
+)
+from forge_studio.models.common import Artifact
+from forge_studio.models.media import (
     CreateSpriteInput,
     CreateVfxInput,
+    Kind,
     ListMediaInput,
     MediaFile,
     MediaList,
-    SoundSettings,
 )
+from forge_studio.models.ui import CreateUiKitInput, CreateUiScreenInput
 from forge_studio.security.paths import (
     atomic_write_bytes,
     atomic_write_text,
@@ -33,31 +37,14 @@ from forge_studio.security.paths import (
     sha256_file,
     versioned_path,
 )
+from forge_studio.services import audio_making, ui_making
 from forge_studio.services.project_service import ProjectService
 
-Kind = Literal["sound", "music", "sprite", "vfx"]
-SUFFIX: dict[Kind, str] = {"sound": ".wav", "music": ".wav", "sprite": ".png", "vfx": ".png"}
+SUFFIX: dict[Kind, str] = {
+    "sound": ".wav", "music": ".wav", "sprite": ".png", "vfx": ".png", "ui": ".png", "picture": ".png",
+    "video": ".mp4",
+}  # fmt: skip
 Made = tuple[MediaFile, list[Artifact], list[str]]
-
-
-def recipe_for(preset: str, seed: int, settings: SoundSettings) -> synth.Recipe:
-    recipe = synth.varied(synth.PRESETS[preset], seed)
-    changes = settings.model_dump(exclude_none=True)
-    if "notes" in changes:
-        changes["notes"] = tuple((n["at"], n["semitones"]) for n in changes["notes"])
-    known = {f.name for f in fields(synth.Recipe)}
-    return replace(recipe, **{k: v for k, v in changes.items() if k in known})
-
-
-def compose(params: CreateMusicInput) -> Any:
-    return music.compose(
-        params.mood, key=params.key, tempo=params.tempo, bars=params.bars, seed=params.seed,
-        drums=params.drums,
-    )  # fmt: skip
-
-
-def tempo_of(params: CreateMusicInput) -> int:
-    return params.tempo or music.MOODS[params.mood].tempo
 
 
 def effect_facts(params: CreateVfxInput) -> dict[str, Any]:
@@ -132,7 +119,11 @@ class MediaService:
         notes = [f"No project was active, so '{project.slug}' was created automatically."]
         return folder, notes if created else []
 
-    async def _keep(self, kind: Kind, name: str, data: bytes, info: dict[str, Any]) -> Made:
+    async def keep(
+        self, kind: Kind, name: str, data: bytes, info: dict[str, Any],
+        beside: dict[str, bytes] | None = None,
+    ) -> Made:  # fmt: skip
+        """Write a file and its recipe. ``beside`` are more files in a folder of the same name."""
         folder, warnings = await self._folder()
         target = folder / kind / (sanitize_filename(name, fallback=kind) + SUFFIX[kind])
         project = self._projects.active
@@ -142,12 +133,25 @@ class MediaService:
         )
         path.parent.mkdir(parents=True, exist_ok=True)
         atomic_write_bytes(path, data)
+        # What ends in _png is shown to the agent that asked for it.
+        shown = f"{kind}_png" if SUFFIX[kind] == ".png" else kind
+        art = [Artifact(path=str(path), kind=shown, size_bytes=len(data), sha256=sha256_file(path))]
+        if beside:
+            more = self._projects.policy.resolve(path.with_suffix(".files"), within=path.parent)
+            more.mkdir(exist_ok=True)
+            for file, content in beside.items():
+                one = more / sanitize_filename(file, fallback="file")
+                atomic_write_bytes(one, content)
+                what = "checks_png" if file == "checks.png" else f"{kind}_part"
+                art.append(
+                    Artifact(path=str(one), kind=what, size_bytes=len(content), sha256=sha256_file(one))
+                )  # fmt: skip
+            info = {**info, "files": [f"{more.name}/{Path(a.path).name}" for a in art[1:]]}
         atomic_write_text(path.with_suffix(".json"), json.dumps({"kind": kind, **info}, indent=2))
         self._projects.manager.store.audit(
             "media.create", project_id=project.id, target=path.name, details={"kind": kind}
         )
-        art = Artifact(path=str(path), kind=kind, size_bytes=len(data), sha256=sha256_file(path))
-        return MediaFile(name=path.stem, kind=kind, path=str(path), info=info), [art], warnings
+        return MediaFile(name=path.stem, kind=kind, path=str(path), info=info), art, warnings
 
     # --- files that exist ------------------------------------------------------------------
 
@@ -168,39 +172,90 @@ class MediaService:
         bin_.mkdir(exist_ok=True)
         target = versioned_path(bin_ / f"{kind} {path.name}")
         path.replace(target)
-        recipe = path.with_suffix(".json")
-        if recipe.is_file():
-            recipe.replace(target.with_suffix(".json"))
+        for suffix in (".json", ".files"):
+            if path.with_suffix(suffix).exists():
+                path.with_suffix(suffix).replace(target.with_suffix(suffix))
 
     # --- making them ------------------------------------------------------------------------
 
     async def sound(self, params: CreateSoundInput) -> Made:
-        recipe = recipe_for(params.preset.value, params.seed, params.settings)
-        samples = await asyncio.to_thread(synth.render, recipe)
-        info = {
-            "preset": params.preset.value, "seed": params.seed, "seconds": round(len(samples) / synth.RATE, 3),
-            "rate": synth.RATE, "loop": recipe.loop, "recipe": synth.as_dict(recipe),
-        }  # fmt: skip
-        name = params.name or params.preset.value
-        return await self._keep("sound", name, synth.to_wav(samples), info)
+        """One file, or as many as there are takes."""
+        name = params.name or params.preset
+        made: Made | None = None
+        for take in range(params.takes):
+            samples, info = await asyncio.to_thread(audio_making.sound, params, take)
+            title = name if params.takes == 1 else f"{name}_{take + 1}"
+            file, art, warnings = await self.keep("sound", title, audio.to_wav(samples), info)
+            made = (made[0], made[1] + art, made[2]) if made else (file, art, warnings)
+        assert made is not None
+        return made
+
+    async def ambience(self, params: CreateAmbienceInput) -> Made:
+        samples, info = await asyncio.to_thread(audio_making.ambience_of, params)
+        name = params.name or params.place or "ambience"
+        return await self.keep("sound", name, audio.to_wav(samples), info)
 
     async def music(self, params: CreateMusicInput) -> Made:
-        samples = await asyncio.to_thread(compose, params)
-        data, seconds = synth.to_wav(samples), len(samples) / synth.RATE
-        info = {
-            **params.model_dump(exclude={"name"}), "seconds": round(seconds, 3), "loop": True,
-            "rate": synth.RATE, "tempo": tempo_of(params),
-        }  # fmt: skip
-        return await self._keep("music", params.name or params.mood, data, info)
+        song = audio_making.arranged(params)
+        more = params.model_dump(mode="json", exclude={"name", "stems", "tempo", "bars"})
+        return await self._song(song, params.name or params.mood, params.stems, more)
+
+    async def song(self, params: ComposeSongInput) -> Made:
+        written = params.model_dump(mode="json", exclude={"name"}, exclude_defaults=True)
+        return await self._song(
+            audio_making.written(params), params.name, params.stems, {"score": written}
+        )
+
+    async def _song(self, song: score.Song, name: str, stems: bool, more: dict[str, Any]) -> Made:
+        mix, parts, info = await asyncio.to_thread(audio_making.played, song)
+        beside = {"score.mid": audio_making.in_midi(song)}
+        if stems:
+            beside |= {f"{part}.wav": audio.to_wav(made) for part, made in parts.items()}
+        return await self.keep("music", name, audio.to_wav(mix), {**more, **info}, beside)
 
     async def sprite(self, params: CreateSpriteInput) -> Made:
         data, facts = await asyncio.to_thread(draw_sprite, params)
         drawing = params.model_dump(include={"palette", "frames", "mirror", "outline"})
-        return await self._keep("sprite", params.name, data, {**facts, "drawing": drawing})
+        return await self.keep("sprite", params.name, data, {**facts, "drawing": drawing})
 
     async def vfx(self, params: CreateVfxInput) -> Made:
         data = await asyncio.to_thread(draw_effect, params)
-        return await self._keep("vfx", params.name or params.effect, data, effect_facts(params))
+        return await self.keep("vfx", params.name or params.effect, data, effect_facts(params))
+
+    async def ui_kit(self, params: CreateUiKitInput) -> Made:
+        data, info, files = await asyncio.to_thread(ui_making.kit, params)
+        return await self.keep("ui", params.name, data, info, files)
+
+    async def ui_screen(self, params: CreateUiScreenInput) -> tuple[Made, ui_making.Design]:
+        it, info, files = await asyncio.to_thread(ui_making.made, params, self.picture)
+        return await self.keep("ui", params.name, draw.png(it.drawn), info, files), it
+
+    def recipe_of_screen(self, name: str) -> dict[str, Any]:
+        """All parts of a screen that was made before, to go on with it."""
+        path = self.find("ui", name).with_suffix(".files") / "screen.json"
+        try:
+            return dict(json.loads(path.read_text(encoding="utf-8")))
+        except (OSError, ValueError) as exc:
+            raise NotFound(f"'{name}' is not a screen.") from exc
+
+    def picture(self, name: str) -> draw.Pixels:
+        """A picture of the project by its name, whatever kind it is. Sheets give their first frame."""
+        kinds: tuple[Kind, ...] = ("picture", "sprite", "vfx", "ui")
+        for kind in kinds:
+            try:
+                path = self.find(kind, name)
+            except NotFound:
+                continue
+            pixels = draw.opened(path)
+            try:
+                info = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
+                return pixels[: int(info["frame_height"]), : int(info["frame_width"])]
+            except (OSError, ValueError, KeyError):
+                return pixels
+        raise NotFound(
+            f"The project has no picture called '{name}'.",
+            hint="forge_list_media shows the names. Use the name without its ending.",
+        )
 
     async def list(self, params: ListMediaInput) -> MediaList:
         project = self._projects.active

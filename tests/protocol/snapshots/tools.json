@@ -1764,6 +1764,335 @@
     },
     "output_schema_sha256": "324ebf263ae2c87642c3eb65d67a627eb3d4ea2b03ac303f2ea4b7fe2bbbcc4e"
   },
+  "forge_compose_song": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Compose a song from notes"
+    },
+    "description": "Plays a score that you write: up to 12 tracks with 31 instruments, sections with notes, chord symbols and drum steps, and the order they come in. Writes a stereo WAV file with its MIDI score, and stems on request.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: When the music needs its own theme: a hero's melody, a jingle, a boss with two phases. Write the melody first, then bass and chords, then drums.\nReturns: The file, its sections with their seconds, loudness, the MIDI file and the stems.",
+    "input_schema": {
+      "$defs": {
+        "SongSection": {
+          "additionalProperties": false,
+          "properties": {
+            "bars": {
+              "default": 4,
+              "description": "Its length.",
+              "maximum": 32,
+              "minimum": 1,
+              "title": "Bars",
+              "type": "integer"
+            },
+            "drums": {
+              "additionalProperties": {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "description": "Drum and its sixteenths: 'x...o...x...o...'. x hit, X hard, o soft, . nothing. Repeats until the section ends.",
+              "propertyNames": {
+                "enum": [
+                  "kick",
+                  "deep_kick",
+                  "soft_kick",
+                  "snare",
+                  "soft_snare",
+                  "clap",
+                  "rim",
+                  "hat",
+                  "open_hat",
+                  "ride",
+                  "crash",
+                  "shaker",
+                  "low_tom",
+                  "tom",
+                  "high_tom",
+                  "taiko",
+                  "conga",
+                  "high_conga",
+                  "cowbell",
+                  "zabumba",
+                  "zabumba_rim",
+                  "iron_triangle",
+                  "iron_triangle_closed",
+                  "surdo",
+                  "tamborim",
+                  "pandeiro"
+                ]
+              },
+              "title": "Drums",
+              "type": "object"
+            },
+            "name": {
+              "description": "Such as verse.",
+              "maxLength": 24,
+              "minLength": 1,
+              "pattern": "^[\\w -]+$",
+              "title": "Name",
+              "type": "string"
+            },
+            "parts": {
+              "description": "Track and notes: 'C4:1 E4:.5 R:.5 [C4 E4]:2 (Am7):4'. A length in beats stays in force until another one. R is a rest, [..] notes together, (..) a chord symbol. ! after a note is louder, ? softer, ~ short. A part shorter than the section repeats.",
+              "patternProperties": {
+                "^[\\w -]+$": {
+                  "maxLength": 4000,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "propertyNames": {
+                "maxLength": 24,
+                "minLength": 1
+              },
+              "title": "Parts",
+              "type": "object"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "title": "SongSection",
+          "type": "object"
+        },
+        "SongTrack": {
+          "additionalProperties": false,
+          "properties": {
+            "instrument": {
+              "description": "Who plays it.",
+              "enum": [
+                "piano",
+                "electric_piano",
+                "organ",
+                "accordion",
+                "harpsichord",
+                "strings",
+                "short_strings",
+                "brass",
+                "flute",
+                "clarinet",
+                "pan_flute",
+                "choir",
+                "harp",
+                "timpani",
+                "guitar",
+                "electric_guitar",
+                "ukulele",
+                "bass",
+                "synth_bass",
+                "sub_bass",
+                "marimba",
+                "kalimba",
+                "bells",
+                "music_box",
+                "steel_drum",
+                "lead",
+                "pad",
+                "pluck_synth",
+                "cowbell_lead",
+                "pulse",
+                "square",
+                "triangle"
+              ],
+              "title": "Instrument",
+              "type": "string"
+            },
+            "name": {
+              "description": "What the sections call it, such as melody.",
+              "maxLength": 24,
+              "minLength": 1,
+              "pattern": "^[\\w -]+$",
+              "title": "Name",
+              "type": "string"
+            },
+            "octave": {
+              "default": 0,
+              "description": "Moves the whole part.",
+              "maximum": 3,
+              "minimum": -3,
+              "title": "Octave",
+              "type": "integer"
+            },
+            "pan": {
+              "default": 0,
+              "description": "-1 left, 1 right.",
+              "maximum": 1,
+              "minimum": -1,
+              "title": "Pan",
+              "type": "number"
+            },
+            "stem": {
+              "default": "melody",
+              "description": "The file it goes to when stems are wanted.",
+              "enum": [
+                "melody",
+                "chords",
+                "bass",
+                "extra"
+              ],
+              "title": "Stem",
+              "type": "string"
+            },
+            "volume": {
+              "default": 1.0,
+              "description": "1 is as loud as the others.",
+              "maximum": 2,
+              "minimum": 0,
+              "title": "Volume",
+              "type": "number"
+            }
+          },
+          "required": [
+            "name",
+            "instrument"
+          ],
+          "title": "SongTrack",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "beats": {
+          "default": 4,
+          "description": "Beats in a bar.",
+          "enum": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "title": "Beats",
+          "type": "integer"
+        },
+        "drums_volume": {
+          "default": 1.0,
+          "description": "Loudness of the drums.",
+          "maximum": 2,
+          "minimum": 0,
+          "title": "Drums Volume",
+          "type": "number"
+        },
+        "human": {
+          "default": 0.5,
+          "description": "Small faults in time, in 1/100 beat.",
+          "maximum": 4,
+          "minimum": 0,
+          "title": "Human",
+          "type": "number"
+        },
+        "loop": {
+          "default": true,
+          "description": "Repeats without a gap; off lets the end ring out.",
+          "title": "Loop",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Name of the file.",
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "order": {
+          "description": "Section names as they are played; without it, once each.",
+          "items": {
+            "maxLength": 24,
+            "minLength": 1,
+            "pattern": "^[\\w -]+$",
+            "type": "string"
+          },
+          "maxItems": 48,
+          "title": "Order",
+          "type": "array"
+        },
+        "sections": {
+          "description": "The parts of the song, each written once.",
+          "items": {
+            "$ref": "#/$defs/SongSection"
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "title": "Sections",
+          "type": "array"
+        },
+        "seed": {
+          "default": 1,
+          "description": "Changes the small faults only.",
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "space": {
+          "default": "studio",
+          "description": "The room.",
+          "enum": [
+            "dry",
+            "room",
+            "studio",
+            "hall",
+            "cathedral",
+            "cave",
+            "outside"
+          ],
+          "title": "Space",
+          "type": "string"
+        },
+        "space_amount": {
+          "default": 0.2,
+          "description": "How much of the room.",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Space Amount",
+          "type": "number"
+        },
+        "stems": {
+          "default": false,
+          "description": "Also a file for each stem.",
+          "title": "Stems",
+          "type": "boolean"
+        },
+        "swing": {
+          "default": 0,
+          "description": "0 straight, 1 like triplets.",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Swing",
+          "type": "number"
+        },
+        "tempo": {
+          "description": "Beats per minute.",
+          "maximum": 240,
+          "minimum": 40,
+          "title": "Tempo",
+          "type": "integer"
+        },
+        "tracks": {
+          "description": "The players, without the drums.",
+          "items": {
+            "$ref": "#/$defs/SongTrack"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Tracks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "tempo",
+        "tracks",
+        "sections"
+      ],
+      "title": "ComposeSongInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "b802ab62baae7a37016287abaa795886586a91a380a23c54931bd342346d4a7d"
+  },
   "forge_create_3d_object": {
     "annotations": {
       "destructive_hint": false,
@@ -1998,6 +2327,110 @@
       "type": "object"
     },
     "output_schema_sha256": "8ce296ce5d209f8d5486bdde7207d18f7f20cf45e5a796948fe3fab4d0bfc54f"
+  },
+  "forge_create_ambience": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Create a background sound"
+    },
+    "description": "Makes the sound of a place as a stereo WAV file that repeats without a gap: forest, jungle, night, storm, beach, river, cave, dungeon, campfire, spaceship, city, desert or swamp, or a mixture of your own from wind, leaves, rain, thunder, sea, river, fire, birds, crickets, drips, a deep hum, machines and traffic.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For what is heard under a level the whole time. Keep it quieter than music and effects.\nReturns: The file, its length and what is mixed in it.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "elements": {
+          "additionalProperties": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "description": "Changes to the place, or a mixture of its own: wind, leaves, rain, thunder, sea, river, fire, birds, crickets, drips, deep, machines, city, each with its loudness from 0 to 1.",
+          "propertyNames": {
+            "enum": [
+              "wind",
+              "leaves",
+              "rain",
+              "thunder",
+              "sea",
+              "river",
+              "fire",
+              "birds",
+              "crickets",
+              "drips",
+              "deep",
+              "machines",
+              "city"
+            ]
+          },
+          "title": "Elements",
+          "type": "object"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name of the file.",
+          "title": "Name"
+        },
+        "place": {
+          "anyOf": [
+            {
+              "enum": [
+                "forest",
+                "jungle",
+                "night",
+                "storm",
+                "beach",
+                "river",
+                "cave",
+                "dungeon",
+                "campfire",
+                "spaceship",
+                "city",
+                "desert",
+                "swamp"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A mixture that is ready.",
+          "title": "Place"
+        },
+        "seconds": {
+          "default": 24,
+          "description": "Length of the loop.",
+          "maximum": 60,
+          "minimum": 6,
+          "title": "Seconds",
+          "type": "integer"
+        },
+        "seed": {
+          "default": 1,
+          "description": "Another number, other birds and drops.",
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Seed",
+          "type": "integer"
+        }
+      },
+      "title": "CreateAmbienceInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "b802ab62baae7a37016287abaa795886586a91a380a23c54931bd342346d4a7d"
   },
   "forge_create_character": {
     "annotations": {
@@ -2266,17 +2699,20 @@
       "read_only_hint": false,
       "title": "Create background music"
     },
-    "description": "Composes a short tune that loops without a gap, with chords, bass, melody and drums in a chiptune style, and writes it as a WAV file. Mood, key, tempo, length and seed can be chosen.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For the background of a level or a menu. Try two or three seeds and let the person choose.\nReturns: The file, its length and what it was composed from.",
+    "description": "Composes and plays a tune by rules, with chords, bass, melody and drums, and writes it as a stereo WAV file with its MIDI score. 15 moods (adventure, battle, boss, shop, horror, victory and more) meet 13 styles (chiptune, orchestral, lofi, synthwave, ambient, rock, folk, forro, samba, phonk, house, piano, music box). As a loop or a whole piece; stems on request.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For the background of a level or a menu, quickly. Try two or three seeds and let the person choose. For a melody of your own use forge_compose_song.\nReturns: The file, its sections with their seconds, instruments, loudness, the MIDI file and the stems.",
     "input_schema": {
       "additionalProperties": false,
       "properties": {
         "bars": {
           "default": 8,
-          "description": "Length of the loop in bars.",
+          "description": "Length in bars. 4 only as a loop, 48 only as a full piece.",
           "enum": [
             4,
             8,
-            16
+            16,
+            24,
+            32,
+            48
           ],
           "title": "Bars",
           "type": "integer"
@@ -2286,6 +2722,16 @@
           "description": "With drums.",
           "title": "Drums",
           "type": "boolean"
+        },
+        "form": {
+          "default": "loop",
+          "description": "loop repeats without a gap; full has a beginning and an end.",
+          "enum": [
+            "loop",
+            "full"
+          ],
+          "title": "Form",
+          "type": "string"
         },
         "key": {
           "default": "C",
@@ -2308,14 +2754,23 @@
           "type": "string"
         },
         "mood": {
-          "description": "Sets scale, tempo, chords and instruments.",
+          "description": "Sets scale, chords, tempo and how much happens.",
           "enum": [
             "adventure",
+            "heroic",
             "happy",
             "calm",
             "battle",
+            "boss",
             "mystery",
-            "sad"
+            "horror",
+            "sad",
+            "victory",
+            "shop",
+            "village",
+            "puzzle",
+            "party",
+            "chase"
           ],
           "title": "Mood",
           "type": "string"
@@ -2343,6 +2798,40 @@
           "title": "Seed",
           "type": "integer"
         },
+        "stems": {
+          "default": false,
+          "description": "Also a file each for melody, chords, bass and drums, to fade them in the game.",
+          "title": "Stems",
+          "type": "boolean"
+        },
+        "style": {
+          "anyOf": [
+            {
+              "enum": [
+                "chiptune",
+                "orchestral",
+                "lofi",
+                "synthwave",
+                "ambient",
+                "rock",
+                "folk",
+                "forro",
+                "samba",
+                "phonk",
+                "house",
+                "piano",
+                "music_box"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Sets instruments, groove and room. Without it, one that suits the mood.",
+          "title": "Style"
+        },
         "tempo": {
           "anyOf": [
             {
@@ -2365,7 +2854,7 @@
       "title": "CreateMusicInput",
       "type": "object"
     },
-    "output_schema_sha256": "e3598dfb08b0fec334c313e4b595c740d009c1d5bb30a6fc2834b8a51d48a9db"
+    "output_schema_sha256": "b802ab62baae7a37016287abaa795886586a91a380a23c54931bd342346d4a7d"
   },
   "forge_create_pbr_material": {
     "annotations": {
@@ -3002,66 +3491,21 @@
       "read_only_hint": false,
       "title": "Create a sound effect"
     },
-    "description": "Synthesizes a game sound as a 16-bit WAV file from a preset (coin, jump, laser, explosion, hit, magic, footstep, rain and more), a seed that varies it, and optional fine settings. Same input, same sound.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For retro and stylised effects. It is a synthesizer: it makes no voices and no recordings of real things.\nReturns: The file, its length and the full recipe.",
+    "description": "Synthesizes a game sound as a 16-bit WAV file from one of 65 presets for interfaces, rewards, movement, fighting, magic, the world, creatures and machines. A seed varies it, fine settings change it, more layers go on top, a room can be put around it, and several takes that differ a little can be made at once.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For stylised effects. It is a synthesizer: it makes no speech and no recordings of real things. Use forge_create_ambience for rain, forests and other backgrounds.\nReturns: The file, its length, measured loudness and peak, and the recipe.",
     "input_schema": {
       "$defs": {
-        "SoundNote": {
+        "SoundLayer": {
           "additionalProperties": false,
+          "description": "One more sound on top. Begins as a plain tone.",
           "properties": {
             "at": {
-              "description": "Second at which the pitch jumps.",
-              "maximum": 20,
+              "default": 0,
+              "description": "Seconds after the start.",
+              "maximum": 10,
               "minimum": 0,
               "title": "At",
               "type": "number"
             },
-            "semitones": {
-              "description": "Jump away from the first pitch.",
-              "maximum": 48,
-              "minimum": -48,
-              "title": "Semitones",
-              "type": "number"
-            }
-          },
-          "required": [
-            "at",
-            "semitones"
-          ],
-          "title": "SoundNote",
-          "type": "object"
-        },
-        "SoundPreset": {
-          "enum": [
-            "coin",
-            "jump",
-            "laser",
-            "explosion",
-            "hit",
-            "hurt",
-            "powerup",
-            "click",
-            "blip",
-            "whoosh",
-            "sword",
-            "footstep",
-            "door",
-            "magic",
-            "heal",
-            "drop",
-            "alarm",
-            "win",
-            "lose",
-            "engine",
-            "rain",
-            "wind"
-          ],
-          "title": "SoundPreset",
-          "type": "string"
-        },
-        "SoundSettings": {
-          "additionalProperties": false,
-          "description": "Changes to the preset. What is left out stays as it is.",
-          "properties": {
             "attack": {
               "anyOf": [
                 {
@@ -3091,6 +3535,21 @@
               "default": null,
               "description": "Old-computer roughness; 0 is off.",
               "title": "Crush"
+            },
+            "detune": {
+              "anyOf": [
+                {
+                  "maximum": 2,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Semitones between the voices.",
+              "title": "Detune"
             },
             "drive": {
               "anyOf": [
@@ -3166,6 +3625,546 @@
               "default": null,
               "description": "Seconds between repeats.",
               "title": "Echo Time"
+            },
+            "fm_depth": {
+              "anyOf": [
+                {
+                  "maximum": 12,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Of the wave fm: brightness.",
+              "title": "Fm Depth"
+            },
+            "fm_ratio": {
+              "anyOf": [
+                {
+                  "maximum": 12,
+                  "minimum": 0.25,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Of the wave fm: 1 warm, 1.41 metallic, 3.5 bell.",
+              "title": "Fm Ratio"
+            },
+            "highpass": {
+              "anyOf": [
+                {
+                  "maximum": 12000,
+                  "minimum": 20,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Hertz; higher is thinner.",
+              "title": "Highpass"
+            },
+            "hold": {
+              "anyOf": [
+                {
+                  "maximum": 10,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Seconds at full volume.",
+              "title": "Hold"
+            },
+            "level": {
+              "default": 0.7,
+              "description": "Loudness beside the other layers.",
+              "maximum": 2,
+              "minimum": 0,
+              "title": "Level",
+              "type": "number"
+            },
+            "loop": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Make the end run into the start.",
+              "title": "Loop"
+            },
+            "lowpass": {
+              "anyOf": [
+                {
+                  "maximum": 20000,
+                  "minimum": 40,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Hertz; lower is duller.",
+              "title": "Lowpass"
+            },
+            "lowpass_end": {
+              "anyOf": [
+                {
+                  "maximum": 20000,
+                  "minimum": 40,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Lowpass at the end.",
+              "title": "Lowpass End"
+            },
+            "noise": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Share of noise mixed in.",
+              "title": "Noise"
+            },
+            "notes": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/$defs/SoundNote"
+                  },
+                  "maxItems": 32,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Pitch jumps, for a little tune.",
+              "title": "Notes"
+            },
+            "pan": {
+              "default": 0,
+              "description": "-1 left, 1 right.",
+              "maximum": 1,
+              "minimum": -1,
+              "title": "Pan",
+              "type": "number"
+            },
+            "pitch": {
+              "anyOf": [
+                {
+                  "maximum": 12000,
+                  "minimum": 20,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Hertz at the start.",
+              "title": "Pitch"
+            },
+            "punch": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Extra volume at the start.",
+              "title": "Punch"
+            },
+            "release": {
+              "anyOf": [
+                {
+                  "maximum": 5,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Seconds of fading out.",
+              "title": "Release"
+            },
+            "resonance": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "A whistle at the lowpass.",
+              "title": "Resonance"
+            },
+            "slide": {
+              "anyOf": [
+                {
+                  "maximum": 72,
+                  "minimum": -72,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Semitones until the end.",
+              "title": "Slide"
+            },
+            "sub": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Share of a tone an octave lower.",
+              "title": "Sub"
+            },
+            "tremolo": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Volume wobble.",
+              "title": "Tremolo"
+            },
+            "tremolo_speed": {
+              "anyOf": [
+                {
+                  "maximum": 60,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Wobbles per second.",
+              "title": "Tremolo Speed"
+            },
+            "unison": {
+              "anyOf": [
+                {
+                  "maximum": 7,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Voices side by side; wider.",
+              "title": "Unison"
+            },
+            "vibrato": {
+              "anyOf": [
+                {
+                  "maximum": 12,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Pitch wobble in semitones.",
+              "title": "Vibrato"
+            },
+            "vibrato_speed": {
+              "anyOf": [
+                {
+                  "maximum": 60,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Wobbles per second.",
+              "title": "Vibrato Speed"
+            },
+            "volume": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Loudest point, 1 is full scale.",
+              "title": "Volume"
+            },
+            "wave": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "sine",
+                    "triangle",
+                    "square",
+                    "sawtooth",
+                    "noise",
+                    "pink",
+                    "brown",
+                    "fm",
+                    "pluck",
+                    "metal",
+                    "throat"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Basic sound.",
+              "title": "Wave"
+            }
+          },
+          "title": "SoundLayer",
+          "type": "object"
+        },
+        "SoundNote": {
+          "additionalProperties": false,
+          "properties": {
+            "at": {
+              "description": "Second at which the pitch jumps.",
+              "maximum": 20,
+              "minimum": 0,
+              "title": "At",
+              "type": "number"
+            },
+            "semitones": {
+              "description": "Jump away from the first pitch.",
+              "maximum": 48,
+              "minimum": -48,
+              "title": "Semitones",
+              "type": "number"
+            }
+          },
+          "required": [
+            "at",
+            "semitones"
+          ],
+          "title": "SoundNote",
+          "type": "object"
+        },
+        "SoundSettings": {
+          "additionalProperties": false,
+          "description": "Changes to the preset. What is left out stays as it is.",
+          "properties": {
+            "attack": {
+              "anyOf": [
+                {
+                  "maximum": 5,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Seconds to full volume.",
+              "title": "Attack"
+            },
+            "crush": {
+              "anyOf": [
+                {
+                  "maximum": 12,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Old-computer roughness; 0 is off.",
+              "title": "Crush"
+            },
+            "detune": {
+              "anyOf": [
+                {
+                  "maximum": 2,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Semitones between the voices.",
+              "title": "Detune"
+            },
+            "drive": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Distortion.",
+              "title": "Drive"
+            },
+            "duty": {
+              "anyOf": [
+                {
+                  "maximum": 0.95,
+                  "minimum": 0.05,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Width of the square wave.",
+              "title": "Duty"
+            },
+            "duty_slide": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": -1,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Change of the width.",
+              "title": "Duty Slide"
+            },
+            "echo": {
+              "anyOf": [
+                {
+                  "maximum": 0.9,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Volume of each repeat.",
+              "title": "Echo"
+            },
+            "echo_time": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0.01,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Seconds between repeats.",
+              "title": "Echo Time"
+            },
+            "fm_depth": {
+              "anyOf": [
+                {
+                  "maximum": 12,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Of the wave fm: brightness.",
+              "title": "Fm Depth"
+            },
+            "fm_ratio": {
+              "anyOf": [
+                {
+                  "maximum": 12,
+                  "minimum": 0.25,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Of the wave fm: 1 warm, 1.41 metallic, 3.5 bell.",
+              "title": "Fm Ratio"
             },
             "highpass": {
               "anyOf": [
@@ -3317,6 +4316,21 @@
               "description": "Seconds of fading out.",
               "title": "Release"
             },
+            "resonance": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "A whistle at the lowpass.",
+              "title": "Resonance"
+            },
             "slide": {
               "anyOf": [
                 {
@@ -3331,6 +4345,21 @@
               "default": null,
               "description": "Semitones until the end.",
               "title": "Slide"
+            },
+            "sub": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Share of a tone an octave lower.",
+              "title": "Sub"
             },
             "tremolo": {
               "anyOf": [
@@ -3361,6 +4390,21 @@
               "default": null,
               "description": "Wobbles per second.",
               "title": "Tremolo Speed"
+            },
+            "unison": {
+              "anyOf": [
+                {
+                  "maximum": 7,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Voices side by side; wider.",
+              "title": "Unison"
             },
             "vibrato": {
               "anyOf": [
@@ -3415,7 +4459,13 @@
                     "triangle",
                     "square",
                     "sawtooth",
-                    "noise"
+                    "noise",
+                    "pink",
+                    "brown",
+                    "fm",
+                    "pluck",
+                    "metal",
+                    "throat"
                   ],
                   "type": "string"
                 },
@@ -3434,6 +4484,15 @@
       },
       "additionalProperties": false,
       "properties": {
+        "layers": {
+          "description": "More sounds on top, such as a low boom or a sparkle.",
+          "items": {
+            "$ref": "#/$defs/SoundLayer"
+          },
+          "maxItems": 8,
+          "title": "Layers",
+          "type": "array"
+        },
         "name": {
           "anyOf": [
             {
@@ -3450,8 +4509,76 @@
           "title": "Name"
         },
         "preset": {
-          "$ref": "#/$defs/SoundPreset",
-          "description": "The kind of sound to start from."
+          "description": "The kind of sound to start from.",
+          "enum": [
+            "click",
+            "hover",
+            "blip",
+            "confirm",
+            "cancel",
+            "error",
+            "notification",
+            "open_menu",
+            "close_menu",
+            "tick",
+            "coin",
+            "gem",
+            "powerup",
+            "level_up",
+            "purchase",
+            "chest_open",
+            "win",
+            "lose",
+            "jump",
+            "land",
+            "dash",
+            "whoosh",
+            "footstep",
+            "footstep_grass",
+            "footstep_wood",
+            "footstep_metal",
+            "footstep_snow",
+            "splash",
+            "hit",
+            "heavy_hit",
+            "critical",
+            "hurt",
+            "sword",
+            "sword_hit",
+            "shield_block",
+            "bow",
+            "arrow_hit",
+            "gunshot",
+            "laser",
+            "explosion",
+            "magic",
+            "heal",
+            "fire_spell",
+            "ice_spell",
+            "lightning_spell",
+            "teleport",
+            "shield_up",
+            "drop",
+            "door",
+            "gate",
+            "lever",
+            "key",
+            "bell",
+            "glass_break",
+            "wood_break",
+            "stone_break",
+            "thunder",
+            "roar",
+            "growl",
+            "slime",
+            "chirp",
+            "alarm",
+            "engine",
+            "rain",
+            "wind"
+          ],
+          "title": "Preset",
+          "type": "string"
         },
         "seed": {
           "default": 1,
@@ -3463,7 +4590,58 @@
         },
         "settings": {
           "$ref": "#/$defs/SoundSettings",
-          "description": "Fine changes to the preset."
+          "description": "Fine changes to the preset's main voice. pitch moves all of its voices."
+        },
+        "space": {
+          "anyOf": [
+            {
+              "enum": [
+                "dry",
+                "room",
+                "studio",
+                "hall",
+                "cathedral",
+                "cave",
+                "outside"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The room it is heard in; dry is none.",
+          "title": "Space"
+        },
+        "space_amount": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How much of the room.",
+          "title": "Space Amount"
+        },
+        "stereo": {
+          "default": false,
+          "description": "Two channels. Leave it off for sounds that a game places in 3D.",
+          "title": "Stereo",
+          "type": "boolean"
+        },
+        "takes": {
+          "default": 1,
+          "description": "Files that differ a little, so that steps and hits do not repeat exactly.",
+          "maximum": 8,
+          "minimum": 1,
+          "title": "Takes",
+          "type": "integer"
         }
       },
       "required": [
@@ -3472,7 +4650,7 @@
       "title": "CreateSoundInput",
       "type": "object"
     },
-    "output_schema_sha256": "e3598dfb08b0fec334c313e4b595c740d009c1d5bb30a6fc2834b8a51d48a9db"
+    "output_schema_sha256": "b802ab62baae7a37016287abaa795886586a91a380a23c54931bd342346d4a7d"
   },
   "forge_create_sprite": {
     "annotations": {
@@ -3585,7 +4763,7 @@
       "title": "CreateSpriteInput",
       "type": "object"
     },
-    "output_schema_sha256": "e3598dfb08b0fec334c313e4b595c740d009c1d5bb30a6fc2834b8a51d48a9db"
+    "output_schema_sha256": "b802ab62baae7a37016287abaa795886586a91a380a23c54931bd342346d4a7d"
   },
   "forge_create_terrain": {
     "annotations": {
@@ -3663,6 +4841,628 @@
       "type": "object"
     },
     "output_schema_sha256": "e047bc1097cb3b5a2001b47888d5a76936cc72a6116b8bc69c85abc7ddc06202"
+  },
+  "forge_create_ui_kit": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Create an interface kit"
+    },
+    "description": "Draws all parts of a game's interface in one style: buttons in four colours with normal, hover, pressed and disabled states, windows, headers, cards, slots, bars, tabs, switches, fields, badges and 50 icons. Parts are PNG files with their 9-slice borders in kit.json, so that an engine stretches the middle and not the corners. Styles: cartoon, fantasy, scifi, pixel, minimal, wood and spooky, each with your own colours if you like.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: Once for a game, before its screens, so that they all look alike.\nReturns: An overview picture, the folder with the parts, and the contrast of text on them.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "colors": {
+          "additionalProperties": {
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "type": "string"
+          },
+          "description": "Own colours in place of the style's: panel (windows), ink (text on them), primary (the main button), secondary, accent (what is selected), outline, good, danger, page (behind it in previews).",
+          "propertyNames": {
+            "enum": [
+              "panel",
+              "ink",
+              "primary",
+              "secondary",
+              "accent",
+              "outline",
+              "good",
+              "danger",
+              "page"
+            ]
+          },
+          "title": "Colors",
+          "type": "object"
+        },
+        "name": {
+          "description": "Name of the kit.",
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "scale": {
+          "default": 2,
+          "description": "Pixels for each unit; 2 is right for phones.",
+          "enum": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "title": "Scale",
+          "type": "integer"
+        },
+        "style": {
+          "default": "cartoon",
+          "description": "How it looks.",
+          "enum": [
+            "cartoon",
+            "fantasy",
+            "scifi",
+            "pixel",
+            "minimal",
+            "wood",
+            "spooky"
+          ],
+          "title": "Style",
+          "type": "string"
+        },
+        "title": {
+          "default": "Inventory",
+          "description": "Title in the overview picture.",
+          "maxLength": 24,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "CreateUiKitInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "662af267a00f78ef77104a023b9b944e82b4acf29ae8fd4b8e495f95211f6c39"
+  },
+  "forge_create_ui_screen": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Create an interface screen"
+    },
+    "description": "Lays out a whole screen for a phone, tablet or computer and draws it. Start from a template (main_menu, hud, inventory, shop, settings, quests, leaderboard, reward, dialog, loading) and change parts of it by their id, or describe all parts yourself. It measures what people stumble over: things too small for a finger, too close or on top of each other, off the safe area, text that is cut, too small or hard to read, more than one main action. It writes a Roblox module (Luau, builds everything with Instance.new and adapts to the screen), a web page, and screen.json with all parts.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For every screen of a game. Read the findings, change the parts and make it again until nothing is wrong.\nReturns: A preview, the findings with the id of each part, and the place and size of every part.",
+    "input_schema": {
+      "$defs": {
+        "UiPart": {
+          "additionalProperties": false,
+          "description": "One part of a screen. Sizes are units of the device; 44 are as wide as a fingertip.",
+          "properties": {
+            "align": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "start",
+                    "center",
+                    "end",
+                    "stretch"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Across the direction of a row or column; for text, where the lines stand.",
+              "title": "Align"
+            },
+            "badge": {
+              "default": "",
+              "description": "Small mark on its corner, such as a count.",
+              "maxLength": 8,
+              "title": "Badge",
+              "type": "string"
+            },
+            "close": {
+              "default": true,
+              "description": "A window has a button that closes it, with the id 'close'.",
+              "title": "Close",
+              "type": "boolean"
+            },
+            "color": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "panel",
+                    "ink",
+                    "primary",
+                    "secondary",
+                    "accent",
+                    "outline",
+                    "good",
+                    "danger",
+                    "page"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "A colour of the style by its role, or your own.",
+              "title": "Color"
+            },
+            "columns": {
+              "default": 4,
+              "description": "For a grid.",
+              "maximum": 12,
+              "minimum": 1,
+              "title": "Columns",
+              "type": "integer"
+            },
+            "gap": {
+              "default": 10,
+              "description": "Space between the parts in it.",
+              "maximum": 200,
+              "minimum": 0,
+              "title": "Gap",
+              "type": "number"
+            },
+            "height": {
+              "anyOf": [
+                {
+                  "maximum": 4000,
+                  "minimum": 1,
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "fit",
+                    "fill"
+                  ],
+                  "type": "string"
+                }
+              ],
+              "default": "fit",
+              "description": "The same for the height.",
+              "title": "Height"
+            },
+            "icon": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "close",
+                    "check",
+                    "plus",
+                    "minus",
+                    "arrow_left",
+                    "arrow_right",
+                    "arrow_up",
+                    "arrow_down",
+                    "play",
+                    "pause",
+                    "menu",
+                    "settings",
+                    "home",
+                    "heart",
+                    "star",
+                    "coin",
+                    "gem",
+                    "lock",
+                    "unlock",
+                    "bag",
+                    "cart",
+                    "sword",
+                    "shield",
+                    "trophy",
+                    "gift",
+                    "clock",
+                    "bolt",
+                    "search",
+                    "sound_on",
+                    "sound_off",
+                    "music",
+                    "person",
+                    "friends",
+                    "map",
+                    "quest",
+                    "egg",
+                    "paw",
+                    "trash",
+                    "edit",
+                    "info",
+                    "warning",
+                    "sparkles",
+                    "skull",
+                    "potion",
+                    "leaf",
+                    "fire",
+                    "chat",
+                    "crown",
+                    "bell",
+                    "camera"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Icon on a button, a slot or a picture.",
+              "title": "Icon"
+            },
+            "id": {
+              "description": "Its name in the code, such as buy_button.",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,39}$",
+              "title": "Id",
+              "type": "string"
+            },
+            "inside": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z][A-Za-z0-9_]{0,39}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Id of the part that holds it. Empty: the screen, which is a stack.",
+              "title": "Inside"
+            },
+            "items": {
+              "description": "Names of the tabs.",
+              "items": {
+                "maxLength": 40,
+                "type": "string"
+              },
+              "maxItems": 8,
+              "title": "Items",
+              "type": "array"
+            },
+            "justify": {
+              "default": "start",
+              "description": "Along the direction of a row or column.",
+              "enum": [
+                "start",
+                "center",
+                "end",
+                "between"
+              ],
+              "title": "Justify",
+              "type": "string"
+            },
+            "kind": {
+              "description": "stack puts parts on a corner, a side or the middle; row, column and grid put them after each other; window has a title and a close button; card is a plain box. The others hold nothing.",
+              "enum": [
+                "stack",
+                "row",
+                "column",
+                "grid",
+                "window",
+                "card",
+                "text",
+                "title",
+                "button",
+                "icon",
+                "slot",
+                "bar",
+                "toggle",
+                "check",
+                "field",
+                "tabs",
+                "badge",
+                "line",
+                "space",
+                "picture"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "opacity": {
+              "default": 1.0,
+              "description": "1 is solid.",
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Opacity",
+              "type": "number"
+            },
+            "padding": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Free space inside of it.",
+              "title": "Padding"
+            },
+            "picture": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "A sprite, picture or effect of the project to show, by its name.",
+              "title": "Picture"
+            },
+            "place": {
+              "default": "center",
+              "description": "Where it stands in a stack.",
+              "enum": [
+                "top_left",
+                "top",
+                "top_right",
+                "left",
+                "center",
+                "right",
+                "bottom_left",
+                "bottom",
+                "bottom_right"
+              ],
+              "title": "Place",
+              "type": "string"
+            },
+            "scroll": {
+              "default": false,
+              "description": "A column or grid that people scroll.",
+              "title": "Scroll",
+              "type": "boolean"
+            },
+            "size": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 6,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Size of its letters, or of an icon.",
+              "title": "Size"
+            },
+            "state": {
+              "default": "normal",
+              "description": "How it is shown.",
+              "enum": [
+                "normal",
+                "hover",
+                "pressed",
+                "disabled",
+                "selected"
+              ],
+              "title": "State",
+              "type": "string"
+            },
+            "text": {
+              "default": "",
+              "description": "Words on it, the title of a window, or the hint in a field.",
+              "maxLength": 400,
+              "title": "Text",
+              "type": "string"
+            },
+            "value": {
+              "default": 0,
+              "description": "Bar from 0 to 1, switch 0 or 1, or the number of the open tab.",
+              "maximum": 20,
+              "minimum": 0,
+              "title": "Value",
+              "type": "number"
+            },
+            "width": {
+              "anyOf": [
+                {
+                  "maximum": 4000,
+                  "minimum": 1,
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "fit",
+                    "fill"
+                  ],
+                  "type": "string"
+                }
+              ],
+              "default": "fit",
+              "description": "Units, 'fit' for as wide as needed, 'fill' for all or an equal share.",
+              "title": "Width"
+            },
+            "x": {
+              "default": 0,
+              "description": "Moves it right from that place.",
+              "maximum": 2000,
+              "minimum": -2000,
+              "title": "X",
+              "type": "number"
+            },
+            "y": {
+              "default": 0,
+              "description": "Moves it down from that place.",
+              "maximum": 2000,
+              "minimum": -2000,
+              "title": "Y",
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "kind"
+          ],
+          "title": "UiPart",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "backdrop": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A picture of the project behind it in the preview.",
+          "title": "Backdrop"
+        },
+        "colors": {
+          "additionalProperties": {
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "type": "string"
+          },
+          "description": "Own colours in place of the style's: panel (windows), ink (text on them), primary (the main button), secondary, accent (what is selected), outline, good, danger, page (behind it in previews).",
+          "propertyNames": {
+            "enum": [
+              "panel",
+              "ink",
+              "primary",
+              "secondary",
+              "accent",
+              "outline",
+              "good",
+              "danger",
+              "page"
+            ]
+          },
+          "title": "Colors",
+          "type": "object"
+        },
+        "device": {
+          "default": "phone_landscape",
+          "description": "The screen it is designed for.",
+          "enum": [
+            "phone_landscape",
+            "phone_portrait",
+            "tablet",
+            "desktop"
+          ],
+          "title": "Device",
+          "type": "string"
+        },
+        "language": {
+          "default": "en",
+          "description": "Language of the template's words.",
+          "enum": [
+            "en",
+            "pt"
+          ],
+          "title": "Language",
+          "type": "string"
+        },
+        "name": {
+          "description": "Name of the screen.",
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "parts": {
+          "description": "The whole screen, or with a template only what is different: a part with an id of the template replaces that part, a new id is added.",
+          "items": {
+            "$ref": "#/$defs/UiPart"
+          },
+          "maxItems": 200,
+          "title": "Parts",
+          "type": "array"
+        },
+        "remove": {
+          "description": "Parts of the template to leave out, with everything in them.",
+          "items": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,39}$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Remove",
+          "type": "array"
+        },
+        "style": {
+          "default": "cartoon",
+          "description": "How it looks; the same styles as forge_create_ui_kit.",
+          "enum": [
+            "cartoon",
+            "fantasy",
+            "scifi",
+            "pixel",
+            "minimal",
+            "wood",
+            "spooky"
+          ],
+          "title": "Style",
+          "type": "string"
+        },
+        "template": {
+          "anyOf": [
+            {
+              "enum": [
+                "main_menu",
+                "hud",
+                "inventory",
+                "shop",
+                "settings",
+                "quests",
+                "leaderboard",
+                "reward",
+                "dialog",
+                "loading"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A ready screen to start from. Leave it out to give your own parts.",
+          "title": "Template"
+        },
+        "texts": {
+          "description": "Other words for parts of the template, by id.",
+          "patternProperties": {
+            "^[A-Za-z][A-Za-z0-9_]{0,39}$": {
+              "maxLength": 400,
+              "type": "string"
+            }
+          },
+          "title": "Texts",
+          "type": "object"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "CreateUiScreenInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "32e70b994f66c0f325a017227768f04c8f3bbcd4c63ac368a05c98fcd7c5ac97"
   },
   "forge_create_vfx": {
     "annotations": {
@@ -3779,7 +5579,7 @@
       "title": "CreateVfxInput",
       "type": "object"
     },
-    "output_schema_sha256": "e3598dfb08b0fec334c313e4b595c740d009c1d5bb30a6fc2834b8a51d48a9db"
+    "output_schema_sha256": "b802ab62baae7a37016287abaa795886586a91a380a23c54931bd342346d4a7d"
   },
   "forge_delete_object": {
     "annotations": {
@@ -4993,7 +6793,7 @@
       "read_only_hint": true,
       "title": "List sounds and pictures"
     },
-    "description": "Lists the sounds, music, sprites and effect sheets of the open project, newest first, with their recipes.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To find a file again or to change an earlier one: repeat its recipe with other values.\nReturns: Files with name, kind, path and recipe.",
+    "description": "Lists the sounds, music, sprites, effect sheets, interface parts, pictures and videos of the open project, newest first, with their recipes.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: To find a file again or to change an earlier one: repeat its recipe with other values.\nReturns: Files with name, kind, path and recipe.",
     "input_schema": {
       "additionalProperties": false,
       "properties": {
@@ -5004,7 +6804,10 @@
                 "sound",
                 "music",
                 "sprite",
-                "vfx"
+                "vfx",
+                "ui",
+                "picture",
+                "video"
               ],
               "type": "string"
             },
@@ -5020,7 +6823,7 @@
       "title": "ListMediaInput",
       "type": "object"
     },
-    "output_schema_sha256": "366f1f42ac2bb83e49af2d41fab0e61d9ffc10e2d5745e6eacadc96fdcb935b3"
+    "output_schema_sha256": "b2d26a80d2eaf9230606cb0892160f29485fe646add2acfd26d250ba605f084e"
   },
   "forge_list_projects": {
     "annotations": {

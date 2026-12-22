@@ -6,6 +6,8 @@ import ast
 import re
 from pathlib import Path
 
+from forge_studio.media.sounds import SOUNDS
+from forge_studio.media.uikit import LOOKS, readability
 from forge_studio.studio import server
 from forge_studio.studio.desk import code_tools, skill_tool, vault_tools
 from forge_studio.studio.providers import PROVIDERS
@@ -52,6 +54,10 @@ def test_every_word_of_a_tool_form_has_a_translation() -> None:
             read(tool.input_model.model_json_schema())
     spoken = {w.replace("_", " ") for w in words}
     missing = {w for w in spoken - _portuguese() if len(w) > 2 and w not in SAME_WORDS}
+    groups = {s.group for s in SOUNDS.values()} | {
+        k.replace("_", " ") for k in readability(LOOKS["wood"])
+    }
+    assert groups - _portuguese() == set()
     assert missing == set()
     assert titles - _portuguese() == set()
 

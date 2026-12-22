@@ -32,7 +32,7 @@ KEPT = ("SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "TEMP", "TMP", "USERPR
         "LOCALAPPDATA", "APPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMDATA", "USERNAME",
         "FORGE_BLENDER_PATH")  # fmt: skip
 SYSTEM_PATH = r"C:\Windows\System32;C:\Windows" if sys.platform == "win32" else "/usr/bin:/bin"
-FEWEST_TOOLS = 74
+FEWEST_TOOLS = 78
 PRIVATE = [
     re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----\s+[A-Za-z0-9+/]{40}"),
     re.compile(rb"sk-ant-api\d\d-[A-Za-z0-9_-]{20}"),

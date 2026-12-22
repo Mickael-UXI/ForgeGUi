@@ -32,7 +32,7 @@ hidden = [
 ]  # fmt: skip
 if WINDOWS:
     hidden += ["webview.platforms.winforms", "webview.platforms.edgechromium", "clr"]
-left_out = ["bpy", "numpy", "tkinter", "pytest", "IPython", "matplotlib", "PIL", "blender_runtime",
+left_out = ["bpy", "tkinter", "pytest", "IPython", "matplotlib", "blender_runtime",
             "hypothesis", "mypy", "Cython", "setuptools"]
 
 

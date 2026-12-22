@@ -2,7 +2,7 @@
 
 # Tool reference
 
-74 tools. Names follow `forge_<verb>_<noun>`. Click a tool for parameters, an example and the result shape.
+78 tools. Names follow `forge_<verb>_<noun>`. Click a tool for parameters, an example and the result shape.
 
 ## Discovery
 
@@ -106,11 +106,15 @@
 
 | Tool | What it does | Engine | Read-only |
 |---|---|---|---|
-| [`forge_create_music`](forge_create_music.md) | Composes a short tune that loops without a gap, with chords, bass, melody and drums in a chiptune style, and writes it as a WAV file. Mood, key, tempo, length and seed can be chosen. | procedural | no |
-| [`forge_create_sound`](forge_create_sound.md) | Synthesizes a game sound as a 16-bit WAV file from a preset (coin, jump, laser, explosion, hit, magic, footstep, rain and more), a seed that varies it, and optional fine settings. Same input, same sound. | procedural | no |
+| [`forge_compose_song`](forge_compose_song.md) | Plays a score that you write: up to 12 tracks with 31 instruments, sections with notes, chord symbols and drum steps, and the order they come in. Writes a stereo WAV file with its MIDI score, and stems on request. | procedural | no |
+| [`forge_create_ambience`](forge_create_ambience.md) | Makes the sound of a place as a stereo WAV file that repeats without a gap: forest, jungle, night, storm, beach, river, cave, dungeon, campfire, spaceship, city, desert or swamp, or a mixture of your own from wind, leaves, rain, thunder, sea, river, fire, birds, crickets, drips, a deep hum, machines and traffic. | procedural | no |
+| [`forge_create_music`](forge_create_music.md) | Composes and plays a tune by rules, with chords, bass, melody and drums, and writes it as a stereo WAV file with its MIDI score. 15 moods (adventure, battle, boss, shop, horror, victory and more) meet 13 styles (chiptune, orchestral, lofi, synthwave, ambient, rock, folk, forro, samba, phonk, house, piano, music box). As a loop or a whole piece; stems on request. | procedural | no |
+| [`forge_create_sound`](forge_create_sound.md) | Synthesizes a game sound as a 16-bit WAV file from one of 65 presets for interfaces, rewards, movement, fighting, magic, the world, creatures and machines. A seed varies it, fine settings change it, more layers go on top, a room can be put around it, and several takes that differ a little can be made at once. | procedural | no |
 | [`forge_create_sprite`](forge_create_sprite.md) | Turns rows of characters into a pixel-art PNG with a transparent background: each character is a pixel in the colour that the palette gives it. Several frames make an animation sheet. Can mirror the left half and add an outline. | procedural | no |
+| [`forge_create_ui_kit`](forge_create_ui_kit.md) | Draws all parts of a game's interface in one style: buttons in four colours with normal, hover, pressed and disabled states, windows, headers, cards, slots, bars, tabs, switches, fields, badges and 50 icons. Parts are PNG files with their 9-slice borders in kit.json, so that an engine stretches the middle and not the corners. Styles: cartoon, fantasy, scifi, pixel, minimal, wood and spooky, each with your own colours if you like. | procedural | no |
+| [`forge_create_ui_screen`](forge_create_ui_screen.md) | Lays out a whole screen for a phone, tablet or computer and draws it. Start from a template (main_menu, hud, inventory, shop, settings, quests, leaderboard, reward, dialog, loading) and change parts of it by their id, or describe all parts yourself. It measures what people stumble over: things too small for a finger, too close or on top of each other, off the safe area, text that is cut, too small or hard to read, more than one main action. It writes a Roblox module (Luau, builds everything with Instance.new and adapts to the screen), a web page, and screen.json with all parts. | procedural | no |
 | [`forge_create_vfx`](forge_create_vfx.md) | Draws an animated effect as a square PNG sheet of frames with a transparent background: explosion, fire, smoke, sparks, magic, heal, slash, portal, lightning, splash, shockwave or muzzle flash. Colours, frames and size can be chosen. | procedural | no |
-| [`forge_list_media`](forge_list_media.md) | Lists the sounds, music, sprites and effect sheets of the open project, newest first, with their recipes. | procedural | yes |
+| [`forge_list_media`](forge_list_media.md) | Lists the sounds, music, sprites, effect sheets, interface parts, pictures and videos of the open project, newest first, with their recipes. | procedural | yes |
 
 ## Inspection
 

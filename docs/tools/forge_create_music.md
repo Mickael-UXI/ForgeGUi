@@ -5,10 +5,10 @@
 **Create background music** · group: media
 
 ```text
-Composes a short tune that loops without a gap, with chords, bass, melody and drums in a chiptune style, and writes it as a WAV file. Mood, key, tempo, length and seed can be chosen.
+Composes and plays a tune by rules, with chords, bass, melody and drums, and writes it as a stereo WAV file with its MIDI score. 15 moods (adventure, battle, boss, shop, horror, victory and more) meet 13 styles (chiptune, orchestral, lofi, synthwave, ambient, rock, folk, forro, samba, phonk, house, piano, music box). As a loop or a whole piece; stems on request.
 Engine: Procedural generation: deterministic Blender geometry, no AI involved.
-When to use: For the background of a level or a menu. Try two or three seeds and let the person choose.
-Returns: The file, its length and what it was composed from.
+When to use: For the background of a level or a menu, quickly. Try two or three seeds and let the person choose. For a melody of your own use forge_compose_song.
+Returns: The file, its sections with their seconds, instruments, loudness, the MIDI file and the stems.
 ```
 
 - Annotations: read-only: **no**, destructive: **no**, idempotent: **no**, open-world (network): **no**
@@ -19,13 +19,16 @@ Returns: The file, its length and what it was composed from.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `mood` | `adventure` \| `happy` \| `calm` \| `battle` \| `mystery` \| `sad` | yes | — | Sets scale, tempo, chords and instruments. |
+| `mood` | `adventure` \| `heroic` \| `happy` \| `calm` \| `battle` \| `boss` \| `mystery` \| `horror` \| `sad` \| `victory` \| `shop` \| `village` \| `puzzle` \| `party` \| `chase` | yes | — | Sets scale, chords, tempo and how much happens. |
+| `style` | `chiptune` \| `orchestral` \| `lofi` \| `synthwave` \| `ambient` \| `rock` \| `folk` \| `forro` \| `samba` \| `phonk` \| `house` \| `piano` \| `music_box` or null | no | `null` | Sets instruments, groove and room. Without it, one that suits the mood. |
 | `name` | string (min length 1, max length 60) or null | no | `null` | Name of the file. |
 | `key` | `C` \| `C#` \| `D` \| `D#` \| `E` \| `F` \| `F#` \| `G` \| `G#` \| `A` \| `A#` \| `B` | no | `"C"` | Key note. |
 | `tempo` | integer (≥ 50, ≤ 220) or null | no | `null` | Beats per minute. |
-| `bars` | `4` \| `8` \| `16` | no | `8` | Length of the loop in bars. |
+| `form` | `loop` \| `full` | no | `"loop"` | loop repeats without a gap; full has a beginning and an end. |
+| `bars` | `4` \| `8` \| `16` \| `24` \| `32` \| `48` | no | `8` | Length in bars. 4 only as a loop, 48 only as a full piece. |
 | `drums` | boolean | no | `true` | With drums. |
 | `seed` | integer (≥ 1, ≤ 2147483647) | no | `1` | Another number, another tune. |
+| `stems` | boolean | no | `false` | Also a file each for melody, chords, bass and drums, to fade them in the game. |
 
 Unknown parameters are rejected. Arrays may also be sent as JSON strings (a client quirk we tolerate).
 
@@ -33,9 +36,11 @@ Unknown parameters are rejected. Arrays may also be sent as JSON strings (a clie
 
 ```json
 {
-  "mood": "adventure",
-  "name": "level_1",
-  "seed": 5
+  "mood": "battle",
+  "style": "orchestral",
+  "bars": 16,
+  "name": "boss_fight",
+  "stems": true
 }
 ```
 

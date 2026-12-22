@@ -78,7 +78,7 @@ then export the scene as GLB."* More prompts in [`examples/`](examples/README.md
 
 ## Tools
 
-74 tools in fourteen categories: discovery, system, project, modeling, uv, materials, animation, world, media, qc,
+78 tools in fourteen categories: discovery, system, project, modeling, uv, materials, animation, world, media, qc,
 inspection, rendering, export and jobs. Browse them with `forge tools list` or `forge tools search "cut a hole"`, run one with
 `forge call`, or read the generated reference in [`docs/tools/`](docs/tools/README.md).
 

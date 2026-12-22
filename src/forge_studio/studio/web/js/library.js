@@ -34,8 +34,8 @@ export class Library {
   }
 
   picture(file) {
-    if (file.kind !== "sprite" && file.kind !== "vfx") return icon("play");
-    return h("img", { class: "thumb", src: addressOf(file), alt: "", loading: "lazy" });
+    if (["sound", "music", "video"].includes(file.kind)) return icon("play");
+    return h("img", { class: ["sprite", "vfx"].includes(file.kind) ? "thumb" : "thumb smooth", src: addressOf(file), alt: "", loading: "lazy" });
   }
 
   remove(file) {

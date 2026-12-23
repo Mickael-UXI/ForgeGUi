@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import io
+import sys
 import tarfile
 import time
 from collections.abc import Iterator
@@ -19,6 +20,7 @@ from starlette.requests import Request
 from starlette.responses import PlainTextResponse, Response, StreamingResponse
 from starlette.routing import Route
 
+from forge_studio.backends.discovery import parse_version
 from forge_studio.errors import StudioError
 from forge_studio.studio import blender_setup
 from forge_studio.studio.blender_setup import VERSION, BlenderSetup, archive_name
@@ -67,6 +69,11 @@ class Site:
 @pytest.fixture
 def site(monkeypatch: pytest.MonkeyPatch) -> Iterator[Site]:
     monkeypatch.setattr(blender_setup, "archive_name", lambda: NAME)
+    if sys.platform == "win32":  # it cannot run the stand-in, a shell script, so its text is read;
+        # the `windows` workflow brings and starts the real Blender with the same code
+        monkeypatch.setattr(
+            blender_setup, "probe_version", lambda at: parse_version(at.read_text())
+        )
     found = Site()
     port = free_port()
     server = uvicorn.Server(uvicorn.Config(found.app(), port=port, log_level="error"))

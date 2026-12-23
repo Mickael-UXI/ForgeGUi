@@ -47,15 +47,21 @@ def humanoid(
     return bones
 
 
-def quadruped(height: float, length: float, half_width: float) -> Bones:
-    """``height`` is the back's, ``length`` from the chest to the hips."""
+def quadruped(
+    height: float, length: float, half_width: float, *, reach: float = 0.22, lift: float = 0.30
+) -> Bones:
+    """``height`` is the back's, ``length`` from the chest to the hips.
+
+    ``reach`` (in lengths) and ``lift`` (in heights) say how far the neck goes forward and up.
+    """
     h, back, front = height, length * 0.5, -length * 0.5
+    nape = (0.0, front - length * reach, h * (0.92 + lift))
     bones: Bones = {
         "Hips": (None, (0, back, h * 0.86), (0, back * 0.4, h * 0.88)),
         "Spine": ("Hips", (0, back * 0.4, h * 0.88), (0, front * 0.4, h * 0.88)),
         "Chest": ("Spine", (0, front * 0.4, h * 0.88), (0, front, h * 0.90)),
-        "Neck": ("Chest", (0, front, h * 0.92), (0, front - length * 0.22, h * 1.22)),
-        "Head": ("Neck", (0, front - length * 0.22, h * 1.22), (0, front - length * 0.60, h * 1.20)),
+        "Neck": ("Chest", (0, front, h * 0.92), nape),
+        "Head": ("Neck", nape, (0, nape[1] - length * 0.38, nape[2] - h * 0.02)),
         "Tail1": ("Hips", (0, back, h * 0.92), (0, back + length * 0.22, h * 0.86)),
         "Tail2": ("Tail1", (0, back + length * 0.22, h * 0.86), (0, back + length * 0.44, h * 0.70)),
     }  # fmt: skip

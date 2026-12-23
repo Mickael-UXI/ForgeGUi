@@ -41,7 +41,7 @@ class Builder:
                 self.groups.append(name)
             vert[self._layer][self.groups.index(name)] = weight
 
-    def _paint(
+    def paint(
         self, faces: Any, color: Any, smooth: bool, roughness: float = 0.7, metallic: float = 0.0
     ) -> None:
         slot = self._slot(color, roughness, metallic)
@@ -64,7 +64,7 @@ class Builder:
                 (vert.co.x * size[0] * wide, vert.co.y * size[1] * wide, vert.co.z * size[2])
             )
             self.weigh(vert, weights)
-        self._paint({f for v in made for f in v.link_faces}, color, False, **look)
+        self.paint({f for v in made for f in v.link_faces}, color, False, **look)
         return made
 
     def ball(
@@ -80,15 +80,18 @@ class Builder:
                 co *= 1.0 + rough * noise.noise(co * 1.7 + shift)
             vert.co = Vector(center) + Vector((co.x * radii[0], co.y * radii[1], co.z * radii[2]))
             self.weigh(vert, weights)
-        self._paint({f for v in made for f in v.link_faces}, color, smooth, **look)
+        self.paint({f for v in made for f in v.link_faces}, color, smooth, **look)
         return made
 
     def tube(
         self, rings: list[tuple[Any, float, float, Weights | None]], color: Any, *,
         sides: int = 10, up: Any = (0.0, 1.0, 0.0), smooth: bool = True, caps: bool = True,
-        **look: Any,
+        turn: float = 0.0, **look: Any,
     ) -> list[bmesh.types.BMVert]:  # fmt: skip
-        """A closed tube through ``rings`` of (centre, half width, half depth, weights)."""
+        """A closed tube through ``rings`` of (centre, half width, half depth, weights).
+
+        ``turn`` moves the corners around, in radians: 4 sides and pi / 4 make a square bar.
+        """
         centers = [Vector(r[0]) for r in rings]
         made: list[list[bmesh.types.BMVert]] = []
         for index, (_, wide, deep, weights) in enumerate(rings):
@@ -99,7 +102,7 @@ class Builder:
             width = depth.cross(along)
             ring = []
             for side in range(sides):
-                angle = 2 * math.pi * side / sides
+                angle = turn + 2 * math.pi * side / sides
                 vert = self.bm.verts.new(
                     centers[index] + width * math.cos(angle) * wide + depth * math.sin(angle) * deep
                 )
@@ -114,7 +117,7 @@ class Builder:
         if caps:
             faces.append(self.bm.faces.new(tuple(reversed(made[0]))))
             faces.append(self.bm.faces.new(tuple(made[-1])))
-        self._paint(faces, color, smooth, **look)
+        self.paint(faces, color, smooth, **look)
         return [v for ring in made for v in ring]
 
     def cone(

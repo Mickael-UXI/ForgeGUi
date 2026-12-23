@@ -136,6 +136,8 @@ class Platform:
         self.discord_id = "300000000000000001"
         self.told: dict[str, Any] = {"full_name": "Mika"}
         self.denies = False
+        self.switched_on = True  # Discord, in the project's settings
+        self.picture: bytes | None = None  # the avatar, at Discord's picture address
         self.scopes: list[str] = []
         self.codes: dict[str, tuple[str, str]] = {}
         self.refresh: dict[str, str] = {}
@@ -167,6 +169,11 @@ class Platform:
         return {SECRET: "service_role", PUBLIC: "anon"}.get(key or "", "nobody"), None
 
     # --- sign-in ----------------------------------------------------------------------------
+
+    async def settings(self, request: Request) -> Response:
+        if request.headers.get("apikey") != PUBLIC:
+            return JSONResponse({"message": "Invalid API key"}, 401)
+        return JSONResponse({"external": {"discord": self.switched_on, "email": False}})
 
     async def authorize(self, request: Request) -> Response:
         query = request.query_params
@@ -348,6 +355,9 @@ class Platform:
         self.members[member] = set(body["roles"])
         return JSONResponse({"user": {"id": member}}, 201)
 
+    async def avatar(self, _: Request) -> Response:
+        return Response(self.picture or b"", 200 if self.picture else 404)
+
     # --- the AI behind the function -----------------------------------------------------------
 
     async def ai(self, request: Request) -> Response:
@@ -375,6 +385,7 @@ class Platform:
         member = "/discord/guilds/{guild}/members/{member}"
         every = ["GET", "POST", "PATCH", "DELETE", "HEAD"]
         return Starlette(routes=[
+            Route("/auth/v1/settings", self.settings),
             Route("/auth/v1/authorize", self.authorize),
             Route("/auth/v1/token", self.get_token, methods=["POST"]),
             Route("/auth/v1/user", self.user),
@@ -387,6 +398,7 @@ class Platform:
             Route("/storage/v1/object/{path:path}", self.read),
             Route(member, self.discord, methods=["PUT"]),
             Route(member + "/roles/{role}", self.discord, methods=["PUT"]),
+            Route("/pictures/{path:path}", self.avatar),
             Route("/ai/chat/completions", self.ai, methods=["POST"]),
         ])  # fmt: skip
 

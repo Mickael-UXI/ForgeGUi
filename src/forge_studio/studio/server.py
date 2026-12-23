@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import functools
 import hmac
 import html
 import json
+import re
 import secrets
 import subprocess
 import sys
@@ -57,6 +59,7 @@ from forge_studio.studio import goals
 from forge_studio.studio.accounts.chatgpt import CALLBACK_PATH
 from forge_studio.studio.accounts.keys import ApiKey
 from forge_studio.studio.app import Studio
+from forge_studio.studio.cloud import CALLBACK_PATH as DISCORD_CALLBACK
 from forge_studio.studio.conversations import AGENT_NAMES, Agent, Conversation, FixReason
 from forge_studio.studio.door import DOOR_PATH
 from forge_studio.studio.folders import places
@@ -73,7 +76,9 @@ log = get_logger("studio.server")
 WEB = Path(__file__).parent / "web"
 COOKIE = "forge_studio"
 # For the system browser after a sign-in. The callback checks the state it carries.
-PUBLIC = frozenset([CALLBACK_PATH, "/static/callback.css"])
+PUBLIC = frozenset([CALLBACK_PATH, DISCORD_CALLBACK, "/static/callback.css"])
+# What works before somebody has signed in, besides /api/cloud/...
+BEFORE_SIGN_IN = frozenset(["/api/state", "/api/events", "/api/report"])
 SAFE_METHODS = frozenset(["GET", "HEAD"])
 CLOSE_CONNECTIONS_AFTER_S = 2
 CONTENT_POLICY = (
@@ -324,6 +329,8 @@ class StudioGuard:
             request.headers.get("origin") != f"http://{self._host}"
         ):
             await _refuse("Wrong origin.")(scope, receive, send)
+        elif self._studio.locked and _needs_sign_in(scope["path"]):
+            await _SIGN_IN_FIRST(scope, receive, send)
         else:
             await self._app(scope, receive, _with_headers(send))
 
@@ -334,6 +341,18 @@ class StudioGuard:
         response = Response(status_code=303, headers={"Location": "/"})
         response.set_cookie(COOKIE, self._cookie, httponly=True, samesite="strict", path="/")
         return response
+
+
+def _needs_sign_in(path: str) -> bool:
+    inner = path.startswith("/api/") and not path.startswith("/api/cloud/")
+    return inner and path not in BEFORE_SIGN_IN
+
+
+_SIGN_IN_FIRST = JSONResponse(
+    {"error": {"code": "SIGN_IN_FIRST", "message": "Sign in with Discord first.", "hint": None,
+               "action": None}},
+    status_code=403,
+)  # fmt: skip
 
 
 def _refuse(message: str) -> Response:
@@ -389,6 +408,9 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     @route("/api/state")
     async def state(_: Request) -> dict[str, Any]:
+        if studio.locked:  # nothing of the work that is on this computer
+            look = studio.preferences.value.model_dump()
+            return {"cloud": studio.person(), "preferences": look, "seq": studio.hub.seq}
         return studio.state()
 
     @route("/api/events")
@@ -635,6 +657,31 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
         studio.chatgpt.welcomed()
         studio.tell_accounts()
 
+    @route("/api/cloud/sign-in", "POST")
+    async def cloud_sign_in(_: Request) -> dict[str, Any]:
+        return await studio.sign_in_discord()
+
+    @route("/api/cloud/sign-out", "POST")
+    async def cloud_sign_out(_: Request) -> None:
+        await studio.cloud.sign_out()
+
+    @route("/api/cloud/cancel", "POST")
+    async def cloud_cancel(_: Request) -> None:
+        studio.cloud.cancel()
+
+    @route("/api/cloud/retry", "POST")
+    async def cloud_retry(_: Request) -> dict[str, Any]:
+        await studio.cloud.confirm()
+        return studio.person()
+
+    @route("/api/cloud/avatar")
+    async def cloud_avatar(_: Request) -> Response:
+        found = studio.cloud.picture()
+        if found is None:
+            raise NotFound("There is no picture.")
+        data, kind = found
+        return Response(data, media_type=kind, headers={"Cache-Control": "private, max-age=60"})
+
     @route("/api/accounts/{agent}/key", "PUT")
     async def save_key(request: Request) -> None:
         keyed(request).save((await _read(request, KeyBody)).key)
@@ -660,7 +707,11 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     @route(CALLBACK_PATH)
     async def signed_in(request: Request) -> Response:
-        return await _finish_sign_in(studio, dict(request.query_params))
+        return await _finish_sign_in(studio, request)
+
+    @route(DISCORD_CALLBACK)
+    async def discord_signed_in(request: Request) -> Response:
+        return await _finish_cloud_sign_in(studio, request)
 
     @route("/api/tabs", "PUT")
     async def keep_tabs(request: Request) -> None:
@@ -831,18 +882,43 @@ async def _event_stream(studio: Studio, after: int) -> AsyncIterator[bytes]:
             yield f"id: {event.seq}\ndata: {body}\n\n".encode()
 
 
-SIGN_IN_PAGE = """<!doctype html><html lang="en"><meta charset="utf-8">
+SIGN_IN_PAGE = """<!doctype html><html lang="{language}"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width"><title>Forge Studio</title>
 <link rel="stylesheet" href="/static/callback.css">
 <main><h1>{title}</h1><p>{text}</p></main></html>"""
+BACK_TO_THE_APP = "You can close this tab and go back to Forge Studio."
 
 
-async def _finish_sign_in(studio: Studio, query: dict[str, str]) -> Response:
+@functools.cache
+def _portuguese() -> dict[str, str]:
+    """The page's own translations, for the one page that runs no script."""
+    lines = (WEB / "js" / "pt.js").read_text(encoding="utf-8").splitlines()
+    pairs = (re.fullmatch(r'  ("(?:[^"\\]|\\.)*"): ("(?:[^"\\]|\\.)*"),', line) for line in lines)
+    return {json.loads(pair[1]): json.loads(pair[2]) for pair in pairs if pair}
+
+
+def _returned(studio: Studio, request: Request, title: str, text: str) -> Response:
     """The page the system browser shows. It never repeats anything from the address."""
+    chosen = studio.preferences.value.language
+    if chosen == "auto":
+        chosen = "pt" if request.headers.get("accept-language", "").startswith("pt") else "en"
+    words = _portuguese() if chosen == "pt" else {}
+    page = SIGN_IN_PAGE.format(
+        language="pt-BR" if chosen == "pt" else "en",
+        title=html.escape(words.get(title, title)), text=html.escape(words.get(text, text)),
+    )  # fmt: skip
+    headers = {
+        "Content-Security-Policy": "default-src 'none'; style-src 'self'",
+        "Referrer-Policy": "no-referrer", "Cache-Control": "no-store",
+    }  # fmt: skip
+    return HTMLResponse(page, headers=headers)
+
+
+async def _finish_sign_in(studio: Studio, request: Request) -> Response:
     result: dict[str, Any] = {"ok": True}
-    title, text = "ChatGPT is connected", "You can close this tab and go back to Forge Studio."
+    title, text = "ChatGPT is connected", BACK_TO_THE_APP
     try:
-        await studio.chatgpt.finish(query)
+        await studio.chatgpt.finish(dict(request.query_params))
         studio.new_way("chatgpt")
     except ForgeError as problem:
         exc = await studio.why("chatgpt", problem) if isinstance(problem, AccountError) else problem
@@ -850,12 +926,17 @@ async def _finish_sign_in(studio: Studio, query: dict[str, str]) -> Response:
         title, text = exc.message, exc.hint or ""
     studio.tell_accounts()  # first, so that the page knows the account when it reads the result
     studio.hub.publish("sign_in", **result)
-    page = SIGN_IN_PAGE.format(title=html.escape(title), text=html.escape(text))
-    headers = {
-        "Content-Security-Policy": "default-src 'none'; style-src 'self'",
-        "Referrer-Policy": "no-referrer", "Cache-Control": "no-store",
-    }  # fmt: skip
-    return HTMLResponse(page, headers=headers)
+    return _returned(studio, request, title, text)
+
+
+async def _finish_cloud_sign_in(studio: Studio, request: Request) -> Response:
+    """The window learns the result from the event of the account."""
+    title, text = "You are signed in", BACK_TO_THE_APP
+    try:
+        await studio.cloud.finish(dict(request.query_params))
+    except ForgeError as problem:
+        title, text = problem.message, problem.hint or ""
+    return _returned(studio, request, title, text)
 
 
 def _reveal(path: Path) -> None:

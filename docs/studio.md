@@ -19,6 +19,11 @@ forge studio --no-open     # only print the address
 Blender must be installed (it is free: <https://www.blender.org/download/>). If the app does not find it, it asks where
 it is. Without a system web view the app opens in your browser. It speaks English and Portuguese.
 
+## Sign in
+
+An app that was built for a community asks for a [sign-in with Discord](cloud.md) first. Your picture at the lower left has the
+menu to sign out. The app from the source has no sign-in unless you set one up.
+
 ## Connect your accounts
 
 Open **Accounts**. You can use one, both, or an API key for either.
@@ -95,6 +100,7 @@ The window is served at `127.0.0.1` with a new key at every start, so other comp
 | `max_steps` | `40` | Tool calls in one turn |
 | `max_tokens_per_run` | `2000000` | Tokens after which a run stops |
 | `claude_path` | | The `claude` program, when it is not found |
+| `cloud_url`, `cloud_key` | | The Supabase project for the [sign-in with Discord](cloud.md); empty: no sign-in |
 
 ## Not tried
 

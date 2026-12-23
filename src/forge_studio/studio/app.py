@@ -33,6 +33,7 @@ from forge_studio.studio.accounts.reach import (
     way_of_app,
     way_of_claude_code,
 )
+from forge_studio.studio.cloud import Cloud, Place, place_of
 from forge_studio.studio.conversations import AGENT_NAMES, VENDORS, Agent, ConversationStore
 from forge_studio.studio.desk import code_tools, skill_tool, vault_tools
 from forge_studio.studio.door import DOOR_PATH, AgentDoor
@@ -117,6 +118,7 @@ class Studio:
         openai: Endpoints | None = None,
         anthropic_url: str | None = None,
         open_browser: Any = webbrowser.open,
+        cloud_place: Place | None = None,
     ) -> None:
         settings = app.settings.studio
         folder = private_folder(app.home)
@@ -168,12 +170,16 @@ class Studio:
         self._open_browser = open_browser
         self._checking: list[asyncio.Task[None]] = []
         self.update: dict[str, str] | None = None  # a newer version of the app
+        place = cloud_place or place_of(settings.cloud_url, settings.cloud_key)
+        self.cloud = Cloud(folder, place, self.tell_cloud)
+        self._ending: asyncio.Task[None] | None = None
 
     async def start(self) -> None:
         self.stage.start()
-        self._checking = [
-            asyncio.create_task(work) for work in (self._check_vendors(), self.check_updates())
-        ]
+        work = [self._check_vendors(), self.check_updates()]
+        if self.cloud.configured:
+            work.append(self.cloud.keep())
+        self._checking = [asyncio.create_task(one) for one in work]
 
     async def _check_vendors(self) -> None:
         """In the background, because asking the program takes a second or two."""
@@ -508,6 +514,23 @@ class Studio:
         address = self.chatgpt.start(self.port, account)
         return {"opened": bool(self._open_browser(address)), "address": address}
 
+    @property
+    def locked(self) -> bool:
+        """Whether somebody has to sign in before anything else works."""
+        return self.cloud.configured and not self.cloud.inside
+
+    def person(self) -> dict[str, Any]:
+        return {"required": self.cloud.configured, **self.cloud.state()}
+
+    def tell_cloud(self) -> None:
+        self.hub.publish("cloud", cloud=self.person())
+        if self.locked and self.runs.current is not None:
+            self._ending = asyncio.create_task(self.runs.stop())
+
+    async def sign_in_discord(self) -> dict[str, Any]:
+        address = await self.cloud.start(self.port)
+        return {"opened": bool(self._open_browser(address)), "address": address}
+
     def choose(self, value: Preferences) -> None:
         old = self.preferences.value
         self.preferences.replace(value)
@@ -561,6 +584,7 @@ class Studio:
             "seq": self.hub.seq,
             "version": __version__,
             "update": self.update,
+            "cloud": self.person(),
             "accounts": self.accounts(),
             "preferences": self.preferences.value.model_dump(),
             "conversations": self.conversations.heads(),

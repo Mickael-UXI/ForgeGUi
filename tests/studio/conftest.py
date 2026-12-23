@@ -38,6 +38,7 @@ def no_real_accounts(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     for name in (*PROXY_VARIABLES, "NO_PROXY", ANTHROPIC_VARIABLE):
         monkeypatch.delenv(name, raising=False)
         monkeypatch.delenv(name.lower(), raising=False)
+    monkeypatch.setattr("forge_studio.studio.cloud.BUILT_IN", tmp_path / "online.json")
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude-settings"))
     monkeypatch.setattr("forge_studio.studio.vault.obsidian_file", lambda: tmp_path / "none.json")
     kept: dict[tuple[str, str], str] = {}

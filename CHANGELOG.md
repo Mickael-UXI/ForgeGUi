@@ -6,6 +6,8 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 ## [Unreleased]
 
 ### Added
+- Sign-in with Discord for apps that are built with a Supabase project ([how](docs/cloud.md)): the app opens only after it,
+  shows name and picture, joins the Discord server with a role, and works for five days without internet.
 - The accounts page shows each connection step by step and, when it fails, what is in the way: the proxy or address in use,
   which variable or file sets it, a firewall, the internet, a certificate. "Try again" looks once more, and a button asks for
   a one-word test answer. A setting that is in the way can be ignored inside the app alone.

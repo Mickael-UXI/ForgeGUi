@@ -4,6 +4,7 @@ import { learn, readyOnes } from "./agents.js";
 import { Problem, call, get, post, tool } from "./api.js";
 import { Chat } from "./chat.js";
 import { Composer } from "./composer.js";
+import { profileChip, showGate } from "./cloud.js";
 import { byId, closeMenu, fill, h, icon, outside, toast } from "./dom.js";
 import { setLanguage, t } from "./i18n.js";
 import { achievementName } from "./medals.js";
@@ -37,6 +38,7 @@ class App {
 
   async start() {
     this.state = await get("/api/state");
+    if (this.state.cloud?.required && !this.state.cloud.inside) return showGate(this);
     setLanguage(this.state.preferences.language);
     learn(this.state.accounts);
     this.dress();
@@ -93,7 +95,8 @@ class App {
       h("hr"),
       areas.slice(0, 7).map(([name, about]) => place(name, about, name === "room" && this.area !== "room" && mark)),
       h("div", { class: "push" }),
-      areas.slice(7).map(([name, about]) => place(name, about)));
+      areas.slice(7).map(([name, about]) => place(name, about)),
+      profileChip(this));
   }
 
   // --- areas ---
@@ -196,6 +199,10 @@ class App {
     else if (event.kind === "update") {
       state.update = event.update;
       toast(t("Version {v} of Forge Studio is out", { v: event.update.version }), { action: outside(event.update.page, t("See it"), "button") });
+    } else if (event.kind === "cloud") {
+      state.cloud = event.cloud;
+      if (state.cloud.required && !state.cloud.inside) return location.reload(); // locked out again
+      this.drawRail();
     } else if (event.kind === "limits") state.usage = event.limits;
     else if (event.kind === "achievement") {
       toast(t("Achievement: {name}", { name: achievementName(event) }), { action: h("button", { class: "button", onclick: () => this.go("journey") }, t("Open the journey")) });

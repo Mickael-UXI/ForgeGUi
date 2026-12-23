@@ -50,7 +50,11 @@ jobs:
           "FORGE_BLENDER_PATH=$env:RUNNER_TEMP\blender-$env:BLENDER-windows-x64\blender.exe" >> $env:GITHUB_ENV
       - name: the source code with a real Blender
         run: python scripts/smoke_test.py
-      - run: python scripts/build_app.py
+      - name: build
+        run: python scripts/build_app.py
+        env:  # repository variables, not secrets: the publishable key is made to be in an app
+          FORGE_CLOUD_URL: ${{ vars.FORGE_CLOUD_URL }}
+          FORGE_CLOUD_KEY: ${{ vars.FORGE_CLOUD_KEY }}
       - name: installer and portable files
         run: |
           $version = python -c "import forge_studio; print(forge_studio.__version__)"

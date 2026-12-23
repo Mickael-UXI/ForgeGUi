@@ -1,11 +1,18 @@
-"""Build the executables with PyInstaller: ``python scripts/build_app.py [folder] [single]``."""
+"""Build the executables with PyInstaller: ``python scripts/build_app.py [folder] [single]``.
+
+FORGE_CLOUD_URL and FORGE_CLOUD_KEY (the publishable key) name the Supabase project that people sign
+in to. With them the finished app opens only after a sign-in; without them it has none.
+"""
 
 from __future__ import annotations
 
+import contextlib
+import json
 import os
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,11 +26,36 @@ def commit_time() -> str:
     ).stdout.strip()
 
 
+@contextlib.contextmanager
+def online() -> Iterator[None]:
+    """Put the project beside the program's code while it is packed, never into the repository."""
+    url, key = (os.environ.get(f"FORGE_CLOUD_{name}", "").strip() for name in ("URL", "KEY"))
+    if not (url or key):
+        print("No FORGE_CLOUD_URL: this app will have no sign-in.")
+        yield
+        return
+    sys.path.insert(0, str(ROOT / "src"))
+    from forge_studio.studio.cloud import BUILT_IN, Place  # noqa: PLC0415 - only needed here
+
+    Place(url.rstrip("/"), key)  # refuses a secret key
+    BUILT_IN.write_text(json.dumps({"url": url, "key": key}), encoding="utf-8")
+    try:
+        yield
+    finally:
+        BUILT_IN.unlink()
+
+
 def main() -> int:
     shapes = sys.argv[1:] or list(SHAPES)
     if unknown := set(shapes) - set(SHAPES):
         print(f"Unknown shape: {', '.join(sorted(unknown))}. Known: {', '.join(SHAPES)}")
         return 2
+    with online():
+        build(shapes)
+    return 0
+
+
+def build(shapes: list[str]) -> None:
     for shape in shapes:
         started = time.monotonic()
         command = [
@@ -36,7 +68,6 @@ def main() -> int:
         subprocess.run(command, check=True, env=environment, cwd=ROOT)
         size = sum(p.stat().st_size for p in (ROOT / "dist" / shape).rglob("*") if p.is_file())
         print(f"{shape}: {size / 1e6:.0f} MB in {time.monotonic() - started:.0f} s")
-    return 0
 
 
 if __name__ == "__main__":

@@ -123,6 +123,16 @@ class StudioSettings(_Section):
     claude_path: Path | None = Field(
         None, description="The claude program, when it is not found by itself."
     )
+    cloud_url: str = Field(
+        "",
+        description="Address of the Supabase project for sign-in and the marketplace, e.g. "
+        "https://xxxx.supabase.co. Empty leaves sign-in off and the app open.",
+    )
+    cloud_key: str = Field(
+        "",
+        description="The project's publishable (anon) key. It is meant to be public; never the "
+        "secret or service_role key.",
+    )
 
 
 class GatewaySettings(_Section):

@@ -3,7 +3,7 @@ name: forge-visual-effects
 description: Makes animated effect sheets such as explosions, fire, smoke, magic and hits for particle systems. Use when someone asks for VFX, an effect, a flipbook, sparks, a muzzle flash or a portal. Do not use for sound, for light in a 3D scene, or for simulated fluids and real fire.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   area: 2d
 ---
 
@@ -19,7 +19,9 @@ An effect here is a grid of pictures with transparency that the engine plays in 
 4. Size: 128 pixels a frame. 256 only for something that fills the screen.
 5. Look at the sheet. The strongest picture should come in the first third.
 6. Give the person the grid: columns, rows, frames in a second.
-7. Offer the matching sound: the effect sells half, the sound the other half.
+7. A large spell is more than one sheet: ground, body, sparks and light, each with its own time. On Roblox that is code and not a picture;
+   the skill `roblox-vfx-pro` brings it ready.
+8. Offer the matching sound: the effect sells half, the sound the other half.
 
 ## Playing it
 
@@ -73,4 +75,5 @@ These calls run in this order in a new project. Change names and numbers, keep t
 
 ## Changes
 
+- 1.1.0: the sizes that Roblox plays, and where code makes the stronger effect.
 - 1.0.0: first version.

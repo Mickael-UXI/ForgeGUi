@@ -3,7 +3,7 @@ name: forge-getting-started
 description: First steps with Forge Studio. Use when someone starts a new project, asks what Forge can do, or asks for "a simple 3D model" with no engine, style or budget named, or when Forge tools answer that there is no project or no Blender. Do not use for a job that names a specific stage such as UV, rigging or an engine export; the skill for that stage fits better.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   area: start
 ---
 
@@ -26,11 +26,26 @@ what exists instead of assuming it.
    | How large is it? | Life size, in metres |
    | How many triangles? | 1,500 for a prop, 8,000 for a character |
 
-4. Build the rough shape first, with `forge_create_3d_object`. Show it with `forge_render_preview`.
+4. Build the rough shape first: `forge_create_prop` when the thing is in its list, else `forge_build_model`. Show it with
+   `forge_render_preview`.
 5. Refine only what the picture shows to be wrong. One change, one look.
 6. Give it materials with `forge_create_pbr_material` and `forge_apply_material`.
 7. Call `forge_validate_asset`. Repair what it calls an error.
 8. Call `forge_export_asset`. It reads the file back; report what it found.
+
+## What Forge makes
+
+| Wanted | Begin with |
+|---|---|
+| Object, weapon, furniture | `forge_create_prop`, `forge_build_model` |
+| Person, animal | `forge_create_character`, then `forge_animate_character` |
+| Map | `forge_create_map` |
+| Sound, music, air of a place | `forge_create_sound`, `forge_create_music`, `forge_create_ambience` |
+| Interface | `forge_create_ui_kit`, then `forge_create_ui_screen` |
+| Sprite, effect | `forge_create_sprite`, `forge_create_vfx` |
+| Cover, trailer | `forge_create_thumbnail`, `forge_render_video`, `forge_edit_video` |
+
+Not sure which? `forge_recommend_pipeline` with the wish in one sentence.
 
 ## Choosing the next step
 
@@ -57,7 +72,7 @@ what exists instead of assuming it.
 ## Examples
 
 **A wooden stool.** No engine is named, so say: "I will make it 45 cm high and export a GLB."
-Create a cylinder for the seat and three for the legs, look, add one wood material, validate, export.
+One call of `forge_build_model`: a turned seat and one leg with `around: 3`. Look, validate, export.
 
 **"What can you do?"** Call `forge_check_blender`, then answer with three things that work on this
 machine. Leave out what it calls unavailable.
@@ -67,4 +82,5 @@ it or to use another name. Do not switch on `overwrite` yourself.
 
 ## Changes
 
+- 1.1.0: all that Forge makes, and who to ask for what.
 - 1.0.0: first version.

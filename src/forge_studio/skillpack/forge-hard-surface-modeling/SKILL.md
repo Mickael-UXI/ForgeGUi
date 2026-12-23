@@ -3,7 +3,7 @@ name: forge-hard-surface-modeling
 description: Builds machines, weapons, furniture, crates and other things with flat faces and clean edges. Use when the request names something manufactured, asks for bevels, panels, holes, screws, sci-fi or industrial parts, or when a boolean left a bad mesh. Do not use for bodies, animals, plants or cloth.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   area: models
 ---
 
@@ -13,7 +13,8 @@ Things people make have flat faces, repeated parts and edges that are never quit
 
 ## Procedure
 
-1. Block out with `forge_create_3d_object`: one primitive for each real part. Real sizes, in metres.
+1. Block out. A thing of many parts goes into one call of `forge_build_model`, with bevels and mirrored sides; the skill
+   `forge-build-from-parts` has the recipes. For one body with cuts begin with `forge_create_3d_object`. Real sizes, in metres.
 2. Use symmetry: model one side, then `forge_apply_modifier` with `mirror`. Use `array` for repeated parts such as slats.
 3. Cut with `forge_boolean_operation`. Let the cutter go through the target by at least 1 cm; faces that only touch give bad cuts.
 4. Panels: `forge_edit_mesh` with `inset_faces`, a small `thickness` and a negative `depth`. Choose faces with `selector.normal`.
@@ -78,4 +79,5 @@ cutter 2 cm further through, cut again, inspect.
 
 ## Changes
 
+- 1.1.0: models from parts as the first choice.
 - 1.0.0: first version.

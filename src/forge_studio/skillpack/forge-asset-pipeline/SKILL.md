@@ -3,7 +3,7 @@ name: forge-asset-pipeline
 description: Takes one asset from the request to a checked file for a game, stage by stage with a way back. Use when someone asks for a game-ready, finished or production asset, says "from start to finish", or wants a model exported for use and not only a look. Do not use for a sketch or placeholder, for sounds and sprites, or when only one stage such as UV or export is asked for.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   area: craft
 ---
 
@@ -16,7 +16,7 @@ stage with `forge_undo`; do not build on top of a fault.
 
 1. **Brief.** Write one line: what it is, its size in metres, its triangle budget, its engine. Ask only for what
    changes the result; else take the default from the table and say so.
-2. **Shape.** Rough forms with `forge_create_3d_object` or a ready-made one with `forge_create_prop`. Look with
+2. **Shape.** A ready-made one with `forge_create_prop`, or your own with `forge_build_model`: large parts first. Look with
    `forge_render_preview` before adding any detail.
 3. **Detail.** `forge_bevel_edges`, `forge_boolean_operation`, `forge_edit_mesh`. Two or three changes, then look.
 4. **One mesh, right origin.** `forge_join_objects` if the parts never move apart, `forge_apply_transforms`,
@@ -25,7 +25,7 @@ stage with `forge_undo`; do not build on top of a fault.
 6. **Material.** At most two for a small prop. `forge_create_procedural_material` or `forge_create_pbr_material`.
    A procedural one has to be baked with `forge_bake_textures` before it can leave Blender.
 7. **Check.** `forge_validate_asset` with the profile and the asset class. Repair errors, explain warnings.
-8. **Deliver.** `forge_export_asset`, then `forge_qc_report`. Report what they say.
+8. **Deliver.** `forge_export_asset`, then `forge_qc_report`. Report what they say. An icon or cover comes from the finished model, not before.
 
 ## Budgets to start from
 
@@ -82,4 +82,5 @@ These calls run in this order in a new project. Change names and numbers, keep t
 
 ## Changes
 
+- 1.1.0: parts, covers and trailers in their stage.
 - 1.0.0: first version.

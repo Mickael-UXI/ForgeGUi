@@ -3,7 +3,7 @@ name: forge-code-beside-assets
 description: Reads and changes files in the code folder that is open in Forge Studio, so that scripts and assets fit together. Use when someone wants a script for something made here, asks to load a model, play a clip or a sheet in code, or says look at my code. Do not use when no folder is open, or to run programs.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   area: studio
 ---
 
@@ -17,7 +17,8 @@ You can read and edit files, not run them. So the change has to be small, in the
 2. Take facts from the asset and not from memory: `forge_list_assets` for files, `forge_list_animations` for names of clips and lengths,
    `forge_list_media` for grids and speeds.
 3. Say in two sentences what you will change and where.
-4. Existing file: `code_edit_file` with a piece of old text that occurs once. New file: `code_add_file`.
+4. Existing file: `code_edit_file` with a piece of old text that occurs once. New file: `code_add_file`. Code that a skill brings
+   ready, such as a Luau kit: `skill_copy_files`, never by typing it again.
 5. Keep to their style: indentation, names, language of the comments.
 6. Read the file again after the edit and check that it fits together.
 7. Say what the person has to run to try it.
@@ -67,8 +68,12 @@ The calls that collect the facts for the code. The files themselves are changed 
 
 **"Show the explosion sheet in Phaser."** 4 x 4 grid, 64 pixels, 20 a second, from `forge_list_media`. New file, plus one line that loads it.
 
+**"Put the combat kit into my Roblox project."** `skill_copy_files` of `roblox-animacao-pro`, `assets/luau` and `assets/clips` side by side,
+then read `WeaponConfig.luau` and change only what the game needs.
+
 **The old text occurs twice.** `code_edit_file` refuses. Take two more lines around it, so that it is unique.
 
 ## Changes
 
+- 1.1.0: copies ready code of a skill instead of typing it again.
 - 1.0.0: first version.

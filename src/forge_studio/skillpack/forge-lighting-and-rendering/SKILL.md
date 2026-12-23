@@ -3,19 +3,20 @@ name: forge-lighting-and-rendering
 description: Takes pictures of models and scenes that show what matters, from quick checks to a transparent icon or shop picture. Use when someone wants a render, preview, thumbnail, icon, turnaround or a nicer picture, or when a render is black, grainy or slow. Do not use to change the model or its materials.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   area: scenes
 ---
 
 # Pictures of the work
 
-The light in Forge is fixed: an even light that shows form. Mood comes from the material, the view and what is left out of the frame. Say so
-when someone asks for sunset or neon light; there is no tool that places lamps yet.
+`look` is the light and the background, `turn`, `rise`, `zoom`, `lens` and `tilt` are the camera. A check wants the plain light, everything else
+wants one that says something.
 
 ## Procedure
 
 1. What is the picture for? A check needs 512 pixels and 16 samples. A shop picture needs 2048 and 128.
-2. Pick the view: `iso` shows form, `front` proportions, `side` the profile, `top` the layout of a map.
+2. Pick the camera. For checks `view`: `iso` shows form, `front` proportions, `side` the profile, `top` the layout of a map. For a picture
+   that people look at: `turn` 20 to 40, `rise` 8 to 15; `rise` -10 makes a hero large.
 3. Show only what matters: `objects` limits the frame to them.
 4. Take a small one first. Judge the frame, then raise the size.
 5. For an icon use `transparent: true`, a square size, and one object.
@@ -33,9 +34,20 @@ when someone asks for sunset or neon light; there is no tool that places lamps y
 
 `workbench` and `eevee` need a display or a graphics driver. `cycles_cpu` always works and is slower.
 
+## Light
+
+| Wanted | `look` |
+|---|---|
+| Judge form and colour | `plain` |
+| A model on its own | `studio` |
+| Cover, hero, item of a shop | `hero` |
+| Place outside | `day`, `sunset`, `night` |
+| Mood | `horror`, `neon` |
+| Lamps that are in the scene | `scene` |
+
 ## A turnaround
 
-Four calls with `front`, `side`, `back` and `iso`, same size, same objects. There is no camera that you can place freely.
+Four calls with `turn` 0, 90, 180 and 270, same `rise`, size and objects. A film of it is `forge_render_video` with the move `orbit`.
 
 ## A run that works
 
@@ -46,7 +58,7 @@ These calls run in this order in a new project. Change names and numbers, keep t
   {"tool": "forge_create_prop", "arguments": {"kind": "potion", "name": "Potion"}},
   {"tool": "forge_render_preview", "arguments": {"name": "potion_icon", "width": 128, "height": 128, "samples": 4, "transparent": true, "objects": ["Potion"]}},
   {"tool": "forge_render_preview", "arguments": {"width": 128, "height": 128, "samples": 4, "view": "front"}},
-  {"tool": "forge_render_preview", "arguments": {"width": 128, "height": 128, "samples": 4, "view": "side"}}
+  {"tool": "forge_render_preview", "arguments": {"width": 128, "height": 128, "samples": 4, "look": "hero", "turn": 30, "rise": 10}}
 ]
 ```
 
@@ -68,8 +80,11 @@ These calls run in this order in a new project. Change names and numbers, keep t
 
 **"Show me the character from all sides."** Four renders, put side by side in the answer, each with its view named.
 
+**"At sunset, please."** `look: sunset`, `turn` 35, `rise` 6, so that the long light runs across the form.
+
 **It takes too long.** The call returned a job. Say what is running, look at `forge_get_job_status`, and offer half the size.
 
 ## Changes
 
+- 1.1.0: a free camera and nine kinds of light.
 - 1.0.0: first version.

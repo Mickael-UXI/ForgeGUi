@@ -3,7 +3,7 @@ name: forge-organic-and-characters
 description: Makes people, animals and soft, rounded forms with believable proportions and a mesh that can bend. Use when someone asks for a character, a hero, an NPC, a creature, an animal, or an organic shape such as a plush toy. Do not use for clothes design, faces with expressions, likenesses of real people, or for things with hard edges.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   area: models
 ---
 
@@ -14,13 +14,25 @@ realistic sculpted human is outside of what these tools do; say so early.
 
 ## Procedure
 
-1. Settle the figure: person or animal, height, build from 0 (thin) to 1 (heavy), size of the head, colours.
-2. Create it with `forge_create_character`. `rounded` suits most games, `blocky` suits voxel worlds.
+1. Settle the figure in three marks that make it who it is, such as "eyepatch, long coat, limp hat". Then height, build and colours.
+2. Create it with `forge_create_character`. Take the nearest `role` and change what differs: eyes, brows, mouth, hair, beard, ears, horns,
+   headwear, outfit, back, tail, hands. An `animal` has its own shape and colours. `rounded` suits most games, `blocky` and `brick` suit
+   cube worlds.
 3. Look from the front and the side with `forge_render_preview`. Correct the proportions by creating it again; parameters beat editing.
-4. Add what makes it special as separate objects: hat, sword, backpack. `forge_create_prop` has a sword and a shield.
+4. What the tool does not have, such as a special helmet or a machine on the back, is built with `forge_build_model` and joined.
 5. For a body of your own: build it from capsules and spheres, `forge_join_objects`, then `forge_apply_modifier` with `remesh`,
    then `decimate` to the budget, then `forge_add_rig`.
 6. Try it in motion before adding detail: `forge_animate_character` with `walk` and a render in the middle of the step.
+
+## Choosing a face
+
+| Mood | Eyes | Brows | Mouth |
+|---|---|---|---|
+| Kind | `round` | `none` | `smile` |
+| Brave | `anime` | `flat` | `line` |
+| Villain | `glow` or `sleepy` | `angry` | `fangs` or `frown` |
+| Scared | `round` | `worried` | `open` |
+| Funny | `dots` | `thick` | `grin` |
 
 ## Proportions
 
@@ -45,7 +57,8 @@ These calls run in this order in a new project. Change names and numbers, keep t
   {"tool": "forge_inspect_mesh", "arguments": {"objects": ["Hero"]}},
   {"tool": "forge_animate_character", "arguments": {"target": "Hero", "clips": ["walk"]}},
   {"tool": "forge_render_preview", "arguments": {"width": 320, "height": 400, "samples": 4, "clip": "Hero_Walk", "clip_time": 0.25}},
-  {"tool": "forge_create_character", "arguments": {"kind": "quadruped", "name": "Deer", "height": 1.3, "horns": true, "location": [2.5, 0, 0]}}
+  {"tool": "forge_create_character", "arguments": {"kind": "quadruped", "animal": "deer", "name": "Deer", "height": 1.3, "location": [2.5, 0, 0]}},
+  {"tool": "forge_create_character", "arguments": {"name": "Pirate", "role": "pirate", "beard": "full", "right_hand": "sword", "location": [-2.5, 0, 0]}}
 ]
 ```
 
@@ -65,13 +78,16 @@ These calls run in this order in a new project. Change names and numbers, keep t
 
 ## Examples
 
-**"A small blue robot."** `blocky`, 1.1 m, build 0.7, head 1.6, blue top and bottom. Add an antenna and an emissive material for the eyes.
+**"A small blue robot."** Role `robot`, 1.1 m, build 0.7, head 1.6, top and metal in blue.
 
-**"A deer for my forest."** `quadruped` with `horns: true` and 1.3 m, brown skin, then `idle` and `walk`.
+**"A tired old wizard."** Role `wizard`, eyes `sleepy`, brows `worried`, beard `long`, back `none`, a staff in the hand.
+
+**"A deer for my forest."** `quadruped` with the animal `deer`, 1.3 m, then `idle` and `walk`.
 
 **The skeleton does not follow.** `forge_add_rig` on a joined figure warns about points without a bone. The arms were separate shells.
 `forge_undo`, run `remesh` once, add the rig again.
 
 ## Changes
 
+- 1.1.0: thirty ready looks, faces, clothes and gear; animals with their own colours.
 - 1.0.0: first version.

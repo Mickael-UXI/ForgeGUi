@@ -3,7 +3,7 @@ name: forge-roblox-export
 description: Prepares meshes for Roblox Studio within its published limits and writes the import steps. Use when someone mentions Roblox, Studio, MeshPart, studs, SurfaceAppearance, or wants a Roblox map, prop or character file. Do not use for Unity, Unreal or web, for Luau scripts, or to upload anything to an account.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   area: export
 ---
 
@@ -22,6 +22,16 @@ The limits below were read in [Roblox's own documentation](https://create.roblox
 6. Material: one for each mesh. Bake the maps apart: `diffuse`, `normal`, `roughness`, `metallic`. A SurfaceAppearance takes them one by one.
 7. Check with `game_mobile`, since many play on phones. Its 10,000 triangles count for everything you validate together.
 8. Export as `fbx` for anything with a skeleton or movement, else `glb` or `fbx`. Give the person the import list.
+
+## The rest of the game
+
+| Wanted | From |
+|---|---|
+| Drawing, combos, block, dash on R15 | `forge_export_roblox_clips`, skill `roblox-animacao-pro` |
+| Shop, inventory, HUD in Luau | skill `roblox-gui-pro`; a first layout with `forge_create_ui_screen` |
+| Spells, auras, hits | skill `roblox-vfx-pro` |
+| Weapons and pets with baked textures | skill `roblox-modelagem-pro` |
+| Icon and pictures of the page | `forge_create_thumbnail` with `roblox_icon` and `roblox` |
 
 ## Limits to respect
 
@@ -86,4 +96,5 @@ These calls run in this order in a new project. Change names and numbers, keep t
 
 ## Changes
 
+- 1.1.0: where interfaces, effects and movements for Roblox come from.
 - 1.0.0: first version.

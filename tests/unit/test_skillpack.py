@@ -17,7 +17,14 @@ from forge_studio.tools.registry import discover_tools  # noqa: E402
 from tests.helpers import run_of  # noqa: E402
 
 PACK = Path(__file__).parents[2] / "src/forge_studio/skillpack"
-GIVEN = {"animar-roblox-r6"}  # written elsewhere, kept in its author's own form
+# Written elsewhere, kept in their author's own form.
+GIVEN = {
+    "animar-roblox-r6": "animation",
+    "roblox-animacao-pro": "animation",
+    "roblox-gui-pro": "2d",
+    "roblox-modelagem-pro": "models",
+    "roblox-vfx-pro": "2d",
+}
 SKILLS = sorted(p for p in PACK.glob("*/SKILL.md") if p.parent.name not in GIVEN)
 ALLOWED = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
 
@@ -55,13 +62,33 @@ def test_the_run_of_a_skill_has_valid_arguments(path: Path) -> None:
         tools[step["tool"]].input_model.model_validate(step["arguments"])
 
 
-def test_a_given_skill_is_complete() -> None:
+@pytest.mark.parametrize("name", GIVEN)
+def test_a_given_skill_is_complete(name: str) -> None:
     shelf = SkillShelf(PACK / "nowhere", lambda: [])
-    skill = next(s for s in shelf.all() if s.name == "animar-roblox-r6")
-    assert skill.area == "animation"
-    named = set(re.findall(r"`((?:references|scripts|assets)/[^`]+)`", skill.body))
+    skill = next(s for s in shelf.all() if s.name == name)
+    assert skill.area == GIVEN[name]
+    named = set(re.findall(r"`((?:references|scripts|assets)/[^`*]+\.\w+)`", skill.body))
     assert named and named <= set(skill.files)
-    assert "local CLIP" in skill.read("scripts/build_clip.luau")
+    for file in skill.files:  # nothing is cut off, and an agent can read all texts
+        assert file.endswith((".jpg", ".fbx", ".rbxm")) or skill.read(file)
+    texts = [skill.body, *(skill.read(f) for f in skill.files if f.endswith(".md"))]
+    tools = set(re.findall(r"`(forge_[a-z0-9_]+)`", "\n".join(texts)))
+    assert not tools - {t.name for t in discover_tools()}
+
+
+def test_every_shipped_skill_can_be_used() -> None:
+    shelf = SkillShelf(PACK / "nowhere", lambda: [])
+    assert {s.name for s in shelf.all()} == {p.parent.name for p in PACK.glob("*/SKILL.md")}
+
+
+def test_every_tool_that_makes_something_is_taught() -> None:
+    taught = set(re.findall(r"forge_[a-z0-9_]+", "".join(p.read_text("utf-8") for p in SKILLS)))
+    makers = {
+        t.name
+        for t in discover_tools()
+        if re.match(r"forge_(create|build|compose|edit|render)_", t.name)
+    }
+    assert not makers - taught
 
 
 def pack(**files: str) -> bytes:

@@ -14,6 +14,16 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 - A turn that failed can be tried again in the conversation, or be given to another connected account by a click.
 - An error report to copy, without messages, keys, e-mail addresses or your name, and a notice of newer versions (it asks
   GitHub at each start; Settings, Help and updates turns it off).
+- A tour of the app at the first start. It can be skipped and seen again (Settings, Help and updates).
+- When Blender is missing, the app offers to install it: it is downloaded from blender.org, compared with the published
+  checksum and unpacked into Forge's own folder, on 64-bit Windows and Linux.
+- The bar at the left shows the names of the areas when the window has room, and can be folded. The workshops, skills and
+  settings have small moving scenes; the characters on the message box walk about and hop while you write.
+- A low-power mode for slow computers: no glow, no shadows and fewer pixels in 3D, and nothing moves.
+
+### Changed
+- The Windows installer is one light page: what is installed, the folder, a shortcut and the terminal command. It installs for
+  the current user; `/ALLUSERS` installs for everyone.
 
 ### Fixed
 - On screens with a scale other than 100% the 3D view was cut off: only a corner of the scene was seen.
@@ -22,7 +32,7 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 - Warnings no longer cover the message box, stay long enough to be read, and can be closed.
 - Films with clips of another frame rate failed or crashed Blender 4.2, 4.5 and 5.0.
 - `forge serve` sometimes did not stop when it was told to while Blender was starting.
-- Closing the app while it looked for Claude Code could leave that program running.
+- Closing the app while it looked for Claude Code could leave one of its two questions to that program running.
 
 ## [0.1.0] - 2026-12-22
 

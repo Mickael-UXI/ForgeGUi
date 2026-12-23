@@ -1,5 +1,6 @@
 // 2D: a pixel editor with frames, and effect sheets (explosions, fire, magic) that play in place.
 
+import { banner } from "../banners.js";
 import { tool } from "../api.js";
 import { fill, h, icon, slider, toast } from "../dom.js";
 import { plain, t } from "../i18n.js";
@@ -32,7 +33,7 @@ export class Area {
     root.tabIndex = -1;
     this.library = new Library(app, ["sprite", "vfx"], { use: (file) => this.open(file), line: (file) => (file.info.frames ? t(file.info.frames === 1 ? "1 frame" : "{n} frames", { n: file.info.frames }) : "") });
     root.append(
-      h("div", { class: "maker-side" },
+      h("div", { class: "maker-side" }, banner("pixels", t("Sprites and effects")),
         h("div", { class: "switcher", role: "tablist" }, [["sprite", t("Pixel art")], ["vfx", t("Effects")]].map(([kind, words]) => h("button", { role: "tab", "data-kind": kind, onclick: () => this.turn(kind) }, words))),
         this.side = h("div", { class: "side-parts" }), this.library.el),
       h("div", { class: "maker-main" }, this.easel = h("div", { class: "easel" }, this.canvas = h("canvas", { "aria-label": t("Drawing") }), this.player = h("canvas", { class: "small-play", "aria-hidden": "true" })),

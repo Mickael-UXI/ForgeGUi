@@ -29,6 +29,7 @@ export const HIGH = 17;
 const HEAT = {
   claude: ["#b9812f", "#f0c66a", "#fff1c9"],
   chatgpt: ["#3f6aa8", "#8db8ee", "#e6f1ff"],
+  forge: ["#8a5fa6", "#c9a4de", "#f6ecff"], // the guide of the tour
 };
 
 function hue(agent) {

@@ -48,6 +48,8 @@ class LookPreferences(_Section):
     light: bool = False  # whether the theme "custom" has a light background
     dots: bool = True
     motion: bool = True
+    names: bool = True  # the rail shows the names of the areas
+    lean: bool = False  # for slow computers: no glow, no shadows, nothing moves
 
     @property
     def is_light(self) -> bool:
@@ -94,6 +96,7 @@ class Preferences(_Section):
     language: Literal["auto", "en", "pt"] = "auto"
     direct: bool = False  # ignore the proxies and addresses that are set on this computer
     updates: bool = True  # ask GitHub at each start whether there is a newer version
+    toured: bool = False  # the tour was finished or skipped
     tabs: list[str] = Field(default_factory=list, max_length=40)  # the open conversations
 
     def of(self, agent: Agent) -> AgentPreferences:

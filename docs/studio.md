@@ -16,8 +16,12 @@ forge studio --browser     # the web browser instead
 forge studio --no-open     # only print the address
 ```
 
-Blender must be installed (it is free: <https://www.blender.org/download/>). If the app does not find it, it asks where
-it is. Without a system web view the app opens in your browser. It speaks English and Portuguese.
+The first start shows a tour; Settings, Help and updates shows it again.
+
+The app builds in Blender, which is free. If it does not find one, open **3D studio**: on 64-bit Windows and Linux a click
+installs Blender 4.5.0 from blender.org (about 400 MB), after comparing it with the checksum published there. It needs no
+administrator rights and goes to the folder `blender` in [Forge's home](configuration.md); delete that folder to remove it.
+You can also install it yourself (<https://www.blender.org/download/>) or say where it is. Without a system web view the app opens in your browser. It speaks English and Portuguese.
 
 ## Sign in
 
@@ -88,6 +92,16 @@ at each start whether there is a newer version (Settings, Help and updates turns
 Keychain, Secret Service), never in a file. Conversations are stored in `FORGE_HOME/studio`.
 
 The window is served at `127.0.0.1` with a new key at every start, so other computers and other web pages cannot use it.
+
+## Look, and slow computers
+
+**Settings, Look and language** has the themes and these switches:
+
+- **Movement**: the characters, the small scenes beside the names and the glow while agents work. Your system's setting for
+  less movement is followed too.
+- **Names of the areas**: beside the pictures at the left, in windows at least 1360 pixels wide.
+- **Low-power mode**: nothing moves, no glow, and the 3D view has no shadows and fewer pixels. On a computer without a graphics
+  card, turning a sphere went from 6 to 60 pictures a second.
 
 ## Settings
 

@@ -1,6 +1,7 @@
 // The 3D studio: the scene, ready-made things to put in it, clips and keyframes, and every tool as a form.
 
 import { get, post, tool } from "../api.js";
+import { blenderHelp } from "../blender.js";
 import { confirm, fill, h, icon, toast } from "../dom.js";
 import { formFor } from "../fields.js";
 import { language, known, number, plain, t } from "../i18n.js";
@@ -62,6 +63,7 @@ export class Area {
   take(event) {
     if (event.kind === "stage") this.drawAll();
     else if (event.kind === "run") this.drawTop();
+    else if (event.kind === "blender_setup") this.drawNote();
   }
 
   /** Run a tool that changes the scene, and look at what it made. */
@@ -128,12 +130,14 @@ export class Area {
     let content = null;
     if (blender === "missing" || (blender === "failed" && problem.code !== "BLENDER_NOT_FOUND")) {
       const path = h("input", { type: "text", "aria-label": t("Where Blender is"), placeholder: "C:\\Program Files\\Blender Foundation\\Blender 5.0\\blender.exe" });
+      const { phase } = this.app.state.blender_setup;
       content = [
         h("h2", {}, blender === "missing" ? t("Blender is needed") : t("Blender did not start")),
-        h("p", {}, blender === "missing" ? t("Forge Studio builds everything in Blender, which is free. Install it, then come back.") : t(problem.message)),
-        h("p", {}, h("a", { href: "https://www.blender.org/download/", target: "_blank", rel: "noreferrer noopener" }, t("Download Blender"))),
-        h("form", { onsubmit: (e) => { e.preventDefault(); this.app.attempt(() => post("/api/blender", { path: path.value.trim() || null })); } }, path, h("button", { class: "button main" }, t("Look again"))),
-      ];
+        h("p", {}, blender === "missing" ? t("Forge Studio builds everything in Blender, which is free.") : t(problem.message)),
+        blender === "missing" && blenderHelp(this.app),
+        h("form", { onsubmit: (e) => { e.preventDefault(); this.app.attempt(() => post("/api/blender", { path: path.value.trim() || null })); } }, path, h("button", { class: "button" }, t("Look again"))),
+      ].filter(Boolean);
+      if (phase === "downloading" || phase === "unpacking") content.pop(); // no other choice now
     } else if (blender === "starting") content = [h("p", {}, t("Starting Blender…"))];
     else if (problem) content = [h("h2", {}, t(problem.message)), h("p", {}, t(problem.hint ?? ""))];
     else if (!objects.length) {

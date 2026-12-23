@@ -1,5 +1,6 @@
 // The screens of a game: ready ones to start from, every part changed by clicking on it, and what people would stumble over.
 
+import { banner } from "../banners.js";
 import { get, tool } from "../api.js";
 import { fill, h, icon, slider, toast } from "../dom.js";
 import { language, number, plain, t } from "../i18n.js";
@@ -19,7 +20,7 @@ export class Area {
     root.className = "maker interface";
     this.library = new Library(app, ["ui"], { use: (file) => this.open(file), line: (file) => (file.info.template !== undefined ? plain(file.info.device) : t("Kit")) });
     root.append(
-      h("div", { class: "maker-side" },
+      h("div", { class: "maker-side" }, banner("interface", t("Game screens")),
         h("div", { class: "switcher", role: "tablist" }, [["screen", t("Screens")], ["kit", t("Kit")]].map(([kind, words]) => h("button", { role: "tab", "data-kind": kind, onclick: () => this.turn(kind) }, words))),
         this.side = h("div", { class: "side-parts" }), this.library.el),
       h("div", { class: "maker-main" },

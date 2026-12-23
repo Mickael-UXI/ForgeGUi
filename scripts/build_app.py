@@ -67,7 +67,17 @@ def build(shapes: list[str]) -> None:
         environment.setdefault("SOURCE_DATE_EPOCH", commit_time())
         subprocess.run(command, check=True, env=environment, cwd=ROOT)
         size = sum(p.stat().st_size for p in (ROOT / "dist" / shape).rglob("*") if p.is_file())
+        if shape == "folder":
+            for_installer(size)
         print(f"{shape}: {size / 1e6:.0f} MB in {time.monotonic() - started:.0f} s")
+
+
+def for_installer(size: int) -> None:
+    """What packaging/windows/installer.iss needs: its pictures, and the size of the program."""
+    target = ROOT / "dist" / "installer"
+    art = ROOT / "packaging" / "windows" / "art.py"
+    subprocess.run([sys.executable, str(art), str(target)], check=True)
+    (target / "size.iss").write_text(f"#define Megabytes {size // 2**20}\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

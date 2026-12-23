@@ -1,5 +1,6 @@
 // Skills: instructions that agents read when a task calls for them. On, off, and your own.
 
+import { banner } from "../banners.js";
 import { call, get } from "../api.js";
 import { confirm, fill, h, icon, toast } from "../dom.js";
 import { plain, t } from "../i18n.js";
@@ -30,7 +31,7 @@ export class Area {
     this.words = "";
     root.append(
       h("div", { class: "skill-list" },
-        h("header", {}, h("h1", {}, t("Skills")), h("div", { class: "row" },
+        banner("skills", t("Skills")), h("header", {}, h("div", { class: "row" },
           h("button", { class: "button", onclick: () => this.pick() }, icon("open"), t("Add a file")), h("button", { class: "button", onclick: () => this.write() }, icon("plus"), t("New skill")))),
         h("p", { class: "dim" }, t("A skill is a recipe that Claude, ChatGPT and the others read when a task calls for it.")),
         h("input", { type: "search", placeholder: t("Search skills"), "aria-label": t("Search skills"), oninput: (e) => { this.words = e.target.value.trim().toLowerCase(); this.drawList(); } }),

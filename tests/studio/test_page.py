@@ -496,3 +496,96 @@ async def test_every_cause_of_a_broken_connection_is_told_in_portuguese(page: An
         sorted(texts),
     )
     assert len(texts) > 12 and left == []
+
+
+async def test_the_tour_shows_the_app_and_can_be_left_and_seen_again(
+    window: Window, page: Any
+) -> None:
+    expect = playwright.expect
+    await expect(page.locator(".tour")).to_have_count(0)  # it was seen before
+    await window.prefer(toured=False)
+    await page.reload()
+    card = page.get_by_role("dialog")
+    await expect(card.get_by_role("heading")).to_have_text("Welcome!")
+    await expect(card.get_by_role("button", name="Back")).to_have_count(0)
+    await card.get_by_role("button", name="Show me").click()
+    await expect(card.get_by_role("heading")).to_have_text("Ask for anything")
+    for name in ("Connect an AI", "Your scene in 3D", "Make things yourself"):
+        await expect(card.get_by_role("button", name="Next")).to_be_focused()
+        await page.keyboard.press("Enter")
+        await expect(card.get_by_role("heading")).to_have_text(name)
+    await expect(page.locator("#area-sound")).to_be_visible()
+    await page.wait_for_function(  # the ring glides there
+        """() => {
+          const [ring, side] = [".tour-ring", "#area-sound .maker-side"]
+            .map((at) => document.querySelector(at)?.getBoundingClientRect());
+          return side && Math.abs(ring.x - side.x) < 10 && Math.abs(ring.width - side.width) < 15;
+        }"""
+    )
+    await card.get_by_role("button", name="Back").click()
+    await expect(card.get_by_role("heading")).to_have_text("Your scene in 3D")
+    await page.keyboard.press("Escape")
+    await expect(card).to_have_count(0)
+    assert window.running.studio.preferences.value.toured
+    await page.reload()
+    await page.wait_for_selector("#write")
+    await expect(page.locator(".tour")).to_have_count(0)
+    await page.get_by_role("button", name="Settings", exact=True).click()
+    await page.get_by_role("button", name="Help and updates").click()
+    await page.get_by_role("button", name="See the tour again").click()
+    await expect(card.get_by_role("heading")).to_have_text("Welcome!")
+    for _ in range(9):
+        await card.locator(".button.main").last.click()
+    await expect(card.get_by_role("heading")).to_have_text("That was the tour")
+    await card.get_by_role("button", name="Start creating").click()
+    await expect(card).to_have_count(0)
+
+
+async def test_the_rail_shows_names_and_the_low_power_mode_stops_all_movement(
+    window: Window, page: Any
+) -> None:
+    expect = playwright.expect
+    rail = page.locator("#rail")
+    assert (await rail.bounding_box())["width"] < 60  # no room for names in this window
+    await page.set_viewport_size({"width": 1500, "height": 850})
+    await expect(rail.get_by_text("Sounds and music")).to_be_visible()
+    await page.get_by_role("button", name="Show only the pictures").click()
+    await expect(rail.get_by_text("Sounds and music")).to_have_count(0)
+    assert window.running.studio.preferences.value.look.names is False
+    await page.get_by_role("button", name="Sounds and music").click()
+
+    async def pictures() -> int:
+        scene = page.locator("#area-sound .banner canvas")
+        found = set()
+        for _ in range(5):
+            found.add(await scene.evaluate("c => c.toDataURL()"))
+            await page.wait_for_timeout(200)
+        return len(found)
+
+    assert await pictures() > 1
+    await page.get_by_role("button", name="Settings", exact=True).click()
+    await page.get_by_role("button", name="Look and language").click()
+    await page.get_by_text("Low-power mode").click()
+    await expect(page.locator("html")).to_have_attribute("data-motion", "off")
+    await page.get_by_role("button", name="Sounds and music").click()
+    await page.wait_for_timeout(300)
+    assert await pictures() == 1
+
+
+async def test_blender_is_offered_shown_and_cancelled(window: Window, page: Any) -> None:
+    expect = playwright.expect
+    studio = window.running.studio
+    await page.get_by_role("button", name="3D studio", exact=True).click()
+    now = {"possible": True, "version": "4.5.0"}
+    studio.hub.publish("stage", **{**studio.stage.state, "blender": "missing"})
+    await expect(page.get_by_role("button", name="Install Blender for me")).to_be_visible()
+    downloading = {**now, "phase": "downloading", "done": 90_000_000, "total": 360_000_000}
+    studio.hub.publish("blender_setup", setup=downloading)
+    await expect(page.get_by_text("90 of 360 MB")).to_be_visible()
+    async with page.expect_response("**/api/blender/cancel") as answer:
+        await page.get_by_role("button", name="Cancel").click()
+    assert (await answer.value).ok
+    problem = {"message": "The downloaded file is damaged.", "hint": None}
+    studio.hub.publish("blender_setup", setup={**now, "phase": "failed", "problem": problem})
+    await expect(page.get_by_role("alert").get_by_text("is damaged")).to_be_visible()
+    await expect(page.get_by_role("button", name="Try again")).to_be_visible()

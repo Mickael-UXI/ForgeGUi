@@ -1,5 +1,6 @@
 // Shots of the scene with a moving camera, and films put together from shots, pictures, titles, words and music.
 
+import { banner } from "../banners.js";
 import { get, tool } from "../api.js";
 import { Camera, anyPicture } from "../camera.js";
 import { fill, h, icon, slider, toast, toggleMenu } from "../dom.js";
@@ -24,7 +25,7 @@ export class Area {
     root.className = "maker interface video";
     this.library = new Library(app, ["video"], { use: (file) => this.play(file), line: (file) => seconds(file.info.seconds ?? 0) });
     root.append(
-      h("div", { class: "maker-side" },
+      h("div", { class: "maker-side" }, banner("video", t("Videos")),
         h("div", { class: "switcher", role: "tablist" }, [["shot", t("Shot")], ["film", t("Film")]].map(([kind, words]) => h("button", { role: "tab", "data-kind": kind, onclick: () => this.turn(kind) }, words))),
         this.side = h("div", { class: "side-parts" }), this.library.el),
       h("div", { class: "maker-main" },

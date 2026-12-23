@@ -76,7 +76,7 @@ export class StageView {
     this.scene.add(this.key, this.key.target, this.floor, this.grid, this.marks);
     this.model = null;
     this.wear();
-    this.themed = () => { this.wear(); this.draw(); };
+    this.themed = () => { this.wear(); this.controls.enableDamping = !still(); this.resize(); this.draw(); };
     addEventListener("theme", this.themed);
     this.setFloor(new THREE.Box3(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 1, 1)));
 
@@ -135,7 +135,9 @@ export class StageView {
   resize() {
     const { clientWidth: w, clientHeight: hgt } = this.canvas.parentElement;
     if (!w || !hgt) return;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    const lean = document.documentElement.hasAttribute("data-lean");
+    this.renderer.setPixelRatio(lean ? Math.min(devicePixelRatio, 1) : Math.min(devicePixelRatio, 2));
+    this.key.castShadow = !lean;
     this.renderer.setSize(w, hgt, false);
     this.camera.aspect = w / hgt;
     this.camera.updateProjectionMatrix();

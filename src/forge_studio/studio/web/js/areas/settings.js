@@ -3,6 +3,7 @@
 import { Accounts } from "../accounts.js";
 import { nameOf, tint } from "../agents.js";
 import { post } from "../api.js";
+import { banner } from "../banners.js";
 import { fill, h, icon, outside, toast } from "../dom.js";
 import { language, number, short, t } from "../i18n.js";
 import { showReport } from "../report.js";
@@ -59,7 +60,7 @@ export class Area {
     const focus = this.page.contains(document.activeElement) && document.activeElement.id;
     const scroll = this.page.scrollTop;
     const { parts } = this;
-    fill(this.nav, h("h1", {}, t("Settings")), ...Object.entries(parts).map(([name, [picture, title]]) =>
+    fill(this.nav, this.head ??= banner("settings", t("Settings")), ...Object.entries(parts).map(([name, [picture, title]]) =>
       h("button", { "aria-current": name === this.part && "page", onclick: () => this.show(name) }, icon(picture), title)));
     fill(this.page, h("h2", {}, parts[this.part][1]), ...parts[this.part][2]().flat(2).filter(Boolean));
     for (const [id, value] of Object.entries(typed)) {
@@ -147,7 +148,9 @@ export class Area {
         h("label", { class: "switch" }, h("input", { type: "checkbox", id: "theme-light", checked: look.light, onchange: (e) => change({ light: e.target.checked }) }), h("span", {}, t("Light background")))),
       h("p", { class: "dim" }, t("Text keeps enough contrast in every theme, also with your own colour.")),
       flip("dots", t("Dots on the background"), t("The grid that goes on as the floor of the 3D studio.")),
-      flip("motion", t("Movement"), t("The characters, the glow while the agents work, and other small movements.")),
+      flip("motion", t("Movement"), t("The characters, the scenes beside the names, and the glow while the agents work.")),
+      flip("names", t("Names of the areas"), t("Beside their pictures at the left, when the window is wide enough.")),
+      flip("lean", t("Low-power mode"), t("For slow computers: no glow, no shadows in 3D, fewer pixels, and nothing moves.")),
       h("label", { class: "field narrow" }, h("span", {}, t("Language")), h("select", { id: "language", onchange: async (e) => {
         await this.app.prefer({ language: e.target.value });
         location.reload();
@@ -169,6 +172,9 @@ export class Area {
       h("section", { class: "folder" }, h("h3", {}, t("When something goes wrong")),
         h("p", { class: "dim" }, t("The report says which versions you have, which accounts can be reached and the last errors. You see it before you copy it.")),
         h("button", { class: "button", onclick: () => showReport(this.app) }, t("Copy an error report"))),
+      h("section", { class: "folder" }, h("h3", {}, t("The tour")),
+        h("p", { class: "dim" }, t("Shows every area of the app in a minute.")),
+        h("button", { class: "button", onclick: () => this.app.showTour() }, t("See the tour again"))),
       h("section", { class: "folder" }, h("h3", {}, t("New versions")),
         h("p", { class: "dim" }, t("You have version {v}.", { v: version })),
         update && h("p", {}, t("Version {v} is out.", { v: update.version }), " ", outside(update.page, t("Open its page"))),

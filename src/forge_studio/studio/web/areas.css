@@ -333,7 +333,7 @@ textarea.code { font: 13px/1.5 var(--mono); }
 .skills { display: grid; grid-template-columns: 330px minmax(0, 1fr); }
 .skill-list { display: flex; flex-direction: column; gap: var(--s3); min-height: 0; padding: var(--s4); border-right: 1px solid var(--edge); background: var(--pane); }
 .skill-list header { display: flex; justify-content: space-between; align-items: center; }
-.skill-list h1 { font-size: 21px; font-weight: 680; font-stretch: 110%; }
+.skill-list .banner { margin: calc(var(--s4) * -1) calc(var(--s4) * -1) 0; }
 .groups { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: var(--s4); }
 .groups h3 { margin-bottom: 3px; font-size: 13.5px; font-weight: 540; color: var(--ash); }
 .groups .line { padding-right: 6px; }
@@ -414,9 +414,9 @@ textarea.code { font: 13px/1.5 var(--mono); }
   .streak h1 b { font-size: 68px; }
 }
 
-.settings { display: grid; grid-template-columns: 224px minmax(0, 1fr); }
+.settings { display: grid; grid-template-columns: 272px minmax(0, 1fr); }
 .settings > nav { display: grid; align-content: start; gap: 2px; padding: var(--s4) var(--s3); border-right: 1px solid var(--edge); background: var(--pane); }
-.settings > nav h1 { margin: 0 0 var(--s3) 10px; font-size: 21px; font-weight: 680; font-stretch: 110%; }
+.settings > nav .banner { margin: calc(var(--s4) * -1) calc(var(--s3) * -1) var(--s3); }
 .settings > nav button { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--ash); text-align: left; }
 .settings > nav button:hover { color: var(--chalk); }
 .settings > nav button[aria-current=page] { color: var(--chalk); border-color: var(--edge-up); background: linear-gradient(var(--raise), var(--lift)); }
@@ -523,7 +523,7 @@ meter::-moz-meter-bar { background: var(--accent); border-radius: 3px; }
   .maker-side, .skill-list { border-right: 0; border-bottom: 1px solid var(--edge); overflow: visible; }
   .groups { max-height: 40vh; }
   .settings > nav { grid-auto-flow: column; justify-content: start; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--edge); }
-  .settings > nav h1 { display: none; }
+  .settings > nav .banner { display: none; }
   .settings > nav button { white-space: nowrap; }
   .settings .page, .skill-page { overflow: visible; padding-inline: var(--s4); }
   .accounts { grid-template-columns: minmax(0, 1fr); }

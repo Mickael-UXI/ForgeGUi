@@ -1,5 +1,6 @@
 // Sounds and music: pads that play at once, sliders for every part of the sound, and the project's files.
 
+import { banner } from "../banners.js";
 import { Problem, get, tool } from "../api.js";
 import { fill, h, icon, slider, toast } from "../dom.js";
 import { number, plain, t } from "../i18n.js";
@@ -31,7 +32,7 @@ export class Area {
     root.className = "maker";
     this.library = new Library(app, ["sound", "music"], { use: (file) => this.play(file), line: (file) => seconds(file.info.seconds ?? 0) });
     root.append(
-      h("div", { class: "maker-side" },
+      h("div", { class: "maker-side" }, banner("sound", t("Sounds and music")),
         h("div", { class: "switcher", role: "tablist" }, [["sound", t("Sounds")], ["ambience", t("Ambience")], ["music", t("Music")]].map(([kind, words]) => h("button", { role: "tab", "data-kind": kind, onclick: () => this.turn(kind) }, words))),
         this.pads = h("div", { class: "pads" }), this.library.el),
       h("div", { class: "maker-main" },

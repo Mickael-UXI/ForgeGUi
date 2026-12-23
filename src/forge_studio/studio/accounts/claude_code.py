@@ -71,9 +71,10 @@ class ClaudeCode:
         status: dict[str, Any] = {"installed": program is not None, "signed_in": False,
                                   "checked": True}  # fmt: skip
         if program is not None:
-            version, answer = await asyncio.gather(
-                self._ask(program, "--version"), self._ask(program, "auth", "status", "--json")
-            )
+            async with asyncio.TaskGroup() as both:  # when cancelled it waits until both have ended
+                first = both.create_task(self._ask(program, "--version"))
+                second = both.create_task(self._ask(program, "auth", "status", "--json"))
+            version, answer = first.result(), second.result()
             status["version"] = version.split(" ")[0][:40]
             try:
                 account = json.loads(answer)

@@ -15,7 +15,10 @@ An existing draft or release is never changed. To build a draft again, delete it
 
 `scripts/build_app.py` runs PyInstaller with `packaging/forge.spec`; `packaging/windows/installer.iss` is the Inno Setup recipe.
 Dependencies are pinned with hashes in `packaging/requirements-windows.txt`. Executables are not compressed with UPX, because
-antivirus programs often distrust that. Blender is not included: it is large, has its own licence, and people have it already.
+antivirus programs often distrust that. Blender is not included: it is large and has its own licence. The app fetches it.
+
+`packaging/windows/art.py` draws the installer's pictures during the build, so the repository holds none. An unattended
+installation uses no page: `ForgeStudio-Setup-X.Y.Z.exe /VERYSILENT /TASKS=desktopicon,addtopath`.
 
 `.github/workflows/windows.yml` then tries the results on a Windows machine, with no Python on the path:
 
@@ -36,4 +39,15 @@ python scripts/smoke_exe.py dist/folder/ForgeStudio/forge
 ## Signing
 
 The files are not signed yet. A certificate costs money and belongs to a person or a company, so the project's owner has to
-get one. Until then the release notes say so and explain how to check a file.
+get one. Until then the release notes say so and explain how to check a file, and Windows shows a warning at the first start.
+
+Ways to get one:
+
+- **[SignPath Foundation](https://signpath.org/)** signs open-source projects free of charge. The project applies, and its
+  conditions have to be read there; the signature then names the foundation.
+- **A paid certificate** from a certificate authority, or a cloud signing service. Prices and who may buy differ: look at the
+  seller's page before you decide.
+
+Whoever has one adds a signing step to `.github/workflows/windows.yml` in two places: after `build` for `ForgeStudio.exe` and
+`forge.exe`, and after the installer is made. Keys belong in GitHub's encrypted secrets or in the signing service, never in
+the repository. A signature removes the "unknown publisher"; Windows may still warn until the file has a reputation.

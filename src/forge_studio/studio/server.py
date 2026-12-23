@@ -813,6 +813,14 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
         body = await _read(request, BlenderBody)
         await studio.look_for_blender(Path(body.path) if body.path else None)
 
+    @route("/api/blender/install", "POST")
+    async def install_blender(request: Request) -> None:
+        studio.blender_setup.start()
+
+    @route("/api/blender/cancel", "POST")
+    async def cancel_blender(request: Request) -> None:
+        await studio.blender_setup.cancel()
+
     @route("/api/reveal", "POST")
     async def reveal(request: Request) -> None:
         path = studio.app.policy.resolve(Path((await _read(request, PathBody)).path))

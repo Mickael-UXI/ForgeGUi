@@ -1,5 +1,6 @@
 // Thumbnails and icons: a template, the characters of the project, words to drag, and what is wrong at the size of a list.
 
+import { banner } from "../banners.js";
 import { get, post, tool } from "../api.js";
 import { Camera, angle, drawPictures } from "../camera.js";
 import { dialog, fill, h, icon, slider, toast } from "../dom.js";
@@ -19,7 +20,7 @@ export class Area {
     root.className = "maker interface covers";
     this.library = new Library(app, ["picture"], { use: (file) => this.open(file), line: (file) => (file.info.format ? plain(file.info.format) : t("Picture")) });
     root.append(
-      h("div", { class: "maker-side" }, this.side = h("div", { class: "side-parts" }), this.library.el),
+      h("div", { class: "maker-side" }, banner("covers", t("Covers and pictures")), this.side = h("div", { class: "side-parts" }), this.library.el),
       h("div", { class: "maker-main" },
         h("div", { class: "easel" }, this.sheet = h("div", { class: "screen-sheet" }, this.picture = h("img", { alt: t("Preview of the cover"), draggable: "false" }), this.mark = h("div", { class: "part-mark", hidden: true }))),
         this.bar = h("div", { class: "maker-bar" }), this.knobs = h("div", { class: "knobs" })));

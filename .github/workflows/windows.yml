@@ -7,6 +7,7 @@ on:
     paths:
       - "packaging/**"
       - "scripts/build_app.py"
+      - "scripts/get_blender.py"
       - "scripts/smoke_exe.py"
       - "src/forge_studio/**"
       - "blender_runtime/**"
@@ -35,19 +36,8 @@ jobs:
           cache-dependency-path: packaging/requirements-windows.txt
       - run: pip install --require-hashes -r packaging/requirements-windows.txt
       - run: pip install --no-deps -e .
-      - name: download Blender from blender.org and check its published SHA-256
-        env:
-          BLENDER: "4.5.0"
-        run: |
-          $base = "https://download.blender.org/release/Blender4.5"
-          $archive = "blender-$env:BLENDER-windows-x64.zip"
-          Set-Location $env:RUNNER_TEMP
-          curl.exe -fsSL --retry 3 -O "$base/$archive" -O "$base/blender-$env:BLENDER.sha256"
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $wanted = ((Select-String -SimpleMatch $archive "blender-$env:BLENDER.sha256").Line -split "\s+")[0]
-          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $wanted) { throw "Wrong checksum" }
-          tar.exe -xf $archive
-          "FORGE_BLENDER_PATH=$env:RUNNER_TEMP\blender-$env:BLENDER-windows-x64\blender.exe" >> $env:GITHUB_ENV
+      - name: bring Blender the way the app does, with its published checksum
+        run: python scripts/get_blender.py "$env:RUNNER_TEMP\forge home"
       - name: the source code with a real Blender
         run: python scripts/smoke_test.py
       - name: build
@@ -76,6 +66,8 @@ jobs:
         run: |
           Expand-Archive "out\ForgeStudio-$env:VERSION-windows-x64.zip" "$env:RUNNER_TEMP\portable"
           python scripts/smoke_exe.py "$env:RUNNER_TEMP\portable\ForgeStudio\forge.exe" --contents "$env:RUNNER_TEMP\portable"
+      - name: the installer's window
+        run: packaging\windows\check-setup.ps1 "out\ForgeStudio-Setup-$env:VERSION.exe" "$env:RUNNER_TEMP\installer.png"
       - name: install without administrator rights
         run: |
           $setup = Start-Process "out\ForgeStudio-Setup-$env:VERSION.exe" "/VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /TASKS=addtopath /LOG=$env:RUNNER_TEMP\setup.log" -Wait -PassThru
@@ -92,8 +84,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: window-picture
-          path: ${{ runner.temp }}/window.png
+          name: pictures
+          path: |
+            ${{ runner.temp }}/window.png
+            ${{ runner.temp }}/installer.png
           if-no-files-found: ignore
 
       - name: uninstall

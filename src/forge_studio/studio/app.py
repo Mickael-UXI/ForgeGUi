@@ -33,6 +33,7 @@ from forge_studio.studio.accounts.reach import (
     way_of_app,
     way_of_claude_code,
 )
+from forge_studio.studio.blender_setup import SOURCE, BlenderSetup
 from forge_studio.studio.cloud import Cloud, Place, place_of
 from forge_studio.studio.conversations import AGENT_NAMES, VENDORS, Agent, ConversationStore
 from forge_studio.studio.desk import code_tools, skill_tool, vault_tools
@@ -119,6 +120,7 @@ class Studio:
         anthropic_url: str | None = None,
         open_browser: Any = webbrowser.open,
         cloud_place: Place | None = None,
+        blender_source: str = SOURCE,
     ) -> None:
         settings = app.settings.studio
         folder = private_folder(app.home)
@@ -173,6 +175,10 @@ class Studio:
         place = cloud_place or place_of(settings.cloud_url, settings.cloud_key)
         self.cloud = Cloud(folder, place, self.tell_cloud)
         self._ending: asyncio.Task[None] | None = None
+        self.blender_setup = BlenderSetup(
+            app.home, lambda now: self.hub.publish("blender_setup", setup=now),
+            self.look_for_blender, blender_source,
+        )  # fmt: skip
 
     async def start(self) -> None:
         self.stage.start()
@@ -194,6 +200,7 @@ class Studio:
         for task in self._checking:
             task.cancel()
         await asyncio.gather(*self._checking, return_exceptions=True)
+        await self.blender_setup.cancel()
         await self.runs.stop()
         await self.stage.stop()
         self.detour.ignore(False)
@@ -546,7 +553,7 @@ class Studio:
             self._open_folders()
             self.hub.publish("folders", folders=self.folders())
         self.hub.publish("preferences", preferences=value.model_dump())
-        others = {"level", "tabs", "look"}  # say nothing about accounts
+        others = {"level", "tabs", "look", "toured"}  # say nothing about accounts
         if old.model_dump(exclude=others) != value.model_dump(exclude=others):
             self.tell_accounts()
 
@@ -590,6 +597,7 @@ class Studio:
             "conversations": self.conversations.heads(),
             "run": self.runs.status(),
             "stage": self.stage.state,
+            "blender_setup": self.blender_setup.state(),
             "limits": {
                 "max_steps": self.app.settings.studio.max_steps,
                 "max_tokens": self.app.settings.studio.max_tokens_per_run,

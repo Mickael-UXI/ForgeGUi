@@ -111,4 +111,6 @@ async def window(
             base_url=base, headers={"Origin": base}, follow_redirects=True, timeout=30
         ) as http:
             await http.get(running.address)
-            yield Window(running, http, opened)
+            found = Window(running, http, opened)
+            await found.prefer(toured=True)
+            yield found

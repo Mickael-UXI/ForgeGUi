@@ -13,6 +13,7 @@ const MODES = {
   goal: { icon: "flag", name: "Persistent", about: "You confirm what has to be true. They work and check until it is." },
 };
 const MOST = { side: 180, home: 240 };
+const STEP = 6; // pixels of a step of the small walkers
 
 export class Composer {
   constructor(app) {
@@ -22,6 +23,8 @@ export class Composer {
     this.chosen = null;
     this.better = null; // {before, text, changes}
     this.sitters = [];
+    this.walks = { left: { x: 0, to: 0, rest: 20 }, right: { x: 0, to: 0, rest: 34 } }; // along the edge of the box
+    this.cheer = 0;
     this.mode = "talk";
     this.owed = false; // a drawing that waits until the menu is closed
     addEventListener("menuclosed", () => this.owed && this.draw());
@@ -222,15 +225,36 @@ export class Composer {
       ctx.setTransform(3, 0, 0, 3, 0, 0);
       ctx.clearRect(0, 0, 22, 20);
       const n = quiet ? 0 : this.beat;
-      if (side === "left") ember(ctx, 0, 3, "claude", { flame: n, mood: n % 17 === 5 ? "blink" : "idle", tool: n % 24 > 18 ? (n % 2 ? "down" : "up") : "up" });
-      else ember(ctx, 3, 3, "chatgpt", { flame: n + 1, mood: n % 13 === 3 ? "blink" : n % 40 > 34 ? "happy" : "idle", flip: true });
+      const left = side === "left";
+      const walk = this.walks[side];
+      const ahead = quiet ? 0 : this.stroll(walk, left);
+      canvas.style.transform = `translateX(${quiet ? 0 : walk.x}px)`;
+      const step = ahead ? 1 + (n % 2) : 0;
+      const mood = this.cheer || (!left && n % 40 > 34) ? "happy" : n % (left ? 17 : 13) === 4 ? "blink" : "idle";
+      const y = this.cheer && !quiet && (n + left) % 2 ? 1 : 3; // they hop while the user writes
+      if (left) ember(ctx, 0, y, "claude", { flame: n, mood, step, flip: ahead < 0, tool: ahead ? null : n % 24 > 18 && n % 2 ? "down" : "up" });
+      else ember(ctx, 3, y, "chatgpt", { flame: n + 1, mood, step, flip: ahead <= 0 });
     }
+    if (this.cheer) this.cheer--;
+  }
+
+  /** One step of a small walk along the edge of the box. Returns the direction, 0 at rest. */
+  stroll(walk, left) {
+    if (walk.x === walk.to) {
+      if (walk.rest-- > 0) return 0;
+      walk.rest = 16 + Math.floor(Math.random() * 40);
+      walk.to = (left ? 1 : -1) * STEP * Math.floor(Math.random() * 28);
+    }
+    const ahead = Math.sign(walk.to - walk.x);
+    walk.x += ahead * STEP;
+    return ahead;
   }
 
   // --- writing ---
 
   typed() {
     this.grow();
+    this.cheer = 5;
     const box = byId("write");
     if (/(^|\s)@$/.test(box.value.slice(0, box.selectionStart))) this.mentions(this.plus);
   }

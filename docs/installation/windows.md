@@ -4,7 +4,7 @@
 
 Windows 10 or 11, 64-bit.
 
-1. Install [Blender](https://www.blender.org/download/) 4.2 or newer. It is free.
+1. Blender 4.2 or newer is needed and free. The app can install it for you, or get it from [blender.org](https://www.blender.org/download/).
 2. Download `ForgeStudio-Setup-X.Y.Z.exe` from the [releases](https://github.com/Mickael-UXI/ForgeGUi/releases) and run it.
    It installs for your user only and needs no administrator rights.
 3. Open **Forge Studio** from the Start menu and connect an account ([how](../studio.md#connect-your-accounts)).

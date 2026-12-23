@@ -23,7 +23,7 @@ export function showGate(app) {
   const { look, language: chosen } = app.state.preferences;
   setLanguage(chosen);
   wear(look);
-  document.documentElement.dataset.motion = look.motion ? "on" : "off";
+  document.documentElement.dataset.motion = look.motion && !look.lean ? "on" : "off";
   document.documentElement.classList.toggle("dots", look.dots);
   const gate = new Gate(app, byId("app"));
   const events = new EventSource(`/api/events?after=${app.state.seq}`);
@@ -121,11 +121,11 @@ class Gate {
 }
 
 /** Who is signed in, at the foot of the rail. */
-export function profileChip(app) {
+export function profileChip(app, named) {
   const person = app.state.cloud?.person;
   if (!person) return null;
   const button = h("button", { class: "profile", title: person.name, "aria-label": t("Your account"), "aria-expanded": "false",
-    onclick: () => toggleMenu(button, about(app.state.cloud), { up: true }) }, face(person));
+    onclick: () => toggleMenu(button, about(app.state.cloud), { up: true }) }, face(person), named && h("span", {}, person.name));
   return h("div", { class: "profile-place" }, button);
 }
 

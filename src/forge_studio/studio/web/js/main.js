@@ -10,8 +10,10 @@ import { setLanguage, t } from "./i18n.js";
 import { achievementName } from "./medals.js";
 import { Pulse } from "./pulse.js";
 import { showReport } from "./report.js";
+import { still } from "./sprites.js";
 import { Tabs } from "./tabs.js";
 import { wear } from "./themes.js";
+import { Tour } from "./tour.js";
 
 // Areas are loaded when they are opened for the first time. `talk`: the conversation fits beside it.
 const AREAS = {
@@ -29,10 +31,13 @@ const AREAS = {
   settings: { icon: "gear", name: "Settings", load: () => import("./areas/settings.js") },
 };
 
+const ROOMY = matchMedia("(min-width: 1360px)"); // the names of the areas have room
+
 class App {
   constructor() {
     this.area = "home";
     this.areas = {}; // name -> the running area
+    this.tour = null;
     this.talk = true; // whether the conversation is shown beside an area
   }
 
@@ -45,13 +50,19 @@ class App {
     this.chat = new Chat(this);
     this.composer = new Composer(this);
     this.tabs = new Tabs(this);
-    this.drawRail();
     byId("app").hidden = false;
+    this.drawRail();
+    ROOMY.addEventListener("change", () => this.drawRail());
     this.listen(this.state.seq);
     this.pulse = new Pulse(this);
     const last = this.state.run?.conversation ?? this.tabs.open.at(-1) ?? null;
     await this.attempt(() => this.open(last));
     byId("write")?.focus();
+    if (!this.state.preferences.toured) this.showTour();
+  }
+
+  showTour() {
+    this.tour ??= new Tour(this);
   }
 
   /** Do something that can fail, and say so when it does. */
@@ -74,29 +85,56 @@ class App {
 
   dress() {
     const { look } = this.state.preferences;
-    const { dots, motion } = look;
+    const { dots, motion, lean } = look;
     const root = document.documentElement;
+    root.dataset.motion = motion && !lean ? "on" : "off";
+    root.toggleAttribute("data-lean", lean);
     wear(look);
-    root.dataset.motion = motion ? "on" : "off";
     root.classList.toggle("dots", dots);
   }
 
   drawRail() {
     const { run } = this.state;
     const asking = this.chat.asking;
-    const place = (name, about, mark) => h("button", { class: "place", title: t(about.name), "aria-label": t(about.name),
-      "aria-current": this.area === name && "page", onclick: () => this.go(name) }, icon(about.icon), mark);
+    const rail = byId("rail");
+    const names = ROOMY.matches && this.state.preferences.look.names;
+    const was = { wide: rail.offsetWidth, top: rail.querySelector("[aria-current]")?.offsetTop };
+    const place = (name, about, mark) => h("button", { class: "place", title: !names && t(about.name), "aria-label": t(about.name), "data-area": name,
+      "aria-current": this.area === name && "page", onclick: () => this.go(name) }, this.area === name && h("i", { class: "here" }), icon(about.icon), names && h("span", {}, t(about.name)), mark);
     const mark = asking ? h("span", { class: "mark", title: t("waits for you") }) : run ? h("span", { class: "mark busy", title: t("working") }) : null;
     const areas = Object.entries(AREAS);
-    byId("rail").setAttribute("aria-label", t("Areas"));
-    fill(byId("rail"),
-      h("button", { class: "home", title: "Forge Studio", "aria-label": t("Start"), onclick: () => this.go("home") }, icon("anvil")),
+    rail.setAttribute("aria-label", t("Areas"));
+    rail.classList.toggle("names", names);
+    const fold = names ? t("Show only the pictures") : t("Show the names");
+    fill(rail,
+      h("div", { class: "rail-top" },
+        h("button", { class: "home", title: "Forge Studio", "aria-label": t("Start"), onclick: () => this.go("home") }, icon("anvil"), names && h("b", {}, "Forge Studio")),
+        ROOMY.matches && h("button", { class: "quiet small-square fold", title: fold, "aria-label": fold, "aria-expanded": String(names),
+          onclick: () => this.prefer({ look: { ...this.state.preferences.look, names: !names } }) }, icon(names ? "back" : "right"))),
       place("home", { icon: "chat", name: "Conversation" }, this.area !== "home" && mark),
       h("hr"),
       areas.slice(0, 7).map(([name, about]) => place(name, about, name === "room" && this.area !== "room" && mark)),
       h("div", { class: "push" }),
       areas.slice(7).map(([name, about]) => place(name, about)),
-      profileChip(this));
+      profileChip(this, names));
+    if (!still()) this.slideRail(rail, was);
+  }
+
+  /** The mark glides to the new area, and the page follows the rail when it opens or closes. Only
+   * transforms move, so that the 3D view is laid out once and not at every step. */
+  slideRail(rail, was) {
+    const here = rail.querySelector(".here");
+    const top = here?.parentElement.offsetTop;
+    if (was.top !== undefined && top !== undefined && was.top !== top && was.wide === rail.offsetWidth) {
+      here.animate([{ transform: `translateY(${was.top - top}px)` }, { transform: "none" }], { duration: 260, easing: "cubic-bezier(.3, 1.25, .5, 1)" });
+    }
+    const grown = rail.offsetWidth - was.wide;
+    if (!was.wide || !grown) return;
+    const ease = { duration: 220, easing: "cubic-bezier(.2, .8, .3, 1)" };
+    document.querySelector(".frame").animate([{ transform: `translateX(${-grown}px)` }, { transform: "none" }], ease);
+    if (grown < 0) return;
+    rail.animate([{ clipPath: `inset(0 ${grown}px 0 0 round 14px)` }, { clipPath: "inset(0 0 0 0 round 14px)" }], ease);
+    for (const name of rail.querySelectorAll(".place > span, .profile > span, .home > b")) name.animate([{ opacity: 0, transform: "translateX(-10px)" }, { opacity: 1, transform: "none" }], ease);
   }
 
   // --- areas ---
@@ -193,6 +231,7 @@ class App {
       if (same) this.composer.drawLevel(); // the meter stays open while it is used
       else {
         this.dress();
+        this.drawRail();
         this.accountsChanged();
       }
     } else if (event.kind === "sign_in") this.signedIn(event);
@@ -204,6 +243,7 @@ class App {
       if (state.cloud.required && !state.cloud.inside) return location.reload(); // locked out again
       this.drawRail();
     } else if (event.kind === "limits") state.usage = event.limits;
+    else if (event.kind === "blender_setup") state.blender_setup = event.setup;
     else if (event.kind === "achievement") {
       toast(t("Achievement: {name}", { name: achievementName(event) }), { action: h("button", { class: "button", onclick: () => this.go("journey") }, t("Open the journey")) });
     } else if (event.kind === "folders") state.folders = event.folders;
@@ -222,6 +262,7 @@ class App {
       this.tabs.close(event.id);
     } else this.chat.take(event);
     for (const area of Object.values(this.areas)) area.take?.(event);
+    this.tour?.take(event);
   }
 
   /** The first change of a run brings the 3D studio, so that one sees what is being built. */

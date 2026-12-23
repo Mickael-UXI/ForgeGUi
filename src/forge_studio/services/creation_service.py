@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
+from forge_studio import roblox_clips
+from forge_studio.errors import ValidationFailed
 from forge_studio.models.colors import parse_color
 from forge_studio.models.creation import (
     AddRigInput,
     AnimateCharacterInput,
     AnimateObjectInput,
     AnimationsData,
+    BuildModelInput,
     CharacterData,
     ClipInfo,
     ClipKeys,
@@ -21,6 +25,8 @@ from forge_studio.models.creation import (
     ListAnimationsInput,
     ManageAnimationInput,
     MapData,
+    ModelData,
+    PartFacts,
     PropData,
     RigInfo,
     RigKind,
@@ -31,24 +37,42 @@ from forge_studio.models.creation import (
 )
 from forge_studio.models.objects import ObjectInfo
 from forge_studio.security.limits import Limits
+from forge_studio.services.character_roles import (
+    ANIMAL_HORN_COLORS,
+    ANIMAL_HORNS,
+    COATS,
+    COLORS,
+    ROLES,
+)
 from forge_studio.services.modeling_service import ModelingService
 
-COLORS = {
-    RigKind.humanoid: {
-        "skin": "#D99A73", "top": "#3366B2", "bottom": "#33384D", "shoes": "#592E1A",
-        "hair": "#381F12",
-    },
-    RigKind.quadruped: {
-        "skin": "#E6CCA6", "top": "#BF6629", "bottom": "#733314", "shoes": "#331F14",
-        "hair": "#E6D9B3",
-    },
-}  # fmt: skip
 CLIPS = {
     RigKind.humanoid: ["idle", "walk", "run", "jump", "attack", "wave", "dance", "sit", "fall"],
     RigKind.quadruped: ["idle", "walk", "run", "jump", "attack", "fall"],
 }
 INTERPOLATION = {"smooth": "BEZIER", "linear": "LINEAR", "steps": "CONSTANT"}
 Found = tuple[ClipsData, list[str]]
+
+
+def _looks(params: CreateCharacterInput) -> dict[str, Any]:
+    """The request, with what it leaves open filled in from the role or the animal."""
+    looks = params.model_dump(mode="json", exclude={"colors", "role"})
+    asked = params.model_fields_set
+    chosen = params.colors.model_dump(exclude_none=True)
+    colors: dict[str, str | None]
+    if params.kind is RigKind.humanoid:
+        role = ROLES[params.role.value] if params.role else {"colors": {}}
+        looks.update({k: v for k, v in role.items() if k != "colors" and k not in asked})
+        colors = {**COLORS, **role["colors"], **chosen}
+    else:
+        if params.role:
+            raise ValidationFailed("Roles are for humanoids.", hint="Leave out role, or kind.")
+        if "horns" not in asked:
+            looks["horns"] = ANIMAL_HORNS.get(params.animal, "none")
+        horn = ANIMAL_HORN_COLORS.get(params.animal, COLORS["horns"])
+        colors = {**COLORS, "horns": horn, "eyes": None, **COATS[params.animal], **chosen}
+    looks["colors"] = {k: parse_color(v) if v else None for k, v in colors.items()}
+    return looks
 
 
 class CreationService:
@@ -72,12 +96,9 @@ class CreationService:
     # --- characters ---------------------------------------------------------------------------
 
     async def character(self, params: CreateCharacterInput) -> tuple[CharacterData, list[str]]:
-        chosen = params.colors.model_dump(exclude_none=True)
-        colors = {k: parse_color(v) for k, v in {**COLORS[params.kind], **chosen}.items()}
         data, _, warnings = await self._run(
             "forge_create_character", "character.create",
-            {**params.model_dump(mode="json", exclude={"colors"}), "colors": colors,
-             "max_tris": self._limits.s.max_tris},
+            {**_looks(params), "max_tris": self._limits.s.max_tris},
         )  # fmt: skip
         return self._character(data, params.kind, None), warnings
 
@@ -111,10 +132,18 @@ class CreationService:
         whole: ClipsData | None = None
         warnings: list[str] = []
         for clip in dict.fromkeys(params.clips):
+            command, payload = "animation.character", {
+                "target": params.target, "clip": clip.value, "speed": params.speed,
+                "strength": params.strength,
+            }  # fmt: skip
+            if clip.value in roblox_clips.names():
+                motion = await asyncio.to_thread(roblox_clips.motion, clip.value)
+                command, payload = "animation.motion", {
+                    "target": params.target, "name": clip.value.capitalize(),
+                    "speed": params.speed, "loop": motion["loop"], "frames": motion["frames"],
+                }  # fmt: skip
             data, snapshot_id, more = await self._run(
-                "forge_animate_character", "animation.character",
-                {"target": params.target, "clip": clip.value, "speed": params.speed,
-                 "strength": params.strength},
+                "forge_animate_character", command, payload,
                 params.snapshot and whole is None, whole is None,
             )  # fmt: skip
             found = self._clips(data, snapshot_id)
@@ -177,6 +206,30 @@ class CreationService:
             "forge_create_prop", "props.create", {**payload, "max_tris": self._limits.s.max_tris}
         )
         return PropData(object=ObjectInfo.model_validate(data["object"])), warnings
+
+    async def model(self, params: BuildModelInput) -> tuple[ModelData, list[str]]:
+        payload = params.model_dump(mode="json", exclude={"snapshot"})
+        for part in payload["parts"]:
+            part["color"] = parse_color(part["color"])
+        data, snapshot_id, warnings = await self._run(
+            "forge_build_model", "parts.build", {**payload, "max_tris": self._limits.s.max_tris},
+            params.snapshot and params.replace, True,
+        )  # fmt: skip
+        found = data["findings"]
+        findings = [f"{name} hangs in the air: nothing touches it." for name in found["loose"]]
+        findings += [
+            f"{a} and {b} lie in the same plane and flicker: move one by a millimetre or more."
+            for a, b in found["flicker"]
+        ]
+        raw = [
+            p.name for p in params.parts if p.shape in {"box", "plate"} and not (p.bevel or p.edge)
+        ]
+        if raw:
+            findings.append(f"No bevel, so their edges catch no light: {', '.join(raw)}.")
+        return ModelData(
+            object=ObjectInfo.model_validate(data["object"]), snapshot_id=snapshot_id,
+            parts=[PartFacts.model_validate(p) for p in data["parts"]], findings=findings,
+        ), warnings  # fmt: skip
 
     async def terrain(self, params: CreateTerrainInput) -> tuple[TerrainData, list[str]]:
         data, _, warnings = await self._run(

@@ -5,10 +5,12 @@ from __future__ import annotations
 from forge_studio.context import AppContext
 from forge_studio.models.common import ToolOutput
 from forge_studio.models.creation import (
+    BuildModelInput,
     CreateMapInput,
     CreatePropInput,
     CreateTerrainInput,
     MapData,
+    ModelData,
     PropData,
     ScatterData,
     ScatterInput,
@@ -40,6 +42,44 @@ async def create_prop(
         summary=f"Created the {params.kind.value} '{data.object.name}' with {data.object.tris} triangles.",
         data=data, warnings=warnings,
         next_steps=["forge_scatter_objects", "forge_animate_object", "forge_render_preview"],
+    )  # fmt: skip
+
+
+@forge_tool(
+    name="forge_build_model",
+    title="Build a model from parts",
+    group="world",
+    what="Builds one mesh out of up to 200 shaped parts that you describe: beveled boxes, balls, turned profiles, tubes along a path and plates cut from an outline, each with its colour, place and copies (mirrored, in a circle, in a row). It says which parts hang in the air, flicker because they share a plane, or have raw edges.",
+    when="For anything that forge_create_prop does not have: weapons, furniture, vehicles, machines, eggs, buildings. Think in silhouettes first: large parts, then the ones that tell what it is, then small ones. Look at a render, change the parts and call it again with replace.",
+    returns="The object, the triangles of every part and the findings.",
+    input_model=BuildModelInput,
+    data_model=ModelData,
+    hints=ToolHints(),
+    engine="procedural",
+    requires_blender=True,
+    units=True,
+    example={
+        "name": "Dagger", "height": 0.45,
+        "parts": [
+            {"name": "blade", "shape": "plate", "outline": [[-0.03, 0], [0.03, 0], [0.026, 0.2], [0, 0.3], [-0.026, 0.2]],
+             "thickness": 0.012, "edge": 0.012, "color": "#C9D1DB", "metallic": 1, "roughness": 0.3, "at": [0, 0, 0.13]},
+            {"name": "guard", "shape": "box", "size": [0.13, 0.03, 0.022], "bevel": 0.006, "color": "#C8963C",
+             "metallic": 1, "at": [0, 0, 0.13]},
+            {"name": "grip", "shape": "lathe", "profile": [[0.012, 0], [0.016, 0.04], [0.013, 0.12]], "sides": 10,
+             "smooth": True, "color": "#5A3420", "at": [0, 0, 0.01]},
+            {"name": "pommel", "shape": "ball", "size": [0.036, 0.036, 0.036], "detail": 1, "color": "#B0304A", "at": [0, 0, 0.012]},
+        ],
+    },
+)  # fmt: skip
+async def build_model(
+    app: AppContext, params: BuildModelInput, ctx: ToolCallContext
+) -> ToolOutput[ModelData]:
+    data, warnings = await app.creation.model(params)
+    state = f"{len(data.findings)} thing(s) to look at" if data.findings else "nothing to correct"
+    return ToolOutput(
+        summary=f"Built '{data.object.name}' from {len(data.parts)} parts with {data.object.tris} triangles; {state}.",
+        data=data, warnings=warnings,
+        next_steps=["forge_render_preview", "forge_build_model", "forge_validate_asset"],
     )  # fmt: skip
 
 

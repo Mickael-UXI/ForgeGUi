@@ -1,0 +1,10 @@
+{
+  "name": "VfxKit",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "$className": "ReplicatedStorage", "Vfx": { "$path": "shared" } },
+    "ServerScriptService": { "$className": "ServerScriptService", "Vfx": { "$path": "server" } },
+    "StarterPlayer": { "$className": "StarterPlayer", "StarterPlayerScripts": { "$className": "StarterPlayerScripts", "Vfx": { "$path": "client" } } },
+    "Lighting": { "$className": "Lighting", "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 0.8, "Size": 28, "Threshold": 1.4 } } }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "GuiKit",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "$className": "ReplicatedStorage", "Gui": { "$path": "shared" } },
+    "StarterPlayer": { "$className": "StarterPlayer", "StarterPlayerScripts": { "$className": "StarterPlayerScripts", "Gui": { "$path": "client" } } }
+  }
+}

@@ -120,6 +120,7 @@ exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "raise AssertionError"
 line-length = 100
 target-version = "py311"
 src = ["src", "tests"]
+extend-exclude = ["src/forge_studio/skillpack"]  # scripts that skills hand out, not our code
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "T20", "S", "C4", "PL", "RUF", "ASYNC"]
@@ -150,6 +151,7 @@ known-first-party = ["forge_studio", "blender_runtime"]
 python_version = "3.11"
 strict = true
 files = ["src/forge_studio"]
+exclude = ["src/forge_studio/skillpack/"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]

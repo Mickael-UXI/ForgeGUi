@@ -14,6 +14,7 @@ from blender_runtime.commands import (  # noqa: F401
     modeling,
     modifiers,
     objectops,
+    parts,
     props,
     qc,
     render,

@@ -67,7 +67,7 @@
       "read_only_hint": false,
       "title": "Animate a character"
     },
-    "description": "Adds ready-made clips to a character that has a Forge skeleton: idle, walk, run, jump, attack, wave, dance, sit and fall. Feet stay on the ground. Every clip is kept next to the others and exported with the model; a clip of the same name is replaced.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: After forge_create_character or forge_add_rig. For your own movement use forge_set_keyframes.\nReturns: The clips with their length, the skeleton and the snapshot id.",
+    "description": "Adds ready-made clips to a character that has a Forge skeleton: idle, walk, run, jump, attack, wave, dance, sit and fall, and 27 made for Roblox's R15 body: drawing, swinging and sheathing a katana, greatsword or pistol, block, parry, dodge, dash, a spell, a hero landing. Feet stay on the ground. Every clip is kept next to the others and exported with the model; a clip of the same name is replaced.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: After forge_create_character or forge_add_rig. For your own movement use forge_set_keyframes.\nReturns: The clips with their length, the skeleton and the snapshot id.",
     "input_schema": {
       "$defs": {
         "CharacterClip": {
@@ -80,7 +80,34 @@
             "wave",
             "dance",
             "sit",
-            "fall"
+            "fall",
+            "aparar",
+            "atingido",
+            "aura_flutuar",
+            "bloquear",
+            "combo_1",
+            "combo_2",
+            "combo_3",
+            "conjurar_circulo",
+            "correr_katana",
+            "costas_guardar",
+            "costas_sacar",
+            "dash",
+            "espadao_golpe_1",
+            "espadao_golpe_2",
+            "espadao_idle",
+            "esquiva",
+            "florear",
+            "iai_corte",
+            "katana_guardar",
+            "katana_idle",
+            "katana_sacar",
+            "pistola_atirar",
+            "pistola_guardar",
+            "pistola_idle",
+            "pistola_recarregar",
+            "pistola_sacar",
+            "pouso_heroico"
           ],
           "title": "CharacterClip",
           "type": "string"
@@ -89,7 +116,7 @@
       "additionalProperties": false,
       "properties": {
         "clips": {
-          "description": "Which clips to add. Quadrupeds have idle, walk, run, jump, attack and fall.",
+          "description": "Which clips to add. Quadrupeds have idle, walk, run, jump, attack and fall. Those with Portuguese names are for humanoids: drawing (sacar) and sheathing (guardar) a katana, a greatsword (costas, espadao) or a pistol, combos, block, parry, dodge, dash, a spell and a hero landing. They look right when right_hand holds that weapon.",
           "items": {
             "$ref": "#/$defs/CharacterClip"
           },
@@ -114,7 +141,7 @@
         },
         "strength": {
           "default": 1.0,
-          "description": "How large the movements are.",
+          "description": "How large the movements are; the R15 clips ignore it.",
           "maximum": 2,
           "minimum": 0.1,
           "title": "Strength",
@@ -1628,6 +1655,386 @@
     },
     "output_schema_sha256": "ca1f619a8b858d4e19f30c9f8834d1035154ce3f6244cba7ee7b2f6fbef00d95"
   },
+  "forge_build_model": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Build a model from parts"
+    },
+    "description": "Builds one mesh out of up to 200 shaped parts that you describe: beveled boxes, balls, turned profiles, tubes along a path and plates cut from an outline, each with its colour, place and copies (mirrored, in a circle, in a row). It says which parts hang in the air, flicker because they share a plane, or have raw edges.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For anything that forge_create_prop does not have: weapons, furniture, vehicles, machines, eggs, buildings. Think in silhouettes first: large parts, then the ones that tell what it is, then small ones. Look at a render, change the parts and call it again with replace.\nReturns: The object, the triangles of every part and the findings.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "$defs": {
+        "ModelPart": {
+          "additionalProperties": false,
+          "description": "One shape. X is right, -Y is the front, Z is up; everything in metres.",
+          "properties": {
+            "around": {
+              "default": 1,
+              "description": "Copies in a circle around the Z axis.",
+              "maximum": 60,
+              "minimum": 1,
+              "title": "Around",
+              "type": "integer"
+            },
+            "at": {
+              "description": "Where its middle is.",
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "title": "At",
+              "type": "array"
+            },
+            "bevel": {
+              "default": 0.0,
+              "description": "Width of the cut along hard edges. It catches the light.",
+              "maximum": 10,
+              "minimum": 0,
+              "title": "Bevel",
+              "type": "number"
+            },
+            "bevel_steps": {
+              "default": 1,
+              "description": "1 is a flat cut, 3 is round.",
+              "maximum": 4,
+              "minimum": 1,
+              "title": "Bevel Steps",
+              "type": "integer"
+            },
+            "color": {
+              "default": "#9AA0A8",
+              "description": "Hex or a basic name.",
+              "maxLength": 20,
+              "minLength": 3,
+              "title": "Color",
+              "type": "string"
+            },
+            "detail": {
+              "default": 2,
+              "description": "ball: 1 is a rough gem, 3 is round.",
+              "maximum": 4,
+              "minimum": 1,
+              "title": "Detail",
+              "type": "integer"
+            },
+            "edge": {
+              "default": 0.0,
+              "description": "plate: how far from the border it gets thin, as a blade.",
+              "maximum": 100,
+              "minimum": 0,
+              "title": "Edge",
+              "type": "number"
+            },
+            "metallic": {
+              "default": 0.0,
+              "description": "1 for bare metal.",
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Metallic",
+              "type": "number"
+            },
+            "mirror": {
+              "default": false,
+              "description": "A second one on the other side of X = 0.",
+              "title": "Mirror",
+              "type": "boolean"
+            },
+            "name": {
+              "description": "What it is, such as 'guard'.",
+              "maxLength": 40,
+              "minLength": 1,
+              "title": "Name",
+              "type": "string"
+            },
+            "outline": {
+              "anyOf": [
+                {
+                  "items": {
+                    "items": {
+                      "maximum": 1000,
+                      "minimum": -1000,
+                      "type": "number"
+                    },
+                    "maxItems": 2,
+                    "minItems": 2,
+                    "type": "array"
+                  },
+                  "maxItems": 200,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "plate: [x, z] corners in order; it faces the front.",
+              "title": "Outline"
+            },
+            "path": {
+              "anyOf": [
+                {
+                  "items": {
+                    "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+                    "items": {
+                      "type": "number"
+                    },
+                    "maxItems": 3,
+                    "minItems": 3,
+                    "type": "array"
+                  },
+                  "maxItems": 200,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "tube: the points of its middle line.",
+              "title": "Path"
+            },
+            "profile": {
+              "anyOf": [
+                {
+                  "items": {
+                    "items": {
+                      "maximum": 1000,
+                      "minimum": -1000,
+                      "type": "number"
+                    },
+                    "maxItems": 2,
+                    "minItems": 2,
+                    "type": "array"
+                  },
+                  "maxItems": 100,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "lathe: [radius, height] from the bottom to the top. Radius 0 makes a point; the same first and last pair make a ring.",
+              "title": "Profile"
+            },
+            "repeat": {
+              "default": 1,
+              "description": "Copies in a row, each moved by step.",
+              "maximum": 60,
+              "minimum": 1,
+              "title": "Repeat",
+              "type": "integer"
+            },
+            "roughness": {
+              "default": 0.6,
+              "description": "0 is a mirror, 1 is chalk.",
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Roughness",
+              "type": "number"
+            },
+            "shape": {
+              "description": "box and ball need size. lathe turns a profile around Z: bottles, wheels, handles, gems with few sides. tube follows a path: horns, cables, limbs, hoops. plate cuts an outline out of a sheet: blades, shields, signs, wings.",
+              "enum": [
+                "box",
+                "ball",
+                "lathe",
+                "tube",
+                "plate"
+              ],
+              "title": "Shape",
+              "type": "string"
+            },
+            "sides": {
+              "default": 12,
+              "description": "lathe and tube: corners around; 4 is square.",
+              "maximum": 64,
+              "minimum": 3,
+              "title": "Sides",
+              "type": "integer"
+            },
+            "size": {
+              "anyOf": [
+                {
+                  "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "box and ball: width, depth and height.",
+              "title": "Size"
+            },
+            "smooth": {
+              "default": false,
+              "description": "Soft shading; edges that bend sharply stay hard.",
+              "title": "Smooth",
+              "type": "boolean"
+            },
+            "smooth_steps": {
+              "default": 1,
+              "description": "tube: more bends the path softly.",
+              "maximum": 12,
+              "minimum": 1,
+              "title": "Smooth Steps",
+              "type": "integer"
+            },
+            "step": {
+              "description": "From one copy in the row to the next.",
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "title": "Step",
+              "type": "array"
+            },
+            "taper": {
+              "default": 1.0,
+              "description": "box: how wide the upper side is.",
+              "maximum": 3,
+              "minimum": 0,
+              "title": "Taper",
+              "type": "number"
+            },
+            "thickness": {
+              "default": 0.02,
+              "description": "plate: depth along Y.",
+              "exclusiveMinimum": 0,
+              "maximum": 100,
+              "title": "Thickness",
+              "type": "number"
+            },
+            "turn": {
+              "description": "Degrees around X, then Y, then Z.",
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "title": "Turn",
+              "type": "array"
+            },
+            "widths": {
+              "description": "tube: [width, depth] for all of it or for every point; [0, 0] is a point.",
+              "items": {
+                "items": {
+                  "maximum": 1000,
+                  "minimum": -1000,
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "maxItems": 200,
+              "minItems": 1,
+              "title": "Widths",
+              "type": "array"
+            }
+          },
+          "required": [
+            "name",
+            "shape"
+          ],
+          "title": "ModelPart",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "height": {
+          "anyOf": [
+            {
+              "maximum": 1000,
+              "minimum": 0.001,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Scale all of it to this height in metres.",
+          "title": "Height"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where it stands. Default: the middle.",
+          "title": "Location"
+        },
+        "name": {
+          "description": "Name of the object.",
+          "maxLength": 50,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "on_ground": {
+          "default": true,
+          "description": "Its lowest point stands on its origin.",
+          "title": "On Ground",
+          "type": "boolean"
+        },
+        "parts": {
+          "description": "From the largest to the smallest. Let them reach into each other a little.",
+          "items": {
+            "$ref": "#/$defs/ModelPart"
+          },
+          "maxItems": 200,
+          "minItems": 1,
+          "title": "Parts",
+          "type": "array"
+        },
+        "replace": {
+          "default": false,
+          "description": "Take the place of the model of this name that was built before.",
+          "title": "Replace",
+          "type": "boolean"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "parts"
+      ],
+      "title": "BuildModelInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "4d78ef3ace800f629b5797473a4b40a0aba70d28d31007de086a887e8c22330c"
+  },
   "forge_cancel_job": {
     "annotations": {
       "destructive_hint": true,
@@ -2446,6 +2853,21 @@
         "CharacterColors": {
           "additionalProperties": false,
           "properties": {
+            "accent": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "minLength": 3,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Cape, belt, hat, jacket, trims, muzzle, gems and other small parts.",
+              "title": "Accent"
+            },
             "bottom": {
               "anyOf": [
                 {
@@ -2461,6 +2883,21 @@
               "description": "Trousers, or an animal's lower legs and ears.",
               "title": "Bottom"
             },
+            "eyes": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "minLength": 3,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The iris, or the light of glowing eyes.",
+              "title": "Eyes"
+            },
             "hair": {
               "anyOf": [
                 {
@@ -2473,8 +2910,38 @@
                 }
               ],
               "default": null,
-              "description": "Hair, or horns.",
+              "description": "Hair, fur of ears and tail, or an animal's mane.",
               "title": "Hair"
+            },
+            "horns": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "minLength": 3,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Horns.",
+              "title": "Horns"
+            },
+            "metal": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "minLength": 3,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Armour and blades.",
+              "title": "Metal"
             },
             "shoes": {
               "anyOf": [
@@ -2503,7 +2970,7 @@
                 }
               ],
               "default": null,
-              "description": "Skin, or the muzzle of an animal.",
+              "description": "Skin, or the muzzle and belly of an animal.",
               "title": "Skin"
             },
             "top": {
@@ -2532,10 +2999,112 @@
           ],
           "title": "RigKind",
           "type": "string"
+        },
+        "Role": {
+          "enum": [
+            "hero",
+            "knight",
+            "wizard",
+            "archer",
+            "pirate",
+            "ninja",
+            "viking",
+            "villager",
+            "farmer",
+            "miner",
+            "chef",
+            "princess",
+            "king",
+            "astronaut",
+            "robot",
+            "office_worker",
+            "student",
+            "gamer",
+            "zombie",
+            "vampire",
+            "witch",
+            "demon",
+            "angel",
+            "elf",
+            "orc",
+            "alien",
+            "cat_person",
+            "fox_person",
+            "bunny_person",
+            "lizard_person"
+          ],
+          "title": "Role",
+          "type": "string"
         }
       },
       "additionalProperties": false,
       "properties": {
+        "animal": {
+          "default": "dog",
+          "description": "Quadrupeds: which animal, with its own colours.",
+          "enum": [
+            "dog",
+            "cat",
+            "fox",
+            "wolf",
+            "bear",
+            "lion",
+            "horse",
+            "cow",
+            "pig",
+            "rabbit",
+            "deer",
+            "dragon"
+          ],
+          "title": "Animal",
+          "type": "string"
+        },
+        "back": {
+          "default": "none",
+          "description": "What hangs on the back.",
+          "enum": [
+            "none",
+            "cape",
+            "backpack",
+            "bat_wings",
+            "feather_wings",
+            "jetpack"
+          ],
+          "title": "Back",
+          "type": "string"
+        },
+        "beard": {
+          "default": "none",
+          "description": "In the colour of the hair.",
+          "enum": [
+            "none",
+            "moustache",
+            "goatee",
+            "full",
+            "long"
+          ],
+          "title": "Beard",
+          "type": "string"
+        },
+        "boots": {
+          "default": false,
+          "description": "High boots in the colour of the shoes.",
+          "title": "Boots",
+          "type": "boolean"
+        },
+        "brows": {
+          "default": "none",
+          "description": "They carry most of the mood.",
+          "enum": [
+            "none",
+            "flat",
+            "angry",
+            "worried",
+            "thick"
+          ],
+          "title": "Brows",
+          "type": "string"
+        },
         "build": {
           "default": 0.5,
           "description": "0 is slim, 1 is broad.",
@@ -2548,13 +3117,59 @@
           "$ref": "#/$defs/CharacterColors",
           "description": "Hex or basic names; each has a default."
         },
+        "ears": {
+          "default": "human",
+          "description": "pointy, round, long and floppy are animal ears on top of the head.",
+          "enum": [
+            "human",
+            "elf",
+            "pointy",
+            "round",
+            "long",
+            "floppy",
+            "none"
+          ],
+          "title": "Ears",
+          "type": "string"
+        },
+        "emblem": {
+          "default": false,
+          "description": "A sign on the chest of a tshirt, hoodie or tunic.",
+          "title": "Emblem",
+          "type": "boolean"
+        },
+        "eyes": {
+          "default": "dots",
+          "description": "Humanoids only, like all parts below up to left_hand.",
+          "enum": [
+            "dots",
+            "round",
+            "anime",
+            "sleepy",
+            "happy",
+            "glow",
+            "visor",
+            "none"
+          ],
+          "title": "Eyes",
+          "type": "string"
+        },
         "hair": {
           "default": "short",
-          "description": "Humanoids only.",
+          "description": "Under most hats, hair that stands up is made short.",
           "enum": [
             "none",
             "short",
-            "long"
+            "spiky",
+            "bob",
+            "long",
+            "ponytail",
+            "twin_tails",
+            "bun",
+            "mohawk",
+            "afro",
+            "curly",
+            "braids"
           ],
           "title": "Hair",
           "type": "string"
@@ -2567,6 +3182,33 @@
           "title": "Head Scale",
           "type": "number"
         },
+        "headwear": {
+          "default": "none",
+          "description": "helmet is a closed one, for space.",
+          "enum": [
+            "none",
+            "cap",
+            "beanie",
+            "wizard",
+            "witch",
+            "crown",
+            "straw",
+            "cowboy",
+            "top_hat",
+            "chef",
+            "pirate",
+            "knight",
+            "viking",
+            "hood",
+            "helmet",
+            "hard_hat",
+            "headband",
+            "headphones",
+            "halo"
+          ],
+          "title": "Headwear",
+          "type": "string"
+        },
         "height": {
           "default": 1.7,
           "description": "Height in metres up to the top of the head.",
@@ -2576,15 +3218,47 @@
           "type": "number"
         },
         "horns": {
-          "default": false,
-          "description": "Quadrupeds only.",
+          "default": "none",
+          "description": "Humanoids and animals. Cow, deer and dragon have some by default.",
+          "enum": [
+            "none",
+            "small",
+            "curved",
+            "ram",
+            "antlers",
+            "unicorn"
+          ],
           "title": "Horns",
-          "type": "boolean"
+          "type": "string"
         },
         "kind": {
           "$ref": "#/$defs/RigKind",
           "default": "humanoid",
           "description": "Two legs or four."
+        },
+        "left_hand": {
+          "default": "none",
+          "description": "What it holds. A shield sits on the lower arm.",
+          "enum": [
+            "none",
+            "sword",
+            "katana",
+            "greatsword",
+            "pistol",
+            "dagger",
+            "axe",
+            "hammer",
+            "pickaxe",
+            "spear",
+            "staff",
+            "wand",
+            "torch",
+            "lantern",
+            "book",
+            "shield"
+          ],
+          "title": "Left Hand",
+          "type": "string"
         },
         "location": {
           "description": "Where the feet stand, metres.",
@@ -2596,6 +3270,37 @@
           "title": "Location",
           "type": "array"
         },
+        "marks": {
+          "description": "Small things on the face.",
+          "items": {
+            "enum": [
+              "blush",
+              "freckles",
+              "scar",
+              "war_paint",
+              "stitches"
+            ],
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Marks",
+          "type": "array"
+        },
+        "mouth": {
+          "default": "smile",
+          "description": "Shape of the mouth.",
+          "enum": [
+            "none",
+            "smile",
+            "line",
+            "frown",
+            "grin",
+            "open",
+            "fangs"
+          ],
+          "title": "Mouth",
+          "type": "string"
+        },
         "name": {
           "default": "Character",
           "description": "Name of the mesh.",
@@ -2604,14 +3309,96 @@
           "title": "Name",
           "type": "string"
         },
+        "nose": {
+          "default": "small",
+          "description": "A snout has its own mouth.",
+          "enum": [
+            "none",
+            "small",
+            "big",
+            "snout"
+          ],
+          "title": "Nose",
+          "type": "string"
+        },
+        "outfit": {
+          "default": "tshirt",
+          "description": "bare is a bare chest with shorts.",
+          "enum": [
+            "tshirt",
+            "hoodie",
+            "jacket",
+            "suit",
+            "overalls",
+            "tunic",
+            "dress",
+            "robe",
+            "armor",
+            "jumpsuit",
+            "bare"
+          ],
+          "title": "Outfit",
+          "type": "string"
+        },
+        "right_hand": {
+          "default": "none",
+          "description": "What it holds. It moves with the hand.",
+          "enum": [
+            "none",
+            "sword",
+            "katana",
+            "greatsword",
+            "pistol",
+            "dagger",
+            "axe",
+            "hammer",
+            "pickaxe",
+            "spear",
+            "staff",
+            "wand",
+            "torch",
+            "lantern",
+            "book",
+            "shield"
+          ],
+          "title": "Right Hand",
+          "type": "string"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Role"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Humanoids: a ready-made look with face, clothes, gear and colours. Anything else you set replaces that part of it."
+        },
         "style": {
           "default": "rounded",
-          "description": "Soft or angular parts.",
+          "description": "Soft parts, angular parts, or square ones like a toy figure.",
           "enum": [
             "rounded",
-            "blocky"
+            "blocky",
+            "brick"
           ],
           "title": "Style",
+          "type": "string"
+        },
+        "tail": {
+          "default": "none",
+          "description": "Animals always have their own.",
+          "enum": [
+            "none",
+            "cat",
+            "fox",
+            "devil",
+            "lizard",
+            "bunny"
+          ],
+          "title": "Tail",
           "type": "string"
         }
       },
@@ -7309,6 +8096,72 @@
       "type": "object"
     },
     "output_schema_sha256": "5689c1f5a6cec57a9d1a7bf655ef45a498c47bd745f60e0e65c0ac32d4a7712c"
+  },
+  "forge_export_roblox_clips": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": true,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Export clips for Roblox"
+    },
+    "description": "Writes R15 clips as KeyframeSequence files (.rbxmx) with their markers (Grab, Hit, Whoosh, Store and others) into the project's exports. With kit it adds the Luau code that plays them without publishing: player, weapon rig, server-side hits and a Rojo project.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For a game on Roblox. The same clips can be seen here first with forge_animate_character. They work on any R15 avatar; look at them in Studio with a tall and a small one.\nReturns: The files with length, loop and markers, and the files of the kit.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "clips": {
+          "description": "Which of the R15 clips to write.",
+          "items": {
+            "enum": [
+              "aparar",
+              "atingido",
+              "aura_flutuar",
+              "bloquear",
+              "combo_1",
+              "combo_2",
+              "combo_3",
+              "conjurar_circulo",
+              "correr_katana",
+              "costas_guardar",
+              "costas_sacar",
+              "dash",
+              "espadao_golpe_1",
+              "espadao_golpe_2",
+              "espadao_idle",
+              "esquiva",
+              "florear",
+              "iai_corte",
+              "katana_guardar",
+              "katana_idle",
+              "katana_sacar",
+              "pistola_atirar",
+              "pistola_guardar",
+              "pistola_idle",
+              "pistola_recarregar",
+              "pistola_sacar",
+              "pouso_heroico"
+            ],
+            "type": "string"
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "title": "Clips",
+          "type": "array"
+        },
+        "kit": {
+          "default": false,
+          "description": "Also write the Luau player, the weapon rig, the server script that decides hits, all clips and a Rojo project, so that they play without being published.",
+          "title": "Kit",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "clips"
+      ],
+      "title": "ExportRobloxClipsInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "18cd0dc22810f85fc5e6a95fcb3c222b21fb9d19a47e3fbb32ef6e7143144442"
   },
   "forge_generate_uv": {
     "annotations": {

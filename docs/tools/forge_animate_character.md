@@ -5,7 +5,7 @@
 **Animate a character** · group: animation
 
 ```text
-Adds ready-made clips to a character that has a Forge skeleton: idle, walk, run, jump, attack, wave, dance, sit and fall. Feet stay on the ground. Every clip is kept next to the others and exported with the model; a clip of the same name is replaced.
+Adds ready-made clips to a character that has a Forge skeleton: idle, walk, run, jump, attack, wave, dance, sit and fall, and 27 made for Roblox's R15 body: drawing, swinging and sheathing a katana, greatsword or pistol, block, parry, dodge, dash, a spell, a hero landing. Feet stay on the ground. Every clip is kept next to the others and exported with the model; a clip of the same name is replaced.
 Engine: Procedural generation: deterministic Blender geometry, no AI involved.
 When to use: After forge_create_character or forge_add_rig. For your own movement use forge_set_keyframes.
 Returns: The clips with their length, the skeleton and the snapshot id.
@@ -20,9 +20,9 @@ Returns: The clips with their length, the skeleton and the snapshot id.
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `target` | string (min length 1, max length 63) | yes | — | The character's mesh or its skeleton. |
-| `clips` | list[`idle` \| `walk` \| `run` \| `jump` \| `attack` \| `wave` \| `dance` \| `sit` \| `fall`] | yes | — | Which clips to add. Quadrupeds have idle, walk, run, jump, attack and fall. |
+| `clips` | list[`idle` \| `walk` \| `run` \| `jump` \| `attack` \| `wave` \| `dance` \| `sit` \| `fall` \| `aparar` \| `atingido` \| `aura_flutuar` \| `bloquear` \| `combo_1` \| `combo_2` \| `combo_3` \| `conjurar_circulo` \| `correr_katana` \| `costas_guardar` \| `costas_sacar` \| `dash` \| `espadao_golpe_1` \| `espadao_golpe_2` \| `espadao_idle` \| `esquiva` \| `florear` \| `iai_corte` \| `katana_guardar` \| `katana_idle` \| `katana_sacar` \| `pistola_atirar` \| `pistola_guardar` \| `pistola_idle` \| `pistola_recarregar` \| `pistola_sacar` \| `pouso_heroico`] | yes | — | Which clips to add. Quadrupeds have idle, walk, run, jump, attack and fall. Those with Portuguese names are for humanoids: drawing (sacar) and sheathing (guardar) a katana, a greatsword (costas, espadao) or a pistol, combos, block, parry, dodge, dash, a spell and a hero landing. They look right when right_hand holds that weapon. |
 | `speed` | number (≥ 0.1, ≤ 5) | no | `1.0` | 2 is twice as fast. |
-| `strength` | number (≥ 0.1, ≤ 2) | no | `1.0` | How large the movements are. |
+| `strength` | number (≥ 0.1, ≤ 2) | no | `1.0` | How large the movements are; the R15 clips ignore it. |
 | `snapshot` | boolean | no | `true` | Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene). |
 
 Unknown parameters are rejected. Arrays may also be sent as JSON strings (a client quirk we tolerate).

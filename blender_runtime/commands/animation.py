@@ -8,7 +8,7 @@ from typing import Any
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
-from blender_runtime.commands import _skeletons
+from blender_runtime.commands import _r15, _skeletons
 from blender_runtime.commands._common import get_object, round_list, update_depsgraph
 from blender_runtime.commands.characters import KIND, rest_matrix, rig_facts
 from blender_runtime.registry import CommandContext, InvalidParams, NotFound, S, command
@@ -190,6 +190,32 @@ def animate_character(ctx: CommandContext, params: dict[str, Any]) -> dict[str, 
         for name in used:
             rig.pose.bones[name].keyframe_insert("rotation_quaternion", frame=frame + 1)
     return {"clip": _finish(rig, action, loop), "rig": rig_facts(rig)}
+
+
+@command(
+    "animation.motion",
+    {
+        "target": S.str(required=True, max_len=63),
+        "name": S.str(required=True, max_len=40),
+        "speed": S.num(default=1.0, minimum=0.1, maximum=5),
+        "loop": S.bool(default=False),
+        "frames": S.list_of(S.dict(), required=True, max_items=600),
+    },
+    mutating=True,
+)  # fmt: skip
+def motion(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
+    """A motion recorded on an R15 body, on a humanoid of Forge."""
+    rig = _owner(params["target"])
+    if rig.type != "ARMATURE" or rig.get(KIND) != "humanoid":
+        raise InvalidParams(
+            "'%s' is not a humanoid with a skeleton from Forge" % params["target"],
+            {"hint": "these clips are for two legs and two arms; see forge_add_rig"},
+        )
+    action = _begin(rig, params["name"])
+    rate = fps() / params["speed"]
+    _r15.play(rig, params["frames"], lambda t: t * rate + 1, _lowest_foot, ctx.check_cancelled)
+    _straight(rig)
+    return {"clip": _finish(rig, action, params["loop"]), "rig": rig_facts(rig)}
 
 
 # --- objects ------------------------------------------------------------------------------------

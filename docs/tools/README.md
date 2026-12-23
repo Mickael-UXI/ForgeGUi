@@ -2,7 +2,7 @@
 
 # Tool reference
 
-81 tools. Names follow `forge_<verb>_<noun>`. Click a tool for parameters, an example and the result shape.
+83 tools. Names follow `forge_<verb>_<noun>`. Click a tool for parameters, an example and the result shape.
 
 ## Discovery
 
@@ -86,9 +86,10 @@
 | Tool | What it does | Engine | Read-only |
 |---|---|---|---|
 | [`forge_add_rig`](forge_add_rig.md) | Fits a humanoid or quadruped skeleton to a mesh by its size and ties the mesh to it with Blender's automatic weights. Where those fail, the nearest bones are used and a warning says so. | procedural | no |
-| [`forge_animate_character`](forge_animate_character.md) | Adds ready-made clips to a character that has a Forge skeleton: idle, walk, run, jump, attack, wave, dance, sit and fall. Feet stay on the ground. Every clip is kept next to the others and exported with the model; a clip of the same name is replaced. | procedural | no |
+| [`forge_animate_character`](forge_animate_character.md) | Adds ready-made clips to a character that has a Forge skeleton: idle, walk, run, jump, attack, wave, dance, sit and fall, and 27 made for Roblox's R15 body: drawing, swinging and sheathing a katana, greatsword or pistol, block, parry, dodge, dash, a spell, a hero landing. Feet stay on the ground. Every clip is kept next to the others and exported with the model; a clip of the same name is replaced. | procedural | no |
 | [`forge_animate_object`](forge_animate_object.md) | Adds a ready-made clip to an object without a skeleton: spin, hover, swing, pulse, bounce, shake or open. | procedural | no |
 | [`forge_create_character`](forge_create_character.md) | Builds a stylised person or animal as one coloured low-poly mesh that is already tied to a skeleton, ready for animation. It stands on the ground and faces -Y. Height, build, head size, hair, horns and colours can be set. | procedural | no |
+| [`forge_export_roblox_clips`](forge_export_roblox_clips.md) | Writes R15 clips as KeyframeSequence files (.rbxmx) with their markers (Grab, Hit, Whoosh, Store and others) into the project's exports. With kit it adds the Luau code that plays them without publishing: player, weapon rig, server-side hits and a Rojo project. | procedural | no |
 | [`forge_list_animations`](forge_list_animations.md) | Lists the skeletons of the scene with their bones and meshes, and every clip with its length. | procedural | yes |
 | [`forge_manage_animation`](forge_manage_animation.md) | Shows a clip at a given second, so that the next render has that pose, or renames or deletes the clip. | procedural | no |
 | [`forge_set_keyframes`](forge_set_keyframes.md) | Makes a clip from your own keyframes: location, rotation and scale of an object, or of the bones of a skeleton, at given seconds. All keyframes are checked before anything changes. | procedural | no |
@@ -97,6 +98,7 @@
 
 | Tool | What it does | Engine | Read-only |
 |---|---|---|---|
+| [`forge_build_model`](forge_build_model.md) | Builds one mesh out of up to 200 shaped parts that you describe: beveled boxes, balls, turned profiles, tubes along a path and plates cut from an outline, each with its colour, place and copies (mirrored, in a circle, in a row). It says which parts hang in the air, flicker because they share a plane, or have raw edges. | procedural | no |
 | [`forge_create_map`](forge_create_map.md) | Builds a whole small place in one step: an island, forest, village, mountains or canyon with ground, water, plants, stones and buildings, all in one collection. | procedural | no |
 | [`forge_create_prop`](forge_create_prop.md) | Builds a finished, coloured low-poly prop as one mesh that stands on the ground: trees, rocks, crystals, crates, chests, houses, towers, bridges, swords, shields, potions, coins, furniture and more. A seed varies the natural ones. | procedural | no |
 | [`forge_create_terrain`](forge_create_terrain.md) | Builds a coloured low-poly landscape from noise: hills, mountains, island, canyon or plains, with grass, rock, sand and snow by height and slope, and water if wanted. | procedural | no |

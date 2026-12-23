@@ -1,0 +1,9 @@
+{
+  "name": "AnimationKit",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "$className": "ReplicatedStorage", "Animation": { "$path": "shared", "Clips": { "$path": "../clips" } } },
+    "ServerScriptService": { "$className": "ServerScriptService", "Animation": { "$path": "server" } },
+    "StarterPlayer": { "$className": "StarterPlayer", "StarterPlayerScripts": { "$className": "StarterPlayerScripts", "Animation": { "$path": "client" } } }
+  }
+}

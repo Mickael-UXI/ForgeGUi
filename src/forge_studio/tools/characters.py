@@ -12,8 +12,10 @@ from forge_studio.models.creation import (
     CharacterData,
     ClipsData,
     CreateCharacterInput,
+    ExportRobloxClipsInput,
     ListAnimationsInput,
     ManageAnimationInput,
+    RobloxClipsData,
     SetKeyframesInput,
 )
 from forge_studio.tools.registry import ToolCallContext, ToolHints, forge_tool
@@ -78,7 +80,7 @@ async def add_rig(
     name="forge_animate_character",
     title="Animate a character",
     group="animation",
-    what="Adds ready-made clips to a character that has a Forge skeleton: idle, walk, run, jump, attack, wave, dance, sit and fall. Feet stay on the ground. Every clip is kept next to the others and exported with the model; a clip of the same name is replaced.",
+    what="Adds ready-made clips to a character that has a Forge skeleton: idle, walk, run, jump, attack, wave, dance, sit and fall, and 27 made for Roblox's R15 body: drawing, swinging and sheathing a katana, greatsword or pistol, block, parry, dodge, dash, a spell, a hero landing. Feet stay on the ground. Every clip is kept next to the others and exported with the model; a clip of the same name is replaced.",
     when="After forge_create_character or forge_add_rig. For your own movement use forge_set_keyframes.",
     returns="The clips with their length, the skeleton and the snapshot id.",
     input_model=AnimateCharacterInput,
@@ -95,6 +97,31 @@ async def animate_character(
     return ToolOutput(
         summary=f"Added {_named(data)}.", data=data, warnings=warnings,
         next_steps=["forge_manage_animation", "forge_render_preview", "forge_export_asset"],
+    )  # fmt: skip
+
+
+@forge_tool(
+    name="forge_export_roblox_clips",
+    title="Export clips for Roblox",
+    group="animation",
+    what="Writes R15 clips as KeyframeSequence files (.rbxmx) with their markers (Grab, Hit, Whoosh, Store and others) into the project's exports. With kit it adds the Luau code that plays them without publishing: player, weapon rig, server-side hits and a Rojo project.",
+    when="For a game on Roblox. The same clips can be seen here first with forge_animate_character. They work on any R15 avatar; look at them in Studio with a tall and a small one.",
+    returns="The files with length, loop and markers, and the files of the kit.",
+    input_model=ExportRobloxClipsInput,
+    data_model=RobloxClipsData,
+    hints=ToolHints(idempotent=True),
+    engine="procedural",
+    example={"clips": ["katana_sacar", "combo_1", "combo_2", "combo_3"], "kit": True},
+)
+async def export_roblox_clips(
+    app: AppContext, params: ExportRobloxClipsInput, ctx: ToolCallContext
+) -> ToolOutput[RobloxClipsData]:
+    data, artifacts, warnings = await app.media.roblox_clips(params)
+    more = f" and {len(data.kit)} files of the kit" if data.kit else ""
+    return ToolOutput(
+        summary=f"Wrote {len(data.files)} clip(s){more} to {data.folder}. In Studio: right-click a rig's AnimSaves, Insert from File, then publish it from the Animation Editor.",
+        data=data, artifacts=artifacts, warnings=warnings,
+        next_steps=["forge_animate_character"],
     )  # fmt: skip
 
 

@@ -1,0 +1,41 @@
+<!doctype html><meta charset="utf-8"><meta name="size" content="__W__,__H__"><link rel="stylesheet" href="fonts.css">
+<style>*{box-sizing:border-box;margin:0}body{width:__W__px;height:__H__px;position:relative;overflow:hidden;background:radial-gradient(circle at 50% 35%,#7fa7c9,#3f5a6b 45%,#26352f)}div{isolation:isolate}.path{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#audit{display:none}</style>
+__BODY__
+<script>
+// Automatic audit of the rendered screen: cut text, weak contrast, small touch targets, things off screen.
+document.fonts.ready.then(() => {
+  const W = __W__, H = __H__, out = [];
+  const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const hit = (e) => { // clipped by a scrolling frame, or under a modal: not a problem of the element itself
+    const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+    if (x < 0 || y < 0 || x > W || y > H) return false;
+    const top = document.elementFromPoint(x, y); return top && (e.contains(top) || top.contains(e));
+  };
+  const lum = (c) => { const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const nums = (s) => (s.match(/[\d.]+/g) || []).map(Number);
+  function behind(e) {
+    for (let p = e.parentElement; p; p = p.parentElement) {
+      const s = getComputedStyle(p), g = s.backgroundImage;
+      if (g.startsWith("linear")) { const all = [...g.matchAll(/rgba?\(([^)]+)\)/g)].map((m) => nums(m[1])); if ((all[0][3] ?? 1) > 0.6) return [0, 1, 2].map((i) => all.reduce((a, c) => a + c[i], 0) / all.length); }
+      const c = nums(s.backgroundColor); if (c.length && (c[3] ?? 1) > 0.6) return c;
+    }
+    return null;
+  }
+  for (const t of document.querySelectorAll(".t")) {
+    if (!shown(t) || !hit(t.parentElement)) continue;
+    const text = t.textContent, r = t.getBoundingClientRect(), size = parseFloat(getComputedStyle(t).fontSize);
+    if (t.scrollWidth > t.clientWidth + 1) out.push(`texto cortado: "${text}"`);
+    if (t.dataset.stroke === "1") continue;
+    const back = behind(t.parentElement); if (!back) continue;
+    const a = lum(nums(getComputedStyle(t).color)), b = lum(back), ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    const need = size >= 15 ? 3 : 4.5;
+    if (ratio < need) out.push(`contraste ${ratio.toFixed(1)} (pede ${need}): "${text}"`);
+  }
+  for (const b of document.querySelectorAll("[data-button]")) {
+    const r = b.getBoundingClientRect(); if (!shown(b) || !hit(b)) continue;
+    if (W < 1000 && Math.min(r.width, r.height) < 38) out.push(`alvo de toque de ${Math.round(Math.min(r.width, r.height))} px: ${b.dataset.name} "${b.textContent}"`);
+    if (!b.closest("[data-scroll]") && (r.left < -2 || r.top < -2 || r.right > W + 2 || r.bottom > H + 2)) out.push(`fora da tela: ${b.dataset.name} "${b.textContent}"`);
+  }
+  const pre = document.createElement("pre"); pre.id = "audit"; pre.textContent = JSON.stringify([...new Set(out)]); document.body.append(pre);
+});
+</script>

@@ -31,6 +31,7 @@ CORE = (
 )  # fmt: skip
 MODELING = (
     *CORE,
+    "forge_build_model",
     "forge_apply_modifier", "forge_boolean_operation", "forge_bevel_edges", "forge_subdivide",
     "forge_edit_mesh", "forge_cleanup_mesh", "forge_set_shading", "forge_set_pivot",
     "forge_apply_transforms", "forge_join_objects", "forge_separate_objects",
@@ -44,6 +45,7 @@ GAME = (
     "forge_inspect_material", "forge_bake_textures",
     "forge_validate_scale", "forge_qc_report",
     "forge_create_character", "forge_add_rig", "forge_animate_character", "forge_animate_object",
+    "forge_export_roblox_clips",
     "forge_set_keyframes", "forge_list_animations", "forge_manage_animation",
     "forge_create_prop",
     "forge_create_sound", "forge_create_ambience", "forge_create_music", "forge_compose_song",

@@ -22,13 +22,30 @@ Units: metres, Z-up (Blender); angles in degrees.
 |---|---|---|---|---|
 | `kind` | `humanoid` \| `quadruped` | no | `"humanoid"` | Two legs or four. |
 | `name` | string (min length 1, max length 50) | no | `"Character"` | Name of the mesh. |
-| `style` | `rounded` \| `blocky` | no | `"rounded"` | Soft or angular parts. |
+| `role` | `hero` \| `knight` \| `wizard` \| `archer` \| `pirate` \| `ninja` \| `viking` \| `villager` \| `farmer` \| `miner` \| `chef` \| `princess` \| `king` \| `astronaut` \| `robot` \| `office_worker` \| `student` \| `gamer` \| `zombie` \| `vampire` \| `witch` \| `demon` \| `angel` \| `elf` \| `orc` \| `alien` \| `cat_person` \| `fox_person` \| `bunny_person` \| `lizard_person` or null | no | `null` | Humanoids: a ready-made look with face, clothes, gear and colours. Anything else you set replaces that part of it. |
+| `animal` | `dog` \| `cat` \| `fox` \| `wolf` \| `bear` \| `lion` \| `horse` \| `cow` \| `pig` \| `rabbit` \| `deer` \| `dragon` | no | `"dog"` | Quadrupeds: which animal, with its own colours. |
+| `style` | `rounded` \| `blocky` \| `brick` | no | `"rounded"` | Soft parts, angular parts, or square ones like a toy figure. |
 | `height` | number (≥ 0.1, ≤ 50) | no | `1.7` | Height in metres up to the top of the head. |
 | `build` | number (≥ 0, ≤ 1) | no | `0.5` | 0 is slim, 1 is broad. |
 | `head_scale` | number (≥ 0.6, ≤ 2.5) | no | `1.25` | 1 is lifelike, 2 is a cute, large head. |
-| `hair` | `none` \| `short` \| `long` | no | `"short"` | Humanoids only. |
-| `horns` | boolean | no | `false` | Quadrupeds only. |
-| `colors` | object | no | `skin=None top=None bottom=None shoes=None hair=None` | Hex or basic names; each has a default. |
+| `eyes` | `dots` \| `round` \| `anime` \| `sleepy` \| `happy` \| `glow` \| `visor` \| `none` | no | `"dots"` | Humanoids only, like all parts below up to left_hand. |
+| `brows` | `none` \| `flat` \| `angry` \| `worried` \| `thick` | no | `"none"` | They carry most of the mood. |
+| `nose` | `none` \| `small` \| `big` \| `snout` | no | `"small"` | A snout has its own mouth. |
+| `mouth` | `none` \| `smile` \| `line` \| `frown` \| `grin` \| `open` \| `fangs` | no | `"smile"` | Shape of the mouth. |
+| `marks` | list[`blush` \| `freckles` \| `scar` \| `war_paint` \| `stitches`] | no | `[]` | Small things on the face. |
+| `beard` | `none` \| `moustache` \| `goatee` \| `full` \| `long` | no | `"none"` | In the colour of the hair. |
+| `hair` | `none` \| `short` \| `spiky` \| `bob` \| `long` \| `ponytail` \| `twin_tails` \| `bun` \| `mohawk` \| `afro` \| `curly` \| `braids` | no | `"short"` | Under most hats, hair that stands up is made short. |
+| `ears` | `human` \| `elf` \| `pointy` \| `round` \| `long` \| `floppy` \| `none` | no | `"human"` | pointy, round, long and floppy are animal ears on top of the head. |
+| `horns` | `none` \| `small` \| `curved` \| `ram` \| `antlers` \| `unicorn` | no | `"none"` | Humanoids and animals. Cow, deer and dragon have some by default. |
+| `headwear` | `none` \| `cap` \| `beanie` \| `wizard` \| `witch` \| `crown` \| `straw` \| `cowboy` \| `top_hat` \| `chef` \| `pirate` \| `knight` \| `viking` \| `hood` \| `helmet` \| `hard_hat` \| `headband` \| `headphones` \| `halo` | no | `"none"` | helmet is a closed one, for space. |
+| `outfit` | `tshirt` \| `hoodie` \| `jacket` \| `suit` \| `overalls` \| `tunic` \| `dress` \| `robe` \| `armor` \| `jumpsuit` \| `bare` | no | `"tshirt"` | bare is a bare chest with shorts. |
+| `boots` | boolean | no | `false` | High boots in the colour of the shoes. |
+| `emblem` | boolean | no | `false` | A sign on the chest of a tshirt, hoodie or tunic. |
+| `back` | `none` \| `cape` \| `backpack` \| `bat_wings` \| `feather_wings` \| `jetpack` | no | `"none"` | What hangs on the back. |
+| `tail` | `none` \| `cat` \| `fox` \| `devil` \| `lizard` \| `bunny` | no | `"none"` | Animals always have their own. |
+| `right_hand` | `none` \| `sword` \| `katana` \| `greatsword` \| `pistol` \| `dagger` \| `axe` \| `hammer` \| `pickaxe` \| `spear` \| `staff` \| `wand` \| `torch` \| `lantern` \| `book` \| `shield` | no | `"none"` | What it holds. It moves with the hand. |
+| `left_hand` | `none` \| `sword` \| `katana` \| `greatsword` \| `pistol` \| `dagger` \| `axe` \| `hammer` \| `pickaxe` \| `spear` \| `staff` \| `wand` \| `torch` \| `lantern` \| `book` \| `shield` | no | `"none"` | What it holds. A shield sits on the lower arm. |
+| `colors` | object | no | `skin=None top=None bottom=None shoes=None hair=None eyes=None accent=None metal=None horns=None` | Hex or basic names; each has a default. |
 | `location` | list[number] (3 items) | no | `[0.0, 0.0, 0.0]` | Where the feet stand, metres. |
 
 Unknown parameters are rejected. Arrays may also be sent as JSON strings (a client quirk we tolerate).

@@ -12,6 +12,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from forge_studio import roblox_clips
 from forge_studio.errors import NotFound
 from forge_studio.media import audio, draw, effects, pixels, score
 from forge_studio.models.audio import (
@@ -21,6 +22,7 @@ from forge_studio.models.audio import (
     CreateSoundInput,
 )
 from forge_studio.models.common import Artifact
+from forge_studio.models.creation import ExportRobloxClipsInput, RobloxClipFile, RobloxClipsData
 from forge_studio.models.media import (
     CreateSpriteInput,
     CreateVfxInput,
@@ -153,6 +155,47 @@ class MediaService:
             "media.create", project_id=project.id, target=path.name, details={"kind": kind}
         )
         return MediaFile(name=path.stem, kind=kind, path=str(path), info=info), art, warnings
+
+    async def roblox_clips(
+        self, params: ExportRobloxClipsInput
+    ) -> tuple[RobloxClipsData, list[Artifact], list[str]]:
+        """The same clip gives the same file, so writing it again changes nothing."""
+        project, created = await self._projects.ensure_folder()
+        root = self._projects.manager.directory(project)
+        folder = self._projects.policy.resolve(root / "exports" / "roblox_clips", within=root)
+        wanted = list(dict.fromkeys(params.clips))
+        written: dict[str, bytes] = {
+            f"{name}.rbxmx": (await asyncio.to_thread(roblox_clips.rbxmx, name)).encode()
+            for name in wanted
+        }
+        kit = roblox_clips.kit() if params.kit else {}
+        written |= {f"kit/{name}": data for name, data in kit.items()}
+        warnings = (
+            [f"No project was active, so '{project.slug}' was created automatically."]
+            if created
+            else []
+        )
+        for name, data in written.items():
+            path = folder / name
+            if path.exists() and path.read_bytes() != data:
+                kept = versioned_path(path)
+                path.replace(kept)
+                warnings.append(f"{name} had been changed; that version is now {kept.name}.")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            atomic_write_bytes(path, data, overwrite=True)
+        files = []
+        for name in wanted:
+            clip = roblox_clips.load(name)
+            files.append(RobloxClipFile(
+                clip=name, path=str(folder / f"{name}.rbxmx"), seconds=clip.length, loop=clip.loop,
+                markers=[marker for _, marker in clip.markers],
+            ))  # fmt: skip
+        art = [
+            Artifact(path=f.path, kind="rbxmx", size_bytes=len(written[f"{f.clip}.rbxmx"]),
+                     sha256=sha256_file(Path(f.path)))
+            for f in files
+        ]  # fmt: skip
+        return RobloxClipsData(folder=str(folder), files=files, kit=sorted(kit)), art, warnings
 
     # --- files that exist ------------------------------------------------------------------
 

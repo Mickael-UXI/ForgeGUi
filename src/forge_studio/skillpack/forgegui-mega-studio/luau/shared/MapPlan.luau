@@ -88,12 +88,12 @@ function MapPlan.build(config: typeof(MapConfig)?): Plan
 			local face = side * 90 -- the front of every piece looks at the lane
 			put((if roll() < 0.5 then "Barranco" else "Barranco2") .. id, edge, one.height - 20, z, face)
 			local inner = edge + side * 6
-			put("Chao" .. id, inner + side * 16, one.height - 2, z, quarter())
+			put("ChaoLonge" .. id, inner + side * 16, one.height - 4, z, quarter())
 			solid(edge + side * (one.depth + 6) / 2 - side * 1, one.height / 2, z, one.depth + 6, one.height, row)
 			local back = edge + side * one.depth
 			put((if roll() < 0.5 then "Barranco" else "Barranco2") .. id, back, two.height - 20, z, face)
-			put("Chao" .. id, back + side * 22, two.height - 2, z, quarter())
-			put("Chao" .. id, back + side * 54, two.height - 2, z, quarter())
+			put("ChaoLonge" .. id, back + side * 22, two.height - 4, z, quarter())
+			put("ChaoLonge" .. id, back + side * 54, two.height - 4, z, quarter())
 			solid(back + side * two.depth / 2, two.height / 2, z, two.depth, two.height, row)
 		end
 	end
@@ -119,7 +119,8 @@ function MapPlan.build(config: typeof(MapConfig)?): Plan
 		end
 		local back = edge + side * one.depth
 		for _ = 1, 7 do
-			plant(choose(biome.crowd), back + side * roll(9, two.depth - 5), top, z + roll(-16, 16), 0.72)
+			local tree = choose(biome.crowd)
+			plant(if MapProps[tree .. "Longe"] then tree .. "Longe" else tree, back + side * roll(9, two.depth - 5), top, z + roll(-16, 16), 0.72)
 		end
 		for _ = 1, 4 do
 			plant(choose(biome.garden), back + side * roll(5, 40), top, z + roll(-16, 16), 0.8)
@@ -219,7 +220,7 @@ function MapPlan.build(config: typeof(MapConfig)?): Plan
 			end
 			for _, s in { -1, 1 } do -- a near range and a taller far one, half a step apart, so the horizon has no holes
 				local far = i % 2 == 0
-				put("Serra" .. biome.id, s * (half + one.depth + two.depth + (if far then roll(62, 84) else roll(16, 28))), two.height - 14, at + roll(-10, 10), quarter(), if far then roll(1.3, 1.8) else roll(0.7, 1.05))
+				put((if roll() < 0.5 then "Serra" else "Serra2") .. biome.id, s * (half + one.depth + two.depth + (if far then roll(62, 84) else roll(16, 28))), two.height - 14, at + roll(-10, 10), s * 90, if far then roll(1.3, 1.8) else roll(0.7, 1.05))
 			end
 			if roll() < 0.8 then
 				put(if roll() < 0.4 then "NuvemGrande" else "Nuvem", (if roll() < 0.5 then -1 else 1) * roll(40, 170), roll(92, 138), at + roll(-14, 14), if roll() < 0.5 then 0 else 180)
@@ -248,7 +249,7 @@ function MapPlan.build(config: typeof(MapConfig)?): Plan
 	put("Barranco2" .. last, 16, 0, z, 180)
 	put("Chao" .. last, -16, one.height - 2, z - 22)
 	put("Chao" .. last, 16, one.height - 2, z - 22)
-	put("Serra" .. last, 0, one.height - 10, z - 70, 0, 1.6)
+	put("Serra" .. last, 0, one.height - 10, z - 70, 180, 1.6)
 	solid(0, one.height, z - 3, half * 2, one.height * 2, 6)
 	return plan
 end

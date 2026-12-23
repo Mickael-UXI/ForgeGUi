@@ -46,12 +46,13 @@ Criatura animada roda no **cliente**. No servidor fica uma peça invisível com 
 
 ## Teclas da Demo
 
-1 a 5 efeitos · F G H golpes · C invocação · T transformação · V roupa (R6) · B chefe · M luz · L loja · E evento · P seleção · O ajustes · K árvore · R prêmios · N tema.
+1 a 5 efeitos · F G H golpes · C invocação · T transformação · V roupa (R6) · B chefe (depois, F G H tiram vida da barra) · M luz · L loja · E evento · P seleção · O ajustes · K árvore · R prêmios · I pets · J chocar ovo · N tema.
 
 ## Ligar no jogo real
 
 - `ProfileAdapter.luau`: troque o corpo das funções pelo seu DataService (trava de sessão, `UpdateAsync`, migração). Devolva `nil` enquanto o perfil não carregou.
 - Compra com Robux: `aoComprar(id)` só abre o prompt do `MarketplaceService`. A entrega acontece em `ProcessReceipt`, no servidor, uma vez por `PurchaseId`.
+- Pets e ovos: `PetService` sorteia, cobra e grava no servidor; o cliente manda só o nome do ovo ou o `uid`. Mude chance, preço e sorte garantida em `PetConfig`. Sorte de evento ou passe entra em `LUCK`, no servidor. O tempo de incubação (`seconds`) está na config, mas quem conta esse tempo é o seu jogo.
 - `owns` e `canHurt` decidem quem usa cada invocação e quem leva dano.
 - Remote novo: só em `Remotes.luau`, com tipo, dono, estado e limite de pedidos conferidos no servidor.
 
@@ -60,7 +61,8 @@ Criatura animada roda no **cliente**. No servidor fica uma peça invisível com 
 1. Play: criaturas respiram, nenhuma peça rosa, Output sem erro.
 2. Teclas 1 a 5 e C: aviso antes do dano, efeito some por inteiro.
 3. T e B: câmera volta, inclusive com Pular no meio.
-4. Emulador de celular (844×390): botões tocáveis, texto legível.
-5. Mapa: correr do lobby ao troféu; não atravessa barranco; luz muda por bioma; **View → Stats** para FPS.
-6. **Test → Local Server, 2 jogadores:** os dois veem a invocação; recarga respeitada; um não recebe o prêmio do outro.
-7. Roupa em personagem R6: acompanha braço e perna ao correr.
+4. Emulador de celular (844×390): botões tocáveis, texto legível, nada embaixo do botão de pular nem do analógico.
+5. J várias vezes: pet novo aparece em I; equipar, travar e soltar funcionam; com a equipe cheia o servidor recusa.
+6. Mapa: correr do lobby ao troféu; não atravessa barranco; luz muda por bioma; **View → Stats** para FPS.
+7. **Test → Local Server, 2 jogadores:** os dois veem a invocação; recarga respeitada; um não recebe o prêmio do outro.
+8. Roupa em personagem R6: acompanha braço e perna ao correr.

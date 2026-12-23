@@ -20,6 +20,7 @@ PACK = Path(__file__).parents[2] / "src/forge_studio/skillpack"
 # Written elsewhere, kept in their author's own form.
 GIVEN = {
     "forgegui-mega-studio": "models",
+    "roblox-trailer-studio": "scenes",
     "animar-roblox-r6": "animation",
     "roblox-animacao-pro": "animation",
     "roblox-gui-pro": "2d",

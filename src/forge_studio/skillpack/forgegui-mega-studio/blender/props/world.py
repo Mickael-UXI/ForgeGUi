@@ -488,9 +488,11 @@ PROPS["CogumelaoRosa"] = lambda: Cogumelao(57, "#ff5ce1", "#39e6ff")
 PROPS["Caminho"] = lambda: Chao("#f3cd72", "#eac268", ("#e0b45a",), 58)
 for _b, _d in BIOMES.items():
     PROPS["Chao" + _b] = lambda d=_d: Chao(*d["floor"], d["speck"], 71)
+    PROPS["ChaoLonge" + _b] = lambda d=_d: Chao(*d["floor"], None, 73).coarse()
     PROPS["Barranco" + _b] = lambda d=_d: Barranco(d["rock"], d["grass"], 72, d["vines"])
     PROPS["Barranco2" + _b] = lambda d=_d: Barranco(d["rock"], d["grass"], 95, d["vines"])
     PROPS["Serra" + _b] = lambda d=_d: peak(*d["peak"], 74, d.get("mesa", False))
+    PROPS["Serra2" + _b] = lambda d=_d: peak(*d["peak"], 87, d.get("mesa", False))
     PROPS["Rio" + _b] = lambda d=_d: Rio(list(d["rock"]))
 
 FLAT = ("Chao", "Caminho", "Barranco", "Serra", "Rio")       # nobody sees them from below
@@ -498,8 +500,20 @@ TRUNK = dict(Umbrella=(2, 12, 2), Embauba=(2, 14, 2), IpeAmarelo=(2, 9, 2), IpeR
              Cogumelao=(3, 10, 3), CogumelaoRosa=(3, 10, 3), Samauma=(9, 24, 9), Mastro=(2, 16, 2), Lampiao=(1, 8, 1))      # solid part when it is smaller than the prop
 
 
+TINY = ("Cerca", "Tufo", "Junco", "Lampiao", "Canoa")         # too small for studs: flat faces, joined
+FAR = ("Umbrella", "Embauba", "IpeAmarelo", "IpeRosa", "IpeRoxo", "Mangueira", "Buriti", "Araucaria", "Cogumelao", "CogumelaoRosa", "Arbusto", "ArbustoRoxo")
+for _n in FAR:           # second terrace: nobody gets close, a quarter of the triangles is enough
+    PROPS[_n + "Longe"] = lambda f=PROPS[_n]: f().coarse()
+SIDES = ("+x", "-x", "+z", "-z")
+
+
 def meshes(names=None):
     out = {}
     for n in names or PROPS:
-        out[n] = PROPS[n]().mesh(skip=("-y",) if n.startswith(FLAT) else (), jitter=.02 if n.startswith("Chao") else .14)
+        v = PROPS[n]()
+        if n.startswith(TINY):
+            out[n] = v.smooth_mesh(bump=0, ao=0, tones=0)
+        else:
+            skip = ("-y", *SIDES) if n.startswith(("Chao", "Caminho")) else ("-y", "+z") if n.startswith("Serra") else ("-y",) if n.startswith(FLAT) else ()
+            out[n] = v.mesh(skip=skip, jitter=.02 if n.startswith("Chao") else .14)
     return out

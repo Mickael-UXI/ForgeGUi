@@ -72,18 +72,19 @@ local styles: { [string]: (gui: ScreenGui, window: Ui.Window) -> () } = {
 	haunted = function(gui, window)
 		local root = window.root
 		-- a spider that swings on its thread and bats that cross the screen now and then: alive, but never over the prices
-		local thread = Ui.put(root, "Frame", -58, 0, 3, 150, { BackgroundColor3 = Color3.fromHex("#c9b2ec"), AnchorPoint = Vector2.new(0.5, 0), ZIndex = 1, Name = "Thread" })
+		local thread = Ui.put(root, "Frame", -46, 0, 3, 150, { BackgroundColor3 = Color3.fromHex("#c9b2ec"), AnchorPoint = Vector2.new(0.5, 0), ZIndex = 1, Name = "Thread" })
 		Ui.texture({ gui = thread.gui, w = 3, h = 150 }, "spider", -34, 128, 70, 70, { ZIndex = 2, Name = "Spider" })
 		Ui.forever(thread.gui, function(clock)
 			thread.gui.Rotation = math.sin(clock * 1.5) * 9
 		end)
 		for i = 1, 5 do
-			local wing = Ui.texture(root, "bat", -90, 0, 54 - i * 5, 27 - i * 2.5, { ZIndex = 1, Name = "Bat", ImageColor3 = Color3.fromHex(if i % 2 == 0 then "#6a2fc0" else "#8f4be0") })
+			local wing = Ui.texture(root, "bat", -90, 0, 78 - i * 7, 39 - i * 3.5, { ZIndex = 0, Name = "Bat", ImageColor3 = Color3.fromHex(if i % 2 == 0 then "#6a2fc0" else "#8f4be0") })
 			if wing then
-				local place = i * 0.21
+				local place = i * 0.21 + 0.35
 				Ui.forever(wing.gui, function(clock)
 					local x = (clock * 0.07 + place) % 1
-					wing.gui.Position = UDim2.fromScale(-0.5 + 2 * x, -0.14 + 0.05 * math.sin(clock * 1.3 + i * 2) + 0.03 * i)
+					-- they come from the left, dive behind the window and leave on the right, higher than the spider
+					wing.gui.Position = UDim2.fromScale(-0.55 + 2.1 * x, 0.02 + 0.035 * i + 0.05 * math.sin(clock * 1.3 + i * 2))
 					wing.gui.Size = UDim2.fromScale(wing.w / root.w, wing.h / root.h * (0.55 + 0.45 * math.abs(math.sin(clock * 9 + i))))
 				end)
 			end

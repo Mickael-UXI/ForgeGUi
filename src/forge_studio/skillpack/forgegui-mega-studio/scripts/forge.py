@@ -46,6 +46,8 @@ def main():
         look.to_object(geo.join(c.mannequin), "Mannequin", smooth=30)
     lo, hi = c.bounds()
     print(f"{c.name}: {c.tris} triangles, {len(c.pieces)} pieces, {hi[1] - lo[1]:.1f} studs tall, biggest piece {max(p.mesh.tris for p in c.pieces.values())} ({time.time() - t0:.1f}s)")
+    for one, other, area, at in c.flicker():
+        print(f"  flickers: {one} and {other} share a plane near ({at[0]:.2f}, {at[1]:.2f}, {at[2]:.2f}), {area:.2f} square studs; move one of them .03 or change its thickness")
     if a.icon:
         look.stage("sheet", floor=lo[1] - 1000)
         c.show(a.pose, a.time)

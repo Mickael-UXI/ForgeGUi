@@ -4,7 +4,7 @@ O mapa é um corredor de biomas entre dois barrancos, com lobby na frente e trof
 
 - `luau/shared/MapConfig.luau`: biomas, medidas, o que cresce onde.
 - `luau/shared/MapPlan.luau`: puro; transforma a config em lista de peças. A mesma semente dá o mesmo mapa.
-- `blender/props/world.py`: as peças (83), pintadas célula a célula.
+- `blender/props/world.py`: as peças (107), pintadas célula a célula.
 
 ```bash
 python3 scripts/map.py shot out.png --view lane --at 300      # corredor, a 300 studs do início
@@ -29,7 +29,8 @@ Corredor de 64 studs, 40 deles livres; linha branca a cada 64; degrau 1 a 20 de 
 7. **Um marco por bioma**, em lados alternados, alto o bastante para ser visto do bioma anterior.
 8. **Mastros listrados e bandeirinhas** repetem a cada estágio e dão escala.
 9. **Transição quebrada:** a primeira fileira mistura 45% do chão anterior.
-10. Só giros de 90°: stud torto denuncia peça solta.
+10. **Longe é mais grosso.** No degrau 2 e no fundo entram as versões `...Longe` (célula 2, um quarto dos triângulos). Ninguém chega perto o bastante para notar.
+11. Só giros de 90°: stud torto denuncia peça solta.
 
 ## Bioma novo
 
@@ -50,7 +51,7 @@ def Coreto(seed=80):
     return v
 ```
 
-Coloque em `PROPS`. Se o jogador não deve atravessar, em `MapConfig.solid`; se só o tronco bloqueia, em `TRUNK`. Se se move, em `MapConfig.moves` (`Spin`, `Bob`, `Drift`, `Wave`).
+Coloque em `PROPS`. Se ela aparece em massa no degrau 2, acrescente o nome em `FAR` e a versão de longe nasce sozinha (`Vox.coarse`). Peça pequena demais para ter stud vai em `TINY`: faces lisas e juntas. Se o jogador não deve atravessar, em `MapConfig.solid`; se só o tronco bloqueia, em `TRUNK`. Se se move, em `MapConfig.moves` (`Spin`, `Bob`, `Drift`, `Wave`).
 
 Primitivas: `box`, `ball(power=4)` para almofada, `disc` para copa em camadas, `line` para tronco e galho, `recolor` para fruta e mancha, `mirror`. Cor em lista varia por célula.
 
@@ -64,7 +65,7 @@ require(game.ReplicatedStorage.Forge.MapBuilder).build(workspace, game.Replicate
 
 Salve o lugar com o mapa pronto e ligue `Workspace.StreamingEnabled`. Sem as malhas, ele monta blocos lisos na cor de cada bioma, já jogáveis. `MapLife.start()` no cliente gira pás, balança balão, move nuvem e troca a luz por bioma. `MapPlan.stageAt(plan, z)` diz o estágio pela posição: use no servidor em vez de `Touched`.
 
-São cerca de 2.600 peças e 2 milhões de triângulos somados. O streaming mostra só o que está perto; no celular, reduza `crowd` e `biomes` e meça o FPS antes de publicar.
+São cerca de 2.600 peças e 1,4 milhão de triângulos somados, uns 480 mil nos primeiros 500 studs. O streaming mostra só o que está perto; no celular, reduza `crowd` e `biomes` e meça o FPS antes de publicar.
 
 ## Outros formatos
 

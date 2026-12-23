@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Put the ids of uploaded images and sounds into luau/shared/Assets.luau.
-  python3 scripts/set_ids.py studs=123456 Cash=234567 ...
+  python3 scripts/set_ids.py studs=123456 icons1=234567 ...
   python3 scripts/set_ids.py --file ids.txt          one name=id per line
   python3 scripts/set_ids.py --missing               what still has no id"""
 import argparse, os, re, sys
@@ -8,12 +8,12 @@ PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "luau", "s
 
 
 def blocks(text):
-    """(name, start, end) of every quoted id in the tables that hold ids; the emoji table is left alone."""
+    """(name, start, end) of every quoted id in the tables that hold ids."""
     out = []
-    for table in ("textures", "icons", "sounds"):
+    for table in ("textures", "sheets", "sounds"):
         m = re.search(r"^\tsounds = \{[^}]*\}" if table == "sounds" else rf"^local {table}\b.*?^\}}", text, re.M | re.S)
         if m:
-            pattern = r'(\w+) = \{ id = "([^"]*)"' if table == "textures" else r'(\w+) = "([^"]*)"'
+            pattern = r'(\w+) = \{ id = "([^"]*)"' if table != "sounds" else r'(\w+) = "([^"]*)"'
             out += [(k.group(1), m.start() + k.start(2), m.start() + k.end(2)) for k in re.finditer(pattern, m.group(0))]
     return out
 

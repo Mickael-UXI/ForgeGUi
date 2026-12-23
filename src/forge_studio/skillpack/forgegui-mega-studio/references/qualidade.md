@@ -3,10 +3,11 @@
 ## Testes automáticos
 
 ```bash
-for c in boitata boi_bumba vaqueiro teju_jagua; do python3 scripts/forge.py $c --export build/; done
+for c in boitata boi_bumba vaqueiro teju_jagua mico_leao; do python3 scripts/forge.py $c --export build/; done
 python3 scripts/vfx.py export build/ && python3 scripts/map.py export build/
 lune run scripts/test_luau.luau build     # contas, temas, textos, ícones, mapa, rig comparado com o Blender
 lune run scripts/smoke_luau.luau build    # roda mapa, efeitos, golpe, invocação, transformação e chefe num motor simulado
+python3 scripts/ui_shot.py --audit        # telas no celular: letra pequena, toque pequeno, erro ao apertar cada botão
 ```
 
 `smoke_luau` precisa de `BoitataRig`, `BoiBumbaRig` e `VaqueiroRig` em `build/`. Ele acha erro de execução e vazamento; não mostra aparência e não substitui o Studio.
@@ -20,7 +21,7 @@ luau-lsp analyze --definitions=@roblox=globalTypes.d.luau --sourcemap=sourcemap.
 
 ## Olho
 
-**Modelo:** reconhecível em 128 px e de costas? uma ideia única? três tamanhos de detalhe? rosto é o ponto mais claro ou brilhante? pés no chão?
+**Modelo:** `forge.py` sem aviso de `flickers`? reconhecível em 128 px e de costas? uma ideia única? três tamanhos de detalhe? rosto é o ponto mais claro ou brilhante? pés no chão?
 
 **Animação:** a pose de antecipação se lê parada? pontas atrasam? o corpo participa? o fim emenda no começo?
 
@@ -30,7 +31,7 @@ luau-lsp analyze --definitions=@roblox=globalTypes.d.luau --sourcemap=sourcemap.
 
 **Mapa:** corredor limpo? marco visível do bioma anterior? tufos com vazio entre eles? horizonte sem buraco? todo stud do mesmo tamanho?
 
-**GUI:** um botão óbvio? 844×390 legível? carregando e erro prontos? acentos certos? nada cobre preço ou X?
+**GUI:** um botão óbvio? `--audit` com zero problemas? carregando e erro prontos? acentos certos? nada cobre preço ou X?
 
 ## Contra o genérico
 

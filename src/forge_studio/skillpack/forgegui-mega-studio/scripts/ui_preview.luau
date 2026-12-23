@@ -1,5 +1,6 @@
 -- lune run scripts/ui_preview.luau <out.html> <screen[+screen]> <theme> [width] [height] [folder with .ttf fonts]
--- screens: hud store event select settings tree rewards claimed loading failed      themes: see luau/shared/Themes.luau
+-- screens: hud store event select settings tree rewards claimed loading failed pets nopets egg hatch boss      themes: see luau/shared/Themes.luau
+-- a "!" after the screens also presses every button once, to find errors that only show when the player touches something
 -- Runs the real interface modules with stand-in instances and writes the resting frame as a web page that opens in any browser.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -15,11 +16,20 @@ local ART = `file://{process.cwd}assets/ui`
 local GUI = { Frame = true, TextLabel = true, TextButton = true, ImageLabel = true, CanvasGroup = true, ScrollingFrame = true }
 local signal
 signal = { Connect = function() return { Disconnect = function() end } end, Once = function() return { Disconnect = function() end } end }
+local pressed: { () -> () } = {}
+local function touchable(object: any) -- remembers what each button does
+	return { Connect = function(_, f)
+		table.insert(pressed, function()
+			f({ UserInputType = { Name = "Touch" }, Position = roblox.Vector3.new(), KeyCode = { Name = "Unknown" } })
+		end)
+		return { Disconnect = function() end }
+	end, Once = signal.Once, owner = object }
+end
 local EVENTS = { MouseEnter = true, MouseLeave = true, MouseButton1Down = true, MouseButton1Up = true, Activated = true, InputBegan = true, InputChanged = true, InputEnded = true, Ended = true, Changed = true, Destroying = true, SelectionGained = true }
 local Enum = setmetatable({}, { __index = function(_, group) return setmetatable({}, { __index = function(_, name) return { Name = name, Value = 1 } end }) end })
 local DEFAULT: { [string]: any } = {
 	Size = roblox.UDim2.new(), Position = roblox.UDim2.new(), AnchorPoint = roblox.Vector2.new(), BackgroundTransparency = 0, BackgroundColor3 = roblox.Color3.new(1, 1, 1), ImageColor3 = roblox.Color3.new(1, 1, 1),
-	Visible = true, ZIndex = 1, Rotation = 0, Text = "", Scale = 1, Transparency = 0, TextTransparency = 0, ImageTransparency = 0, Image = "", AbsoluteSize = roblox.Vector2.new(W, H), AbsolutePosition = roblox.Vector2.new(), Value = 0,
+	Visible = true, ZIndex = 1, Rotation = 0, Text = "", Scale = 1, Transparency = 0, TextTransparency = 0, ImageTransparency = 0, Image = "", CanvasPosition = roblox.Vector2.new(), AbsoluteSize = roblox.Vector2.new(W, H), AbsolutePosition = roblox.Vector2.new(), Value = 0,
 }
 local methods: { [string]: any } = {}
 local meta = {
@@ -27,6 +37,9 @@ local meta = {
 		local value = rawget(self, "props")[key]
 		if value ~= nil then
 			return value
+		end
+		if key == "Activated" then
+			return touchable(self)
 		end
 		return if EVENTS[key] then signal else methods[key] or DEFAULT[key]
 	end,
@@ -82,7 +95,7 @@ local tweens = { Create = function(_, object, info, goal)
 		end
 	end }
 end }
-local services: { [string]: any } = { TweenService = tweens, Lighting = new("Lighting"), Workspace = { CurrentCamera = { ViewportSize = roblox.Vector2.new(W, H), GetPropertyChangedSignal = function() return signal end } },
+local services: { [string]: any } = { Players = { LocalPlayer = { GetAttribute = function() return nil end } }, TweenService = tweens, Lighting = new("Lighting"), Workspace = { CurrentCamera = { ViewportSize = roblox.Vector2.new(W, H), GetPropertyChangedSignal = function() return signal end } },
 	SoundService = new("SoundService"), RunService = { Heartbeat = signal, RenderStepped = signal, PreRender = signal }, UserInputService = { InputBegan = signal, InputChanged = signal, InputEnded = signal, TouchPinch = signal } }
 local game = { GetService = function(_, name) return services[name] end }
 local function sequence(first, last)
@@ -92,6 +105,19 @@ local function sequence(first, last)
 	return { Keypoints = { { Time = 0, Value = first }, { Time = 1, Value = if last == nil then first else last } } }
 end
 local point = { new = function(t, v) return { Time = t, Value = v } end }
+local clock, waiting = 0, nil :: thread?
+local function play(seconds: number) -- lets the thread that waits run on
+	local goal = clock + seconds
+	while waiting and clock < goal do
+		clock += 1 / 30
+		local thread = waiting
+		waiting = nil
+		local ok, message = coroutine.resume(thread)
+		if not ok then
+			error(message)
+		end
+	end
+end
 local env: { [string]: any } = {
 	Instance = { new = new }, game = game, Enum = Enum,
 	TweenInfo = { new = function(_, _, _, _, _, wait) return { wait = wait or 0 } end },
@@ -106,9 +132,10 @@ local env: { [string]: any } = {
 			NextInteger = function(_, a, b) return math.random(a, b) end,
 		}
 	end },
+	UserSettings = function() return { GetService = function() return { SavedQualityLevel = { Value = 0 } } end } end,
 	ColorSequence = { new = sequence }, NumberSequence = { new = sequence }, ColorSequenceKeypoint = point, NumberSequenceKeypoint = point,
-	os = { clock = function() return 0 end },
-	task = { spawn = function(f) local thread = coroutine.create(f) local ok, message = coroutine.resume(thread) if not ok then error(message) end return thread end, defer = function() end, wait = coroutine.yield, delay = function() end, cancel = function() end },
+	os = { clock = function() return clock end },
+	task = { spawn = function(f) local thread = coroutine.create(f) local ok, message = coroutine.resume(thread) if not ok then error(message) end return thread end, defer = function() end, wait = function() waiting = coroutine.running() coroutine.yield() end, delay = function() end, cancel = function() end },
 }
 for _, key in { "UDim", "UDim2", "Vector2", "Color3" } do
 	env[key] = roblox[key]
@@ -128,8 +155,8 @@ local Assets = load("Assets") -- the preview uses the pictures of this folder in
 for key, info in Assets.textures do
 	info.id = `{ART}/{key}.png`
 end
-for key in Assets.icons do
-	Assets.icons[key] = `{ART}/icons/{key}.png`
+for key, sheet in Assets.sheets do
+	sheet.id = `{ART}/{key}.png`
 end
 
 -- ---------------------------------------------------------------- page
@@ -210,7 +237,7 @@ local function draw(object: any, w: number, h: number)
 		if isImage then
 			push(`opacity:{1 - child.ImageTransparency}`)
 		end
-		add(`<div style="{table.concat(style, ";")}">`)
+		add(`<div {if child.ClassName == "TextButton" then `data-hit="{child.Parent.Name}/{child.Name}" ` else ""}style="{table.concat(style, ";")}">`)
 		if isImage and child.Image ~= "" then
 			local kind = if child.ScaleType then child.ScaleType.Name else "Stretch"
 			local url = `url('{child.Image}')`
@@ -221,12 +248,23 @@ local function draw(object: any, w: number, h: number)
 				local p = m * child.SliceScale
 				add(`<i style="background:{paint};-webkit-mask-box-image:{url} {m} fill / {p}px stretch"></i><i style="border:{p}px solid transparent;border-image:{url} {m} fill stretch;mix-blend-mode:multiply"></i>`)
 			else
-				local fit = if kind == "Tile" then `{child.TileSize.X.Scale * cw}px {child.TileSize.Y.Scale * ch}px` elseif kind == "Fit" then "contain" else "100% 100%"
+				local part = child.ImageRectSize
+				if part and part.X > 0 then -- one icon of a sheet; the box is always square here
+					local at, zoom = child.ImageRectOffset, 1024 / part.X * 100
+					local place = `{at.X / (1024 - part.X) * 100}% {at.Y / (1024 - part.Y) * 100}%`
+					if not white then
+						add(`<i style="background:{paint};mask:{url} {place} no-repeat;mask-size:{zoom}%"></i>`)
+					end
+					add(`<i style="background:{url} {place} no-repeat;background-size:{zoom}%;{if white then "" else "mix-blend-mode:multiply"}"></i>`)
+				end
+				local fit = if part and part.X > 0 then nil elseif kind == "Tile" then `{child.TileSize.X.Scale * cw}px {child.TileSize.Y.Scale * ch}px` elseif kind == "Fit" then "contain" else "100% 100%"
 				local turn = if kind == "Tile" then "repeat" else "center no-repeat"
-				if gradient or not white then
+				if fit and (gradient or not white) then
 					add(`<i style="{round}background:{paint};mask:{url} {turn};mask-size:{fit}"></i>`)
 				end
-				add(`<i style="{round}background:{url} {turn};background-size:{fit};{if gradient or not white then "mix-blend-mode:multiply" else ""}"></i>`)
+				if fit then
+					add(`<i style="{round}background:{url} {turn};background-size:{fit};{if gradient or not white then "mix-blend-mode:multiply" else ""}{if gradient and gradient.Transparency then `;mask:{blend(gradient, roblox.Color3.new(), 1)}` else ""}"></i>`)
+				end
 			end
 		end
 		for _, ring in rings do
@@ -252,12 +290,16 @@ end
 local Logic, Strings = load("RewardLogic"), load("Strings")
 local now, profile = 1_800_000_000, { claimed = 2, lastDay = 0 }
 local root = new("PlayerGui")
+local touch = screens:sub(-1) == "!"
+screens = screens:gsub("!$", "")
 local function screen(): any
 	return load("Ui").screen(root, "Window", 10)
 end
 for name in screens:gmatch("[^+]+") do
 	if name == "hud" then
-		load("HudScreen").open(root, themeName, function() end).setCash(1_284_000, true)
+		local hud = load("HudScreen").open(root, themeName, function() end)
+		hud.setCash(1_284_000, true)
+		hud.quiet(screens:find("boss") ~= nil)
 	elseif name == "store" then
 		load("StoreScreen").open(screen(), themeName, function() end)
 	elseif name == "event" then
@@ -270,6 +312,25 @@ for name in screens:gmatch("[^+]+") do
 	elseif name == "tree" then
 		load("SkillTreeScreen").open(root, themeName, { money = 48200, show = "Alarm", buy = function() return nil end,
 			levels = { Claw = 20, Breath = 7, Fury = 3, Coins = 12, Offline = 6, Magnet = 2, Trophy = 1, Scales = 8, Lockbox = 3, Hatch = 9, Clover = 5, Slots = 5, Shiny = 1 } })
+	elseif name == "pets" or name == "nopets" then
+		local PetLogic, bag = load("PetLogic"), load("PetLogic").new()
+		if name == "pets" then
+			local kinds, rarities, mutations = load("PetConfig").kinds, { "Common", "Common", "Uncommon", "Rare", "Uncommon", "Epic", "Common", "Rare", "Legendary", "Uncommon", "Mythic" }, { "Normal", "Normal", "Golden", "Normal", "Neon", "Normal", "Rainbow" }
+			for i = 1, 38 do
+				bag = PetLogic.add(bag, `pet{i}`, { kind = kinds[1 + i % #kinds], rarity = rarities[1 + i % #rarities], mutation = mutations[1 + i * 3 % #mutations] })
+			end
+			bag = PetLogic.lock(PetLogic.best(bag), "pet32")
+		end
+		load("PetsScreen").open(screen(), themeName, { status = function() return true, bag end, change = function(action, uid)
+			local after = PetLogic[action](bag, uid)
+			bag = after or bag
+			return after ~= nil, after
+		end, hatch = function() end })
+	elseif name == "egg" or name == "hatch" then
+		load("HatchScreen").open(screen(), themeName, { kind = "MicoLeao", rarity = "Legendary", mutation = "Golden", new = true }, function() end)
+		play(if name == "egg" then 2 else 9)
+	elseif name == "boss" then
+		load("BossBar").open(root, themeName, { name = "Boitatá", subtitle = "A serpente de mil olhos", icon = "Boitata", phases = 3, health = 12000 }).set(7400)
 	else
 		load("RewardPanel").open(screen(), themeName, {
 			status = function()
@@ -286,10 +347,20 @@ if screens:find("tree") then -- the opening zoom runs on a frame loop that does 
 	for _, gui in root.children do
 		local field = gui:FindFirstChild("Field")
 		if field then
-			field:FindFirstChildOfClass("UIScale").Scale = 1
+			field:FindFirstChildOfClass("UIScale").Scale = load("SkillTreeScreen").startZoom()
 			gui:FindFirstChild("Tip"):FindFirstChildOfClass("UIScale").Scale = 1
 		end
 	end
+end
+if touch then
+	for round = 1, 2 do -- the second time finds the other half of each switch
+		for _, press in table.clone(pressed) do
+			press()
+			play(0.2)
+		end
+	end
+	print(`{screens} in {themeName}: {#pressed} buttons pressed without errors`)
+	process.exit(0)
 end
 for _, gui in root.children do
 	draw(gui, W, H)
@@ -306,7 +377,11 @@ div,i{position:absolute;box-sizing:border-box}div{isolation:isolate}i{inset:0}
 span{position:absolute;inset:0;display:flex;align-items:center;white-space:nowrap;line-height:1.06}b{font-weight:inherit}span.low b{padding-top:.14em}</style>@BODY
 <script>document.fonts.ready.then(()=>{for(const s of document.querySelectorAll('span')){const b=s.firstChild,w=+s.dataset.w,h=+s.dataset.h;let z=h*s.dataset.k;
 if(s.style.whiteSpace=='normal'){for(let i=0;i<40;i++){s.style.fontSize=z+'px';if(b.offsetHeight<=h*1.02&&b.offsetWidth<=w+1)break;z*=.93}}
-else{s.style.fontSize=z+'px';const k=w/(b.offsetWidth||1);if(k<1)s.style.fontSize=z*k+'px'}}})</script>]]
+else{s.style.fontSize=z+'px';const k=w/(b.offsetWidth||1);if(k<1)s.style.fontSize=z*k+'px'}}
+const zoom=e=>{const r=e.getBoundingClientRect();return r.width/(e.offsetWidth||1)},texts={},hits={};
+for(const s of document.querySelectorAll('span')){const z=parseFloat(s.style.fontSize)*zoom(s);if(z>0)texts[s.textContent]=Math.min(z,texts[s.textContent]||999)}
+for(const d of document.querySelectorAll('[data-hit]')){const r=d.getBoundingClientRect(),z=Math.min(r.width,r.height);if(z>0)hits[d.dataset.hit]=Math.min(z,hits[d.dataset.hit]||999)}
+const o=document.createElement('script');o.type='application/json';o.id='audit';o.textContent=JSON.stringify({texts,hits});document.body.append(o)})</script>]]
 local values = { FACES = faces, W = tostring(W), H = tostring(H), K = BACK[themeName] or "linear-gradient(#1ba2ff,#9fdcff 58%,#7f93c4 58%,#6d80b4)", BODY = table.concat(html) }
 fs.writeFile(out, (PAGE:gsub("@(%u+)", function(key)
 	return values[key]

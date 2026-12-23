@@ -41,6 +41,8 @@ READABLE = frozenset(
         ".luau",
         ".py",
         ".js",
+        ".mjs",
+        ".cjs",
         ".ts",
         ".cs",
         ".cpp",

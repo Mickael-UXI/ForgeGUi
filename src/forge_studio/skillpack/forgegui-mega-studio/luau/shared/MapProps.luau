@@ -165,11 +165,14 @@ local Props: { [string]: Prop } = {
 	{ name = "CogumelaoRosa_Neon1", center = { 0, 11.5, 0 }, size = { 14, 1, 14 }, neon = "#ff5ce1" },
 	{ name = "CogumelaoRosa_Neon2", center = { 0, 13.5, 0 }, size = { 12, 3, 12 }, neon = "#39e6ff" },
 } },
-	Caminho = { size = { 32, 2, 32 }, parts = {
-	{ name = "Caminho", center = { 0, 1, 0 }, size = { 32, 2, 32 } },
+	Caminho = { size = { 32, 0, 32 }, parts = {
+	{ name = "Caminho", center = { 0, 2, 0 }, size = { 32, 0, 32 } },
 } },
-	ChaoCampo = { size = { 32, 2, 32 }, parts = {
-	{ name = "ChaoCampo", center = { 0, 1, 0 }, size = { 32, 2, 32 } },
+	ChaoCampo = { size = { 32, 0, 32 }, parts = {
+	{ name = "ChaoCampo", center = { 0, 2, 0 }, size = { 32, 0, 32 } },
+} },
+	ChaoLongeCampo = { size = { 32, 0, 32 }, parts = {
+	{ name = "ChaoLongeCampo", center = { 0, 4, 0 }, size = { 32, 0, 32 } },
 } },
 	BarrancoCampo = { size = { 32, 20, 10 }, parts = {
 	{ name = "BarrancoCampo", center = { 0, 10, 1 }, size = { 32, 20, 10 } },
@@ -180,11 +183,17 @@ local Props: { [string]: Prop } = {
 	SerraCampo = { size = { 76, 76, 68 }, parts = {
 	{ name = "SerraCampo", center = { -2, 38, 2 }, size = { 76, 76, 68 } },
 } },
+	Serra2Campo = { size = { 76, 76, 72 }, parts = {
+	{ name = "Serra2Campo", center = { -2, 38, 0 }, size = { 76, 76, 72 } },
+} },
 	RioCampo = { size = { 14, 2, 32 }, parts = {
 	{ name = "RioCampo", center = { 1, 1, 0 }, size = { 14, 2, 32 } },
 } },
-	ChaoIpezal = { size = { 32, 2, 32 }, parts = {
-	{ name = "ChaoIpezal", center = { 0, 1, 0 }, size = { 32, 2, 32 } },
+	ChaoIpezal = { size = { 32, 0, 32 }, parts = {
+	{ name = "ChaoIpezal", center = { 0, 2, 0 }, size = { 32, 0, 32 } },
+} },
+	ChaoLongeIpezal = { size = { 32, 0, 32 }, parts = {
+	{ name = "ChaoLongeIpezal", center = { 0, 4, 0 }, size = { 32, 0, 32 } },
 } },
 	BarrancoIpezal = { size = { 32, 20, 10 }, parts = {
 	{ name = "BarrancoIpezal", center = { 0, 10, 1 }, size = { 32, 20, 10 } },
@@ -195,11 +204,17 @@ local Props: { [string]: Prop } = {
 	SerraIpezal = { size = { 76, 76, 68 }, parts = {
 	{ name = "SerraIpezal", center = { -2, 38, 2 }, size = { 76, 76, 68 } },
 } },
+	Serra2Ipezal = { size = { 76, 76, 72 }, parts = {
+	{ name = "Serra2Ipezal", center = { -2, 38, 0 }, size = { 76, 76, 72 } },
+} },
 	RioIpezal = { size = { 14, 2, 32 }, parts = {
 	{ name = "RioIpezal", center = { 1, 1, 0 }, size = { 14, 2, 32 } },
 } },
-	ChaoCaatinga = { size = { 32, 2, 32 }, parts = {
-	{ name = "ChaoCaatinga", center = { 0, 1, 0 }, size = { 32, 2, 32 } },
+	ChaoCaatinga = { size = { 32, 0, 32 }, parts = {
+	{ name = "ChaoCaatinga", center = { 0, 2, 0 }, size = { 32, 0, 32 } },
+} },
+	ChaoLongeCaatinga = { size = { 32, 0, 32 }, parts = {
+	{ name = "ChaoLongeCaatinga", center = { 0, 4, 0 }, size = { 32, 0, 32 } },
 } },
 	BarrancoCaatinga = { size = { 32, 20, 10 }, parts = {
 	{ name = "BarrancoCaatinga", center = { 0, 10, 1 }, size = { 32, 20, 10 } },
@@ -210,11 +225,17 @@ local Props: { [string]: Prop } = {
 	SerraCaatinga = { size = { 76, 76, 68 }, parts = {
 	{ name = "SerraCaatinga", center = { -2, 38, 2 }, size = { 76, 76, 68 } },
 } },
+	Serra2Caatinga = { size = { 76, 76, 72 }, parts = {
+	{ name = "Serra2Caatinga", center = { -2, 38, 0 }, size = { 76, 76, 72 } },
+} },
 	RioCaatinga = { size = { 14, 2, 32 }, parts = {
 	{ name = "RioCaatinga", center = { 1, 1, 0 }, size = { 14, 2, 32 } },
 } },
-	ChaoPantanal = { size = { 32, 2, 32 }, parts = {
-	{ name = "ChaoPantanal", center = { 0, 1, 0 }, size = { 32, 2, 32 } },
+	ChaoPantanal = { size = { 32, 0, 32 }, parts = {
+	{ name = "ChaoPantanal", center = { 0, 2, 0 }, size = { 32, 0, 32 } },
+} },
+	ChaoLongePantanal = { size = { 32, 0, 32 }, parts = {
+	{ name = "ChaoLongePantanal", center = { 0, 4, 0 }, size = { 32, 0, 32 } },
 } },
 	BarrancoPantanal = { size = { 32, 20, 10 }, parts = {
 	{ name = "BarrancoPantanal", center = { 0, 10, 1 }, size = { 32, 20, 10 } },
@@ -225,11 +246,17 @@ local Props: { [string]: Prop } = {
 	SerraPantanal = { size = { 76, 76, 68 }, parts = {
 	{ name = "SerraPantanal", center = { -2, 38, 2 }, size = { 76, 76, 68 } },
 } },
+	Serra2Pantanal = { size = { 76, 76, 72 }, parts = {
+	{ name = "Serra2Pantanal", center = { -2, 38, 0 }, size = { 76, 76, 72 } },
+} },
 	RioPantanal = { size = { 14, 2, 32 }, parts = {
 	{ name = "RioPantanal", center = { 1, 1, 0 }, size = { 14, 2, 32 } },
 } },
-	ChaoChapada = { size = { 32, 2, 32 }, parts = {
-	{ name = "ChaoChapada", center = { 0, 1, 0 }, size = { 32, 2, 32 } },
+	ChaoChapada = { size = { 32, 0, 32 }, parts = {
+	{ name = "ChaoChapada", center = { 0, 2, 0 }, size = { 32, 0, 32 } },
+} },
+	ChaoLongeChapada = { size = { 32, 0, 32 }, parts = {
+	{ name = "ChaoLongeChapada", center = { 0, 4, 0 }, size = { 32, 0, 32 } },
 } },
 	BarrancoChapada = { size = { 32, 20, 10 }, parts = {
 	{ name = "BarrancoChapada", center = { 0, 10, 1 }, size = { 32, 20, 10 } },
@@ -240,11 +267,17 @@ local Props: { [string]: Prop } = {
 	SerraChapada = { size = { 76, 60, 68 }, parts = {
 	{ name = "SerraChapada", center = { -2, 30, 2 }, size = { 76, 60, 68 } },
 } },
+	Serra2Chapada = { size = { 76, 60, 72 }, parts = {
+	{ name = "Serra2Chapada", center = { -2, 30, 0 }, size = { 76, 60, 72 } },
+} },
 	RioChapada = { size = { 14, 2, 32 }, parts = {
 	{ name = "RioChapada", center = { 1, 1, 0 }, size = { 14, 2, 32 } },
 } },
-	ChaoNoturna = { size = { 32, 2, 32 }, parts = {
-	{ name = "ChaoNoturna", center = { 0, 1, 0 }, size = { 32, 2, 32 } },
+	ChaoNoturna = { size = { 32, 0, 32 }, parts = {
+	{ name = "ChaoNoturna", center = { 0, 2, 0 }, size = { 32, 0, 32 } },
+} },
+	ChaoLongeNoturna = { size = { 32, 0, 32 }, parts = {
+	{ name = "ChaoLongeNoturna", center = { 0, 4, 0 }, size = { 32, 0, 32 } },
 } },
 	BarrancoNoturna = { size = { 32, 20, 10 }, parts = {
 	{ name = "BarrancoNoturna", center = { 0, 10, 1 }, size = { 32, 20, 10 } },
@@ -255,8 +288,51 @@ local Props: { [string]: Prop } = {
 	SerraNoturna = { size = { 76, 76, 68 }, parts = {
 	{ name = "SerraNoturna", center = { -2, 38, 2 }, size = { 76, 76, 68 } },
 } },
+	Serra2Noturna = { size = { 76, 76, 72 }, parts = {
+	{ name = "Serra2Noturna", center = { -2, 38, 0 }, size = { 76, 76, 72 } },
+} },
 	RioNoturna = { size = { 14, 2, 32 }, parts = {
 	{ name = "RioNoturna", center = { 1, 1, 0 }, size = { 14, 2, 32 } },
+} },
+	UmbrellaLonge = { size = { 16, 18, 16 }, parts = {
+	{ name = "UmbrellaLonge", center = { 0, 9, 0 }, size = { 16, 18, 16 } },
+} },
+	EmbaubaLonge = { size = { 12, 20, 12 }, parts = {
+	{ name = "EmbaubaLonge", center = { 0, 10, 0 }, size = { 12, 20, 12 } },
+} },
+	IpeAmareloLonge = { size = { 16, 18, 16 }, parts = {
+	{ name = "IpeAmareloLonge", center = { 0, 9, 0 }, size = { 16, 18, 16 } },
+} },
+	IpeRosaLonge = { size = { 16, 18, 16 }, parts = {
+	{ name = "IpeRosaLonge", center = { 0, 9, 0 }, size = { 16, 18, 16 } },
+} },
+	IpeRoxoLonge = { size = { 16, 18, 14 }, parts = {
+	{ name = "IpeRoxoLonge", center = { 0, 9, 1 }, size = { 16, 18, 14 } },
+} },
+	MangueiraLonge = { size = { 16, 16, 12 }, parts = {
+	{ name = "MangueiraLonge", center = { 0, 8, 0 }, size = { 16, 16, 12 } },
+} },
+	BuritiLonge = { size = { 18, 22, 18 }, parts = {
+	{ name = "BuritiLonge", center = { 3, 9, -1 }, size = { 18, 22, 18 } },
+} },
+	AraucariaLonge = { size = { 16, 24, 16 }, parts = {
+	{ name = "AraucariaLonge", center = { 0, 12, 0 }, size = { 16, 24, 16 } },
+} },
+	CogumelaoLonge = { size = { 12, 18, 12 }, parts = {
+	{ name = "CogumelaoLonge", center = { 0, 7, 0 }, size = { 12, 18, 12 } },
+	{ name = "CogumelaoLonge_Neon1", center = { 0, 11, 0 }, size = { 12, 2, 12 }, neon = "#39e6ff" },
+	{ name = "CogumelaoLonge_Neon2", center = { 0, 14, 0 }, size = { 12, 4, 12 }, neon = "#ff5ce1" },
+} },
+	CogumelaoRosaLonge = { size = { 12, 18, 12 }, parts = {
+	{ name = "CogumelaoRosaLonge", center = { 0, 7, 0 }, size = { 12, 18, 12 } },
+	{ name = "CogumelaoRosaLonge_Neon1", center = { 0, 11, 0 }, size = { 12, 2, 12 }, neon = "#ff5ce1" },
+	{ name = "CogumelaoRosaLonge_Neon2", center = { 0, 14, 0 }, size = { 12, 4, 12 }, neon = "#39e6ff" },
+} },
+	ArbustoLonge = { size = { 10, 4, 6 }, parts = {
+	{ name = "ArbustoLonge", center = { 1, 2, 1 }, size = { 10, 4, 6 } },
+} },
+	ArbustoRoxoLonge = { size = { 10, 4, 8 }, parts = {
+	{ name = "ArbustoRoxoLonge", center = { 1, 2, 0 }, size = { 10, 4, 8 } },
 } },
 }
 return Props

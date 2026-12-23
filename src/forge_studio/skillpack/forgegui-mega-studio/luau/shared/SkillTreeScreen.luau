@@ -17,13 +17,19 @@ type Cell = { root: Box, fill: any, ring: any, glow: any, count: TextLabel, pric
 local HEX = 112 -- height of a cell in design pixels
 local STEP = HEX * 0.93
 local FIELD = 1600 -- the canvas is a square of this size
-local MIN_ZOOM, MAX_ZOOM = 0.5, 1.8
+local MIN_ZOOM, MAX_ZOOM = 0.5, 2.4
 local FOLLOW = 14 -- how fast the view catches up
 local DRAG_START = 8 -- pixels before a touch becomes a drag
 local BLUR = 20
-local CENTER = 0.42 -- the tree sits a little to the left, leaving room for the card
+local CENTER, PHONE_CENTER = 0.42, 0.3 -- the tree sits a little to the left, leaving room for the card
+local PHONE_MONEY = 72 -- pixels between the money and the right side, room for the X
+local PHONE_ZOOM, PHONE_CARD = 1.55, 1.5 -- on a phone: fewer cells, bigger, with only icon and level; the card tells the rest
 
 local SkillTreeScreen = {}
+
+function SkillTreeScreen.startZoom(): number
+	return if Ui.compact() then PHONE_ZOOM else 1
+end
 
 local function spot(q: number, r: number): (number, number) -- pointy-top hexagons
 	return FIELD / 2 + STEP * 0.8660 * (q + r / 2), FIELD / 2 + STEP * 0.75 * r
@@ -42,6 +48,8 @@ end
 function SkillTreeScreen.open(parent: Instance, themeName: string, source: Source): () -> ()
 	local theme = Themes[themeName]
 	local gui = Ui.screen(parent, "ForgeTree", 20)
+	local phone = Ui.compact()
+	local center = if phone then PHONE_CENTER else CENTER
 	gui.IgnoreGuiInset = true
 	local levels, money = source.levels, source.money
 	local closed, busy = false, false
@@ -54,7 +62,7 @@ function SkillTreeScreen.open(parent: Instance, themeName: string, source: Sourc
 
 	local field: Box = Ui.dock(gui, "Field", 0.5, 0.5, FIELD, FIELD)
 	field.gui.ZIndex = 2
-	field.gui.Position = UDim2.fromScale(CENTER, 0.5)
+	field.gui.Position = UDim2.fromScale(center, 0.5)
 	local fieldAspect = field.gui:FindFirstChildOfClass("UIAspectRatioConstraint")
 	fieldAspect.AspectType = Enum.AspectType.ScaleWithParentSize -- wider than the screen on purpose
 	local zoomScale = Ui.make("UIScale", field.gui, { Scale = 0.6 })
@@ -69,8 +77,8 @@ function SkillTreeScreen.open(parent: Instance, themeName: string, source: Sourc
 	Ui.icon(hub, Config.hub, HEX * 0.54, HEX * 0.5, HEX * 0.7, { ZIndex = 7 })
 
 	-- information card
-	local tip = Ui.dock(gui, "Tip", 1, 1, 500, 204, 26)
-	tip.gui.Position = UDim2.new(1, -26, 1, -96)
+	local tip = Ui.dock(gui, "Tip", 1, 1, 500, 204, 26, if phone then PHONE_CARD else 1)
+	tip.gui.Position = if phone then UDim2.new(1, -8, 1, -8) else UDim2.new(1, -26, 1, -96)
 	tip.gui.Visible = false
 	tip.gui.ZIndex = 8
 	local sheet = Ui.row(tip, theme, 0, 0, 500, 204)
@@ -84,13 +92,23 @@ function SkillTreeScreen.open(parent: Instance, themeName: string, source: Sourc
 	local tipNow = Ui.text(sheet, theme, "", 206, 108, 280, 22, plain)
 	local tipNext = Ui.text(sheet, theme, "", 206, 135, 280, 22, plain)
 	local tipCost = Ui.text(sheet, theme, "", 206, 163, 280, 24, plain)
+	local buy: (id: string) -> ()
+	local buyFace, buyLabel = Ui.action(sheet, theme, "Green", 206, 158, 280, 40, "0", nil, function()
+		if chosen then
+			buy(chosen)
+		end
+	end)
 
-	local bottom = Ui.dock(gui, "Money", 0, 1, 330, 60, 22)
+	local bottom = Ui.dock(gui, "Money", if phone then 1 else 0, if phone then 0 else 1, 330, 60, if phone then 12 else 22, if phone then PHONE_CARD else 1)
+	if phone then -- the corner of the thumb belongs to the tree
+		bottom.gui.Position = UDim2.new(1, -PHONE_MONEY, 0, 12)
+	end
 	bottom.gui.ZIndex = 8
 	Ui.icon(bottom, "Cash", 32, 30, 62)
 	local moneyText = Ui.text(bottom, theme, Ui.short(money), 72, 9, 240, 42, { align = "left", raw = true, line = 3 })
 	local hint = Ui.dock(gui, "Hint", 0.5, 1, 700, 24, 16)
 	hint.gui.ZIndex = 8
+	hint.gui.Visible = not phone -- the fingers find out by themselves, and the space is for the tree
 	Ui.text(hint, theme, Strings.TreeHint, 0, 0, 700, 22, { line = 2, raw = true })
 
 	local cells: { [string]: Cell } = {}
@@ -116,13 +134,15 @@ function SkillTreeScreen.open(parent: Instance, themeName: string, source: Sourc
 		tipNow.Text = Strings.Now .. (if level == 0 then Strings.NotLearned else describe(id, level))
 		tipNext.Text = if level >= skill.max then Strings.Max else Strings.Next .. describe(id, level + 1)
 		tipNext.TextColor3 = theme.words.good
+		buyFace.root.gui.Visible = open and level < skill.max
 		if not open then
 			tipCost.Text, tipCost.TextColor3 = string.format(Strings.Needs, Strings.Skills[skill.parent :: string][1], Config.unlockAt), theme.words.warn
 		elseif level >= skill.max then
 			tipCost.Text = ""
 		else
 			local price = Logic.price(id, level)
-			tipCost.Text, tipCost.TextColor3 = Strings.Cost .. Ui.short(price), if money >= price then theme.words.main else Color3.fromHex("#ff6a6a")
+			tipCost.Text, buyLabel.Text = "", Strings.Cost .. Ui.short(price)
+			buyFace.paint(if money >= price then "Green" else "Grey")
 		end
 	end
 	local function refresh()
@@ -146,7 +166,7 @@ function SkillTreeScreen.open(parent: Instance, themeName: string, source: Sourc
 			cell.price.TextColor3 = if open and money >= Logic.price(id, level) then Color3.fromHex("#b6ff8a") else Color3.fromHex("#ffc2c2")
 		end
 	end
-	local function buy(id: string)
+	function buy(id: string)
 		if busy or closed then
 			return
 		end
@@ -172,7 +192,7 @@ function SkillTreeScreen.open(parent: Instance, themeName: string, source: Sourc
 	end
 
 	-- view: pan and zoom ease towards their goals
-	local pan, panGoal, zoomGoal = Vector2.zero, Vector2.zero, 1
+	local pan, panGoal, zoomGoal = Vector2.zero, Vector2.zero, SkillTreeScreen.startZoom()
 	local dragFrom: Vector2?, panFrom = nil, Vector2.zero
 	local dragged = false
 	local function clampPan(value: Vector2): Vector2
@@ -183,10 +203,13 @@ function SkillTreeScreen.open(parent: Instance, themeName: string, source: Sourc
 		local x, y = spot(skill.q, skill.r)
 		local color = Config.paths[skill.path]
 		local root, fill, ring, glow = hexagon(field, theme, x, y, HEX, color)
-		Ui.icon(root, skill.icon, HEX / 2, HEX * 0.44, HEX * 0.46, { ZIndex = 7 })
-		Ui.text(root, theme, Strings.Skills[id][1], HEX * 0.1, HEX * 0.655, HEX * 0.8, HEX * 0.115, { line = 2, z = 9 })
-		local count = Ui.text(root, theme, "", HEX * 0.25, HEX * 0.105, HEX * 0.5, HEX * 0.115, { line = 2, z = 9, raw = true })
+		Ui.icon(root, skill.icon, HEX / 2, HEX * 0.44, HEX * (if phone then 0.52 else 0.46), { ZIndex = 7 })
+		local count = Ui.text(root, theme, "", HEX * 0.25, HEX * (if phone then 0.7 else 0.105), HEX * 0.5, HEX * (if phone then 0.18 else 0.115), { line = 2, z = 9, raw = true })
 		local price = Ui.text(root, theme, "", HEX * 0.25, HEX * 0.775, HEX * 0.5, HEX * 0.115, { line = 2, z = 9, raw = true })
+		price.Visible = not phone
+		if not phone then
+			Ui.text(root, theme, Strings.Skills[id][1], HEX * 0.1, HEX * 0.655, HEX * 0.8, HEX * 0.115, { line = 2, z = 9 })
+		end
 		local lock = Ui.icon(root, "Lock", HEX / 2, HEX * 0.44, HEX * 0.3, { ZIndex = 10 })
 		local cell: Cell = { root = root, fill = fill, ring = ring, glow = glow, count = count, price = price, lock = lock, scale = Ui.scaleOf(root.gui), color = color }
 		cells[id] = cell
@@ -253,7 +276,7 @@ function SkillTreeScreen.open(parent: Instance, themeName: string, source: Sourc
 		local k = 1 - math.exp(-dt * FOLLOW)
 		pan = pan:Lerp(panGoal, k)
 		zoomScale.Scale += (zoomGoal - zoomScale.Scale) * k
-		field.gui.Position = UDim2.new(CENTER, pan.X, 0.5, pan.Y)
+		field.gui.Position = UDim2.new(center, pan.X, 0.5, pan.Y)
 	end))
 
 	local function close()
@@ -271,7 +294,7 @@ function SkillTreeScreen.open(parent: Instance, themeName: string, source: Sourc
 			gui:Destroy()
 		end)
 	end
-	local corner = Ui.dock(gui, "Close", 1, 0, 58, 58, 16)
+	local corner = Ui.dock(gui, "Close", 1, 0, 58, 58, 16, if phone then 1.3 else 1)
 	corner.gui.ZIndex = 8
 	local x = Ui.face(corner, theme, "Red", 0, 0, 58, 58)
 	Ui.text(x.root, theme, Strings.Close, 14, 9, 30, 32, { z = 8, color = Ui.WHITE })

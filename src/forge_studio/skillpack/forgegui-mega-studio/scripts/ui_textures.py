@@ -234,13 +234,68 @@ def spider(w=128, h=128):
     return im.resize((w, h), Image.LANCZOS)
 
 
+def egg_outline(size):
+    """Half width of the egg at each height: narrow top, heavy bottom."""
+    y = np.linspace(-1, 1, size)
+    return .40 * np.sqrt(np.clip(1 - y * y, 0, 1)) * (1 + .17 * y)
+
+
+def egg(size=512):
+    """Egg for the hatching screen: cream shell, green spots, light from the left, ink and white rim."""
+    k = 2
+    n = size * k
+    im = Image.new("L", (n, n))
+    half, pad = egg_outline(int(n * .92)), int(n * .04)
+    d = ImageDraw.Draw(im)
+    for i, h in enumerate(half):
+        d.line([(n / 2 - h * n, pad + i), (n / 2 + h * n, pad + i)], fill=255)
+    solid = np.asarray(im) / 255.
+    x, y = grid(n, n)
+    u, v = x / n * 2 - 1, y / n * 2 - 1
+    far = np.hypot(u + .22, v + .30)
+    dim = (.45 * np.clip((far - .55) / .75, 0, 1) + .55 * np.clip((far - .86) * 14, 0, 1))[..., None]        # soft shade plus one painted step
+    shell = np.array((1, .965, .87)) * (1 - dim) + np.array((.93, .74, .60)) * dim
+    spots = np.zeros_like(u)
+    for cx, cy, r in ((-.52, -.06, .13), (.22, -.52, .12), (.36, .02, .19), (-.12, .20, .13), (-.46, .36, .17), (.18, .55, .20), (.02, -.14, .07), (.52, .42, .10), (-.05, -.74, .08)):
+        spots = np.maximum(spots, np.clip((r - np.hypot((u - cx) / (1 - .35 * abs(cx)), v - cy)) * n / 6, 0, 1))
+    green = np.array((.52, .90, .28)) * (1 - dim) + np.array((.20, .62, .30)) * dim
+    color = shell * (1 - spots[..., None]) + green * spots[..., None]
+    tilt = .5
+    gx, gy = (u + .42) * math.cos(tilt) + (v + .42) * math.sin(tilt), -(u + .42) * math.sin(tilt) + (v + .42) * math.cos(tilt)
+    gleam = np.clip((1 - np.hypot(gx / .085, gy / .22)) * 14, 0, 1)[..., None] * .85
+    color = np.clip(color * (1 - gleam) + gleam, 0, 1)
+    body = Image.fromarray((np.dstack([color, solid]) * 255).astype(np.uint8), "RGBA").resize((size, size), Image.LANCZOS)
+    alpha = body.getchannel("A")
+    out = Image.new("RGBA", (size, size))
+    for times, ink in ((3, (255, 255, 255, 255)), (2, (24, 14, 34, 255))):
+        wide = alpha
+        for _ in range(times):
+            wide = wide.filter(ImageFilter.MaxFilter(9))
+        out.paste(Image.new("RGBA", (size, size), ink), (0, 0), wide.filter(ImageFilter.GaussianBlur(1)))
+    out.paste(body, (0, 0), alpha)
+    return out
+
+
+def crack(size=512):
+    """Broken line that crosses the egg, with small branches; the light of the rarity shows through it."""
+    k = 2
+    im = Image.new("L", (size * k, size * k))
+    d = ImageDraw.Draw(im)
+    P = [(.135, .55), (.21, .49), (.27, .58), (.35, .47), (.42, .57), (.50, .46), (.57, .57), (.65, .48), (.72, .59), (.79, .50), (.865, .56)]
+    at = lambda p: (p[0] * size * k, p[1] * size * k)
+    d.line([at(p) for p in P], fill=255, width=int(size * k * .021), joint="curve")
+    for a, b, c in ((2, (.25, .67), (.29, .74)), (3, (.33, .38), (.38, .31)), (5, (.52, .36), (.47, .28)), (6, (.59, .68), (.54, .76)), (8, (.70, .69), (.74, .75)), (7, (.68, .39), (.64, .33))):
+        d.line([at(P[a]), at(b), at(c)], fill=255, width=int(size * k * .012), joint="curve")
+    return rgba((1, 1, 1), np.asarray(im.resize((size, size), Image.LANCZOS)) / 255.)
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
     folder = sys.argv[1]
     os.makedirs(folder, exist_ok=True)
     out = dict(studs=studs(), studs_panel=studs(22, 4, True), rays=rays(), glow=glow(), snow=snow(), candy=stripes(), planks=planks(), torn=ragged(), tape=ragged(192, 64, 6, 8, .06),
-               chamfer=chamfer(), paper=paper(), garland=leaves(), slant=slant(), arcs=arcs(), halftone=halftone(), bat=bat(), spider=spider(), **hexes())
+               chamfer=chamfer(), paper=paper(), garland=leaves(), slant=slant(), arcs=arcs(), halftone=halftone(), bat=bat(), spider=spider(), egg=egg(), crack=crack(), **hexes())
     for n, im in out.items():
         im.save(os.path.join(folder, n + ".png"))
     print(len(out), "textures ->", folder)

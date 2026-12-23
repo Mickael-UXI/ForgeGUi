@@ -17,6 +17,26 @@ def dice(x, y, z, seed=0):
     return ((h ^ h >> 16) & 0xffff) / 65535
 
 
+def _touching(cells):
+    """The cells in groups that share faces, each group sorted."""
+    left, groups = set(cells), []
+    while left:
+        group, waiting = [], [min(left)]
+        left.discard(waiting[0])
+        while waiting:
+            x, y, z = p = waiting.pop()
+            group.append(p)
+            near = {(x + 1, y, z), (x - 1, y, z), (x, y + 1, z), (x, y - 1, z), (x, y, z + 1), (x, y, z - 1)} & left
+            left -= near
+            waiting += near
+        groups.append(sorted(group))
+    return groups
+
+
+def _most(looks):
+    return max(sorted(set(looks)), key=looks.count)
+
+
 class Vox:
     def __init__(self, cell=1., studs=1, seed=0):
         """cell: studs per voxel. studs: bumps per side of a face; use 2 with cell 2 so every bump of the map has one size."""
@@ -79,13 +99,151 @@ class Vox:
             self.d[i + x, j + y, k + z] = v
         return self
 
+    def coarse(self, n=2):
+        """Same shape with cells n times larger, for things seen from far: about n * n fewer triangles, studs of the same size."""
+        groups = {}
+        for (x, y, z), look in self.d.items():
+            groups.setdefault((math.floor(x / n), y // n, math.floor(z / n)), []).append(look)
+        out = Vox(self.cell * n, self.studs * n, self.seed)
+        layers = {}
+        for p, looks in groups.items():
+            if len(looks) * 3 >= n ** 3 or p[1] == 0:
+                out.d[p] = _most(looks)
+            else:
+                layers.setdefault(p[1], set()).add(p)
+        for _, thin in sorted(layers.items()):    # a trunk or a branch must not vanish: of each thin spot one cell stays, on top of what is below
+            for spot in _touching(thin):
+                if not any((x + i, y, z + k) in out.d for x, y, z in spot for i, k in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                    p = min(spot, key=lambda q: ((q[0], q[1] - 1, q[2]) not in out.d, -len(groups[q]), q))
+                    out.d[p] = _most(groups[p])
+        return out._held(groups)._filled()
+
+    def _held(self, groups):
+        """What stood on something still does: a spot that lost all that was below it gets one cell of it back."""
+        for y in range(max((p[1] for p in self.d), default=0), 0, -1):
+            for spot in _touching(p for p in self.d if p[1] == y):
+                below = [(x, y - 1, z) for x, _, z in spot]
+                lost = [q for q in below if q in groups]
+                if lost and not any(q in self.d for q in below):
+                    q = min(lost, key=lambda q: (-len(groups[q]), q))
+                    self.d[q] = _most(groups[q])
+        return self
+
+    def _filled(self):
+        """Where empty cells around a point do not touch, the skin would pinch itself there. The smaller hole is closed."""
+        waiting = {(x + i, y + j, z + k) for x, y, z in self.d for i in (0, 1) for j in (0, 1) for k in (0, 1)}
+        while waiting:
+            px, py, pz = point = min(waiting)
+            waiting.discard(point)
+            around = {(px - i, py - j, pz - k) for i in (0, 1) for j in (0, 1) for k in (0, 1)}
+            full = _touching(around & self.d.keys())
+            for solid in full:
+                holes = _touching(around - set(solid))
+                if len(holes) > 1:
+                    near = min(solid)
+                    for q in min(holes, key=lambda h: (len(h), h)):
+                        self.d[q] = self.d[near]
+                        waiting |= {(q[0] + i, q[1] + j, q[2] + k) for i in (0, 1) for j in (0, 1) for k in (0, 1)}
+                    break
+        return self
+
     def recolor(self, fn):
         """fn(x, y, z, color) -> color, for spots, stripes and gradients on what is already there."""
         for p, (c, k) in list(self.d.items()):
             self.d[p] = (fn(*p, c), k)
         return self
 
+    def pillow(self, x, y, z, w, h, d, color, step=1, kind="stud"):
+        """Box with stepped edges, the body of every block pet. step: how many cells are taken from each edge."""
+        for i in range(w):
+            for j in range(h):
+                for k in range(d):
+                    a, b, c = sorted((min(i, w - 1 - i), min(j, h - 1 - j), min(k, d - 1 - k)))[:3]
+                    if a + b >= step:
+                        self.put(x + i, y + j, z + k, color, kind)
+        return self
+
     # -------------------------------------------------------- surface
+
+    def smooth_mesh(self, bump=.4, every=4, size=2, keep=lambda x, y, z, n: True, ao=1., tones=.05) -> Mesh:
+        """Flat faces joined into big rectangles, with few raised studs of size x size cells: the look of a sculpted block pet.
+        bump: height of a stud in cells, 0 for none. keep(x, y, z, normal): False where no stud may sit, as on the face."""
+        grid = {}                                  # (axis, sign, layer) -> {(u, w): (color, kind)}
+        for (x, y, z), (color, kind) in self.d.items():
+            base = rgb(color)
+            for n, u, w in DIRS:
+                if (x + n[0], y + n[1], z + n[2]) in self.d:
+                    continue
+                shade = 1.
+                if kind != "glow" and ao:
+                    q = (x + n[0], y + n[1], z + n[2])
+                    near = sum((q[0] + u[0] * a + w[0] * b, q[1] + u[1] * a + w[1] * b, q[2] + u[2] * a + w[2] * b) in self.d for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b)
+                    shade -= ao * (.10 * (near >= 2) + .08 * (near >= 5))
+                if tones and kind != "glow":       # soft patches of 4 cells, never noise per cell
+                    shade += tones * (round(dice(x // 4, y // 4, z // 4, self.seed + 5) * 2) - 1)
+                axis = abs(n[1]) + 2 * abs(n[2])
+                p = (x, y, z)
+                a, b = [i for i in range(3) if i != axis]
+                grid.setdefault((axis, sum(n), p[axis]), {})[p[a], p[b]] = (tuple(np.round(np.clip(base * shade, 0, 1), 4)), "glow" if kind == "glow" else "plain")
+        v, f, c, kinds = [], [], [], []
+
+        def quad(axis, sign, at, a0, b0, a1, b1, look, lift=0.):
+            a, b = [i for i in range(3) if i != axis]
+            P = []
+            for s, t in ((a0, b0), (a1, b0), (a1, b1), (a0, b1)):
+                q = [0., 0., 0.]
+                q[axis], q[a], q[b] = at + (sign > 0) + sign * lift, s, t
+                P.append(q)
+            flip = (sign > 0) == (axis == 1)
+            f.append(tuple(range(len(v), len(v) + 4))[::-1 if flip else 1])
+            v.extend(P); c.append(look[0]); kinds.append(look[1])
+
+        for (axis, sign, at), cells in grid.items():
+            normal = tuple(sign if i == axis else 0 for i in range(3))
+            a, b = [i for i in range(3) if i != axis]
+            left = dict(cells)
+            while left:
+                (s, t) = min(left)
+                look = left[s, t]
+                w = 1
+                while left.get((s, t + w)) == look:
+                    w += 1
+                h = 1
+                while all(left.get((s + h, t + k)) == look for k in range(w)):
+                    h += 1
+                for i in range(h):
+                    for k in range(w):
+                        del left[s + i, t + k]
+                quad(axis, sign, at, s, t, s + h, t + w, look)
+            if not bump:
+                continue
+            for (s, t), look in cells.items():
+                if look[1] == "glow" or (s - 1) % every or (t - 1) % every:
+                    continue
+                spot = [(s + i, t + k) for i in range(size) for k in range(size)]
+                if any(q not in cells or cells[q][1] == "glow" or np.abs(np.subtract(cells[q][0], look[0])).max() > .12 for q in spot):
+                    continue
+                p = [0, 0, 0]
+                p[axis], p[a], p[b] = at, s, t
+                if not keep(*p, normal):
+                    continue
+                m = .12
+                a0, b0, a1, b1 = s + m, t + m, s + size - m, t + size - m
+                quad(axis, sign, at, a0, b0, a1, b1, (tuple(np.clip(np.array(look[0]) * 1.1, 0, 1)), "plain"), bump)
+                dark = (tuple(np.array(look[0]) * .78), "plain")
+                corner = [(a0, b0), (a1, b0), (a1, b1), (a0, b1)]
+                for (s0, t0), (s1, t1) in zip(corner, corner[1:] + corner[:1]):
+                    P = []
+                    for (i, k), e in (((s0, t0), 0), ((s1, t1), 0), ((s1, t1), bump), ((s0, t0), bump)):
+                        q = [0., 0., 0.]
+                        q[axis], q[a], q[b] = at + (sign > 0) + sign * e, i, k
+                        P.append(q)
+                    flip = (sign > 0) == (axis == 1)
+                    f.append(tuple(range(len(v), len(v) + 4))[::-1 if flip else 1])
+                    v.extend(P); c.append(dark[0]); kinds.append("plain")
+        m = Mesh(np.array(v, float) * self.cell if v else (), f)
+        m.c, m.k, m.uv = np.array(c) if c else np.zeros((0, 3)), kinds, [((0, 0), (1, 0), (1, 1), (0, 1))] * len(f)
+        return m
 
     def mesh(self, skip=(), jitter=.14, ao=1.) -> Mesh:
         """Only visible faces. skip: directions never seen, as '-y' for things that lie on the ground. Corners get darker, some cells lighter."""

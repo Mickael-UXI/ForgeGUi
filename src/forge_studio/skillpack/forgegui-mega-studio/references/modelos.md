@@ -27,9 +27,9 @@ Abra o exemplo, copie o arquivo e mude a forma. `molde.py` tem 40 linhas e ensin
 | Muitas cabeças | `teju_jagua.py` | cabeça feita uma vez e repetida, `anims.chain` |
 | Tentáculos, raízes, polvo | `raizame.py` | corrente de 3 peças por membro |
 | Criatura elegante para invocar | `boi_bumba.py` | liso, bordado em neon, saia que balança |
-| Pet em blocos | `lobo_guara.py`, `tatu_bola.py`, `arara.py` | `Vox`, `face()` |
+| Pet em blocos | `lobo_guara.py` e mais cinco, [tabela](#pet-em-blocos) | `Vox.pillow`, `smooth_mesh`, `blockpet` |
 | Herói de cordel, traço de quadrinho | `cordel.py` | `toon=True`, `dummy()` |
-| Criatura do tamanho de uma ilha | `ilha_jacare.py` | mapa como peças do rig |
+| Criatura do tamanho de uma ilha | `ilha_jacare.py` (ver com `--look storm --wide --yaw 38 --zoom 1.9 --target=6,13,-22`; de longe a névoa engole) | mapa como peças do rig |
 | Roupa para R6 | `vaqueiro.py` | cascas por membro, dobras, cadarço |
 
 Contorno (`outline`) é usado na prévia. No jogo ele vem de um `Highlight` com `FillTransparency = 1`; o motor limita quantos aparecem ao mesmo tempo, então reserve para chefe e pet perto da câmera.
@@ -80,15 +80,35 @@ Orçamento: pet 3 a 7 mil triângulos, chefe 8 a 25 mil, no máximo 20 mil por p
 
 ## Pet em blocos
 
-`Vox(cell)` pinta células; cada célula vira um stud.
+O que separa um pet de blocos bom de um amontoado de cubos, medido em pacotes de referência: célula **pequena** (.17 stud, uns 30 de altura), faces **lisas** em grandes áreas da mesma cor, **poucos** studs em relevo, quinas em degrau e rosto pintado no plano da cabeça. Um stud em cada célula vira ruído e some no celular.
 
 ```python
-v = Vox(.28).ball((0, 13, .5), (3.6, 3.6, 6), ["#e8742c", "#dd6822"], power=4)   # lista de cores = variação por célula
-v.box(-2, 10, -5, 4, 3, 1, "#fff4e4")
-c.piece("Torso", (0, 3.6, .3), None, v.mesh())
+from forgekit import *
+from forgekit import blockpet as bp, anims
+
+v = Vox(bp.CELL)
+v.pillow(-7, 0, -5, 14, 12, 10, "#ef7f33")        # caixa com quinas em degrau: x, y, z, largura, altura, fundo
+bp.eyes(v, -6, 5, gap=4, iris="#8a4a22")          # z da frente do rosto, y do olho; íris pede moldura fechada
+bp.snout(v, -5, 0, 6, 4, 3, "#fff4e4")            # focinho com nariz e boca
+c.piece("Head", (0, 3.6, -.6), "Torso", v.smooth_mesh())
+...
+c.unstick().finish(floor=.86, top=1.05, grain=0)
 ```
 
-Largura par, centrada: de `-n` a `n-1`. O rosto vem de `face(v, z, y, gap)`: olho alto e escuro, um pixel branco no canto de cima, bochecha rosa um passo abaixo. O que dá graça é **um** exagero: perna, orelha, barriga. Num pacote de 20, varie postura (em pé, sentado, deitado, voando) antes de variar cor.
+- `smooth_mesh(bump, every, size, keep)` junta as faces da mesma cor e põe um relevo aqui e ali; `keep` protege rosto e barriga. Um pet fica em 2 a 5 mil triângulos.
+- `bp.ear(v, x, y, z, larguras)`, `bp.both(v, fn)` faz os dois lados, `bp.paw` põe dedos.
+- `c.unstick()` afasta por um fio as peças que dividem o mesmo plano, porque no jogo elas piscam. `forge.py` avisa quando sobra alguma (`flickers`).
+
+| Pet | Postura | Exagero |
+|---|---|---|
+| `lobo_guara.py` | em pé | pernas pretas compridas e orelhas |
+| `tatu_bola.py` | baixo, no chão | casco em faixas; vira bola em `Roll` |
+| `arara.py` | ereta, duas patas | bico e máscara branca; voa |
+| `mico_leao.py` | sentado | juba maior que o corpo, banana na mão |
+| `boto_rosa.py` | flutuando | chapéu de festa |
+| `tamandua.py` | andando | focinho em escada, cauda de leque, língua |
+
+Num pacote, varie **postura** antes de variar cor, e dê **um** exagero a cada um.
 
 ## Roupa R6
 
@@ -107,7 +127,8 @@ Ao receber uma prancha: anote os quadrados de cor com sua função, confira fren
 | Sintoma | Causa e saída |
 |---|---|
 | "Parece feito de caixas" | falta `fuse` e camada média |
-| Mancha preta na superfície | duas faces no mesmo plano: afaste 0,03 ou encolha a de dentro |
+| Mancha preta na prévia, superfície que pisca no jogo | duas faces no mesmo plano: `forge.py` diz quais peças; `c.unstick()` resolve |
+| Pet de blocos com cara de ruído | célula grande demais ou stud em toda face: célula .17 e `smooth_mesh` |
 | Olho flutua ou afunda | use `Skin(...).ray` ou `.outer` para achar o ponto |
 | Muitas peças Neon | tons próximos já se juntam; reduza os matizes |
 | Chapéu ou tampa vira cúpula | `lathe`, ou `tube` com `caps=(False, False)` |

@@ -131,6 +131,63 @@ class Creature:
     def tris(self):
         return sum(p.mesh.tris for p in self.pieces.values())
 
+    def flicker(self, least=.03):
+        """Flat faces of two pieces that share a plane and look the same way: they flicker in the game and render black.
+        -> [(piece, other, area, middle)], the largest first. Only at rest, and only faces parallel to the axes, which is where it happens in blocks."""
+        planes, floor = {}, self.bounds()[0][1]
+        for n, p in self.pieces.items():
+            if n in self.hidden:
+                continue
+            for q in p.mesh.f:
+                v = p.mesh.v[list(q)]
+                span = np.ptp(v, 0)
+                axis = int(span.argmin())
+                if len(q) != 4 or span[axis] > 1e-5:
+                    continue
+                turn = np.cross(v[1] - v[0], v[2] - v[0])[axis]
+                rest = [i for i in range(3) if i != axis]
+                if axis == 1 and turn < 0 and v[0, 1] < floor + .01:       # soles: nobody sees them
+                    continue
+                if abs(abs(turn) - span[rest[0]] * span[rest[1]]) > 1e-4:        # only rectangles
+                    continue
+                planes.setdefault((axis, turn > 0, round(v[0, axis] / .004)), {}).setdefault(n, []).append((*v[:, rest].min(0), *v[:, rest].max(0), v[0, axis]))
+        found = {}
+        for (axis, side, _), sides in planes.items():
+            names = list(sides)
+            for i, a in enumerate(names):
+                A = np.array(sides[a])
+                for b in names[i + 1:]:
+                    for r in np.array(sides[b]):
+                        lo, hi = np.maximum(A[:, :2], r[:2]), np.minimum(A[:, 2:4], r[2:4])
+                        area = np.prod(np.clip(hi - lo, 0, None), 1)
+                        k = int(area.argmax())
+                        if area.sum() > 1e-6:
+                            mid = np.insert((lo[k] + hi[k]) / 2, axis, r[4])
+                            if any(self._covers(n, mid, axis, 1 if side else -1) for n in self.pieces if n not in (a, b) and n not in self.hidden):
+                                continue
+                            old = found.get((a, b), (0, mid))
+                            found[a, b] = (old[0] + area.sum(), mid if area[k] > old[0] else old[1])
+        return sorted(((a, b, s, m) for (a, b), (s, m) in found.items() if s >= least), key=lambda x: -x[2])
+
+    def unstick(self, gap=.018):
+        """Shrink the smaller piece of each flickering pair by a hair, until no faces share a plane. Nobody notices .018 stud; everybody notices the flicker."""
+        for turn in range(8):
+            pairs, step = self.flicker(0), gap * (1 + .37 * (turn % 3))        # not always the same step, or the face lands on the next plane
+            if not pairs:
+                break
+            for n in {min(p[:2], key=lambda n: np.prod(np.ptp(self.pieces[n].mesh.v, 0))) for p in pairs}:
+                v = self.pieces[n].mesh.v
+                mid, size = (v.min(0) + v.max(0)) / 2, np.maximum(np.ptp(v, 0), step * 4)
+                self.pieces[n].mesh.v = mid + (v - mid) * (1 - 2 * step / size)
+        return self
+
+    def _covers(self, name, spot, axis, side):
+        """Is this spot, a little in front of the face, inside the box of another piece?"""
+        v = self.pieces[name].mesh.v
+        at = spot.copy()
+        at[axis] += side * .02
+        return bool(len(v) and (v.min(0) < at).all() and (v.max(0) > at).all())
+
     # ------------------------------------------------------------ posing
 
     def pose(self, anim=None, t=0.):

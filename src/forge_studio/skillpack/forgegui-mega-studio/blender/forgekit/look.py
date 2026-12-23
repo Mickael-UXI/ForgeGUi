@@ -207,8 +207,8 @@ def reset():
 
 LOOKS = {  # sky top, sky horizon, ground, ground line, sun, ambient, background flat color
     "studio": dict(top="#2f9ff5", low="#bfe6ff", ground="#8d8fb6", line="#7f81aa", sun=4.2, amb=1.15),
-    "pastel": dict(flat="#c9efcf", ground="#c9efcf", line=None, sun=4.0, amb=1.35),
-    "sheet": dict(flat="#d6d5d8", ground="#d6d5d8", line=None, sun=4.0, amb=1.35),
+    "pastel": dict(flat="#c9efcf", ground="#c9efcf", line=None, sun=3.5, amb=1.1, hot=1.75),
+    "sheet": dict(flat="#d6d5d8", ground="#d6d5d8", line=None, sun=3.6, amb=1.15, hot=1.75),
     "comic": dict(top="#e9c98a", low="#f6e6bd", ground="#cf9a5a", line=None, sun=3.4, amb=.25),
     "storm": dict(top="#55676b", low="#22333a", ground="#0c2329", line=None, sun=1.5, amb=.75, fog=("#1f343a", 95, 330), clouds=True, water=True, grade=(1.0, .9)),
     "proto": dict(top="#2f5fd0", low="#a9cdf5", ground="#15151c", line="#1f1f2a", sun=3.2, amb=.8),
@@ -374,7 +374,7 @@ def shoot(width=640, height=640, samples=24, bloom=.55):
     if s.get("backdrop"):
         rgb = rgb + to_linear(rgb_(s["backdrop"])).astype(np.float32) * (1 - a)
     if bloom:
-        hot = np.clip(rgb - 1.05, 0, 2.5)
+        hot = np.clip(rgb - k.get("hot", 1.05), 0, 2.5)      # white fur in the sun must not shine like neon
         small = hot[:height // 4 * 4, :width // 4 * 4].reshape(height // 4, 4, width // 4, 4, 3).mean((1, 3))
         glow = _blur(small, 3) * .6 + _blur(_blur(small, 8), 8) * .9
         rgb = rgb + np.repeat(np.repeat(glow, 4, 0), 4, 1)[:height, :width] * bloom if height % 4 == 0 and width % 4 == 0 else rgb

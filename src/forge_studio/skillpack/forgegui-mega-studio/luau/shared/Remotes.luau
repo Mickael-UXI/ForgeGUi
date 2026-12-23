@@ -7,6 +7,7 @@ local FOLDER = "ForgeRemotes"
 local NAMES: { [string]: string } = {
 	RewardStatus = "RemoteFunction", RewardClaim = "RemoteFunction",
 	SkillStatus = "RemoteFunction", SkillBuy = "RemoteFunction",
+	PetStatus = "RemoteFunction", PetChange = "RemoteFunction", EggHatch = "RemoteFunction",
 	SummonCast = "RemoteFunction", SummonShow = "RemoteEvent",
 }
 
@@ -31,6 +32,9 @@ return {
 	RewardClaim = folder:WaitForChild("RewardClaim") :: RemoteFunction,
 	SkillStatus = folder:WaitForChild("SkillStatus") :: RemoteFunction,
 	SkillBuy = folder:WaitForChild("SkillBuy") :: RemoteFunction,
+	PetStatus = folder:WaitForChild("PetStatus") :: RemoteFunction,
+	PetChange = folder:WaitForChild("PetChange") :: RemoteFunction,
+	EggHatch = folder:WaitForChild("EggHatch") :: RemoteFunction,
 	SummonCast = folder:WaitForChild("SummonCast") :: RemoteFunction,
 	SummonShow = folder:WaitForChild("SummonShow") :: RemoteEvent,
 }

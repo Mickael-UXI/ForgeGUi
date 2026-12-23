@@ -96,7 +96,7 @@ def build():
         "Scarf": {"rx": k((.3, 30, "outExpo"), (.76, 26, "outExpo"), (1.44, 44, "outExpo"), (D, 0)), "ry": k((.17, 30), (.36, -44, "outExpo"), (.82, 40, "outExpo"), (1.5, -40, "outExpo"), (D, 0))}, "Scarf2": {"ry": k((.17, 24), (.42, -50, "outExpo"), (.88, 46, "outExpo"), (1.56, -46, "outExpo"), (D, 0))},
         **{f"Ribbon{i}": {"rx": k((.17, -30), (.34 + .03 * i, 60, "outExpo"), (.8 + .03 * i, -40, "outExpo"), (1.48 + .03 * i, 70, "outExpo"), (D, 0))} for i in (1, 2, 3)}},
         False, {.17: "Windup1", .3: "Hit1", .62: "Windup2", .76: "Hit2", 1.32: "Windup3", 1.44: "Launch"})
-    return c
+    return c.unstick()
 
 
 def dummy():

@@ -9,6 +9,7 @@ Forge Studio MCP is MIT licensed. These files in the package come from others an
 | Archivo, variable font | `src/forge_studio/studio/web/fonts/` | SIL Open Font License 1.1, `OFL-Archivo.txt` |
 | Bungee, Cinzel, Creepster, Fredoka, Inter, Lilita One, Press Start 2P and Russo One, fonts for interfaces and pictures | `src/forge_studio/media/fonts/` | SIL Open Font License 1.1, one `-OFL.txt` beside each font. Interface files made with Forge carry a copy of both |
 | Bangers, Fredoka One, Luckiest Guy and Montserrat, fonts that a skill hands out | `src/forge_studio/skillpack/forgegui-mega-studio/assets/fonts/` | One `LICENSE-*.txt` for each font in that folder |
+| Anton, Bungee, Lilita One and Russo One, fonts that a skill hands out | `src/forge_studio/skillpack/roblox-trailer-studio/assets/kit/fonts/` | SIL Open Font License 1.1, one `OFL-*.txt` for each font in that folder |
 | The OpenAI mark on the "Continue with ChatGPT" button | `src/forge_studio/studio/web/index.html` | OpenAI's trademark, drawn from the Simple Icons outline (CC0) and used only where OpenAI's sign-in requires it |
 
 The skills about making a Roblox game were written after reading Roblox's

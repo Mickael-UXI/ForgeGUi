@@ -7,7 +7,10 @@ local Assets = require(script.Parent.Assets)
 local Themes = require(script.Parent.Themes)
 
 local DESIGN_HEIGHT = 760
+local SMALL = 500 -- a screen lower than this many pixels is a phone lying down
+local FILL, MAX_FIT = 0.95, 1.7 -- how much of a phone a window takes, and the most it may grow for that
 local MIN_FACTOR, MAX_FACTOR = 0.5, 2
+local THUMB, MAX_REACH = 44, 12 -- smallest comfortable touch in pixels, and how far a button may listen outside its drawing
 local WHITE = Color3.new(1, 1, 1)
 local BLACK = Color3.new(0, 0, 0)
 local EASE, OUT, IN = Enum.EasingStyle, Enum.EasingDirection.Out, Enum.EasingDirection.In
@@ -67,15 +70,31 @@ if Workspace.CurrentCamera then
 	Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(measure)
 end
 
+-- On a phone everything drawn for 760 pixels is half as big. Screens ask this to show less at a time, bigger.
+function Ui.compact(): boolean
+	local camera = Workspace.CurrentCamera
+	return camera ~= nil and math.min(camera.ViewportSize.X, camera.ViewportSize.Y) < SMALL
+end
+
+-- How much a panel h design pixels tall can grow so that a phone is filled by it.
+function Ui.fit(h: number): number
+	return if Ui.compact() then math.clamp(DESIGN_HEIGHT * FILL / h, 1, MAX_FIT) else 1
+end
+
+-- Extra design pixels around a button h tall, so that a thumb finds it on a phone. Limited, or neighbours would steal the touch.
+function Ui.reach(h: number): number
+	return if Ui.compact() then math.clamp((THUMB / factor - h) / 2, 0, MAX_REACH) else 0
+end
+
 function Ui.screen(parent: Instance, name: string, order: number): ScreenGui
 	return make("ScreenGui", parent, { Name = name, ResetOnSpawn = false, DisplayOrder = order, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets })
 end
 
--- A group fixed to a side of the screen. ax, ay: 0 left/top, 0.5 middle, 1 right/bottom.
-function Ui.dock(gui: Instance, name: string, ax: number, ay: number, w: number, h: number, margin: number?): Box
+-- A group fixed to a side of the screen. ax, ay: 0 left/top, 0.5 middle, 1 right/bottom. grow: drawn this many times bigger.
+function Ui.dock(gui: Instance, name: string, ax: number, ay: number, w: number, h: number, margin: number?, grow: number?): Box
 	local m = (margin or 14)
 	local frame = make("Frame", gui, {
-		Name = name, BackgroundTransparency = 1, AnchorPoint = Vector2.new(ax, ay), Size = UDim2.fromScale(1, h / DESIGN_HEIGHT),
+		Name = name, BackgroundTransparency = 1, AnchorPoint = Vector2.new(ax, ay), Size = UDim2.fromScale(1, h * (grow or 1) / DESIGN_HEIGHT),
 		Position = UDim2.new(ax, if ax == 0 then m elseif ax == 1 then -m else 0, ay, if ay == 0 then m elseif ay == 1 then -m else 0),
 	})
 	make("UIAspectRatioConstraint", frame, { AspectRatio = w / h, DominantAxis = Enum.DominantAxis.Height })
@@ -141,18 +160,44 @@ function Ui.texture(parent: Box, key: string?, x: number, y: number, w: number, 
 	return put(parent, "ImageLabel", x, y, w, h, all)
 end
 
+-- Writes the picture of an icon into `props`; false while nothing was uploaded.
+local function picture(props: { [string]: any }, name: string): boolean
+	local id, offset, size = Assets.icon(name)
+	if not id then
+		return false
+	end
+	props.Image, props.ScaleType = id, Enum.ScaleType.Fit
+	if offset and size then
+		props.ImageRectOffset, props.ImageRectSize = offset, size
+	else
+		props.ImageRectOffset, props.ImageRectSize = Vector2.zero, Vector2.zero
+	end
+	return true
+end
+
 function Ui.icon(parent: Box, name: string, x: number, y: number, size: number, props: { [string]: any }?): Box
-	local id = Assets.icons[name]
 	local all: { [string]: any } = { AnchorPoint = Vector2.new(0.5, 0.5), Name = "Icon" }
 	for key, value in props or {} do
 		all[key] = value
 	end
-	if id and id ~= "" then
-		all.Image, all.ScaleType = id, Enum.ScaleType.Fit
+	if picture(all, name) then
 		return put(parent, "ImageLabel", x - size / 2, y - size / 2, size, size, all)
 	end
 	all.Text, all.TextScaled = Assets.emoji[name] or "❔", true
 	return put(parent, "TextLabel", x - size * 0.42, y - size * 0.42, size * 0.84, size * 0.84, all)
+end
+
+-- Same label, another icon: for lists that reuse their cells.
+function Ui.setIcon(label: any, name: string)
+	local props: { [string]: any } = {}
+	if label:IsA("ImageLabel") then
+		picture(props, name)
+	else
+		props.Text = Assets.emoji[name] or "❔"
+	end
+	for key, value in props do
+		label[key] = value
+	end
 end
 
 export type TextStyle = { color: Color3?, line: number?, align: string?, font: Font?, name: string?, z: number?, colors: { Color3 }?, turn: number?, drop: number?, raw: boolean?, wrap: boolean?, ink: Color3? }
@@ -220,7 +265,8 @@ end
 
 -- Hover grows and leans the icon, press sinks. Values measured on the reference kits.
 function Ui.interactive(face: Face, theme: Theme, onPress: () -> ()): TextButton
-	local button = put(face.root, "TextButton", 0, 0, face.root.w, face.root.h, { Text = "", ZIndex = 30, Name = "Hit", AutoButtonColor = false }).gui
+	local pad = Ui.reach(face.root.h)
+	local button = put(face.root, "TextButton", -pad, -pad, face.root.w + pad * 2, face.root.h + pad * 2, { Text = "", ZIndex = 30, Name = "Hit", AutoButtonColor = false }).gui
 	local inside = false
 	local function show(scale: number, turn: number, seconds: number)
 		Ui.tween(face.scale, seconds, { Scale = scale })
@@ -366,6 +412,11 @@ function Ui.action(parent: Box, theme: Theme, color: string, x: number, y: numbe
 	else
 		text = Ui.text(face.root, theme, label, w * 0.05, inner * 0.19, w * 0.9, inner * 0.62, { z = 8, color = wordColor(theme, color), name = "Label" })
 	end
+	local fill = face.paint
+	face.paint = function(name) -- the letters follow: some colors ask for dark words
+		fill(name)
+		text.TextColor3 = wordColor(theme, name)
+	end
 	Ui.interactive(face, theme, onPress)
 	return face, text
 end
@@ -390,7 +441,7 @@ end
 
 function Ui.window(gui: ScreenGui, theme: Theme, title: string, icon: string, w: number, h: number, onClose: () -> ()): Window
 	local shade = make("Frame", gui, { Name = "Shade", Size = UDim2.fromScale(1, 1), BackgroundColor3 = BLACK, BackgroundTransparency = 1, Active = true })
-	local holder = Ui.dock(gui, "Window", 0.5, 0.5, w, h)
+	local holder = Ui.dock(gui, "Window", 0.5, 0.5, w, h, nil, Ui.fit(h))
 	local scale = make("UIScale", holder.gui, { Scale = 0.6 })
 	holder.gui.Visible = false
 	local win = theme.window
@@ -491,6 +542,64 @@ function Ui.scroll(parent: Box, theme: Theme, x: number, y: number, w: number, h
 	return { gui = content, w = w, h = contentHeight }
 end
 
+-- Long list in columns that only builds what is seen: the cells are reused while it scrolls, so 2,000 entries weigh the same as 40.
+-- build makes one cell and returns the function that fills it with an entry; indexOf tells which entry the cell holds when it is touched.
+export type GridShape = { columns: number, w: number, h: number, gap: number }
+function Ui.grid(parent: Box, theme: Theme, x: number, y: number, w: number, h: number, shape: GridShape, build: (box: Box, indexOf: () -> number) -> (index: number) -> ()): (count: number) -> ()
+	local area = put(parent, "ScrollingFrame", x, y, w, h, {
+		CanvasSize = UDim2.new(), ScrollBarThickness = 8, ScrollBarImageColor3 = theme.row.rim, ScrollingDirection = Enum.ScrollingDirection.Y, ClipsDescendants = true, ElasticBehavior = Enum.ElasticBehavior.WhenScrollable, Name = "Grid",
+	})
+	local content = make("Frame", area.gui, { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Name = "Content" })
+	local step = shape.h + shape.gap
+	local rows = math.ceil(h / step) + 1
+	local count, tall = 0, h
+	type Cell = { box: Box, index: number, fill: (index: number) -> () }
+	local cells: { Cell } = {}
+	local function place(again: boolean)
+		local first = math.max(0, math.floor(area.gui.CanvasPosition.Y * w / math.max(area.gui.AbsoluteSize.X, 1) / step))
+		for i, cell in cells do
+			local slot, column = (i - 1) // shape.columns, (i - 1) % shape.columns
+			local row = first + (slot - first) % rows
+			local index = row * shape.columns + column + 1
+			if again or index ~= cell.index then
+				cell.index = index
+				local gui = cell.box.gui
+				gui.Visible = index <= count
+				if index <= count then
+					gui.Position = UDim2.fromScale((column * (shape.w + shape.gap) + 4 + shape.w / 2) / w, (row * step + 4 + shape.h / 2) / tall)
+					gui.Size = UDim2.fromScale(shape.w / w, shape.h / tall)
+					cell.fill(index)
+				end
+			end
+		end
+	end
+	for i = 1, rows * shape.columns do
+		local box = put({ gui = content, w = w, h = h }, "Frame", 0, 0, shape.w, shape.h, { AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, Name = "Cell" })
+		local cell: Cell = { box = box, index = 0, fill = function() end }
+		cell.fill = build(box, function()
+			return cell.index
+		end)
+		cells[i] = cell
+	end
+	local function fit()
+		local pixels = area.gui.AbsoluteSize.X * tall / w
+		content.Size = UDim2.new(1, 0, 0, pixels)
+		area.gui.CanvasSize = UDim2.fromOffset(0, pixels)
+		place(true)
+	end
+	area.gui:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+		place(false)
+	end)
+	area.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	return function(new)
+		count = new
+		tall = math.max(math.ceil(count / shape.columns) * step + 8, h)
+		content.Size = UDim2.fromScale(1, tall / h)
+		place(true)
+		task.defer(fit)
+	end
+end
+
 -- Flat strip used for settings, list entries and info.
 function Ui.row(parent: Box, theme: Theme, x: number, y: number, w: number, h: number, texture: boolean?): Box
 	local row = put(parent, "Frame", x, y, w, h, { BackgroundColor3 = theme.row.fill, ZIndex = 2, Name = "Row" })
@@ -530,7 +639,8 @@ function Ui.toggle(parent: Box, theme: Theme, x: number, y: number, on: boolean,
 	local knob = Ui.face(track, theme, if on then "Green" else "Red", if on then w - 52 else 5, 5, 47, h - 10, { lip = math.min(theme.lip, 4), shine = false, z = 3 })
 	local label = Ui.text(track, theme, if on then "ON" else "OFF", if on then 6 else 54, 11, 44, 20, { color = Ui.WHITE, line = math.min(theme.textLine, 2) })
 	local value = on
-	local hit = put(track, "TextButton", 0, 0, w, h, { Text = "", ZIndex = 9 }).gui
+	local pad = Ui.reach(h)
+	local hit = put(track, "TextButton", -pad, -pad, w + pad * 2, h + pad * 2, { Text = "", ZIndex = 9 }).gui
 	hit.Activated:Connect(function()
 		value = not value
 		Ui.sound("Press")
@@ -555,7 +665,8 @@ function Ui.slider(parent: Box, theme: Theme, color: string, x: number, y: numbe
 	local p = theme.paints[color]
 	Ui.gradient(fill.gui, { p.light, p.base })
 	local knob = Ui.face(track, theme, color, w * start - 15, -5, 30, h + 10, { lip = math.min(theme.lip, 4), shine = false, z = 3 })
-	local hit = put(track, "TextButton", -10, -10, w + 20, h + 20, { Text = "", ZIndex = 9 }).gui
+	local pad = 10 + Ui.reach(h + 20)
+	local hit = put(track, "TextButton", -pad, -pad, w + pad * 2, h + pad * 2, { Text = "", ZIndex = 9 }).gui
 	local dragging = false
 	local function move(px: number)
 		local value = math.clamp((px - track.gui.AbsolutePosition.X) / math.max(track.gui.AbsoluteSize.X, 1), 0, 1)

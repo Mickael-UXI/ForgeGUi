@@ -2,7 +2,7 @@
 -- A boss arrival is a list of shots and cues. Positions are in creature heights, relative to the boss (y from the ground, -z in front).
 local SceneTypes = require(script.Parent.SceneTypes)
 
-export type Intro = SceneTypes.Script & { mood: string, title: string, subtitle: string }
+export type Intro = SceneTypes.Script & { mood: string, title: string, subtitle: string, icon: string, phases: number, health: number }
 
 local Config: { [string]: Intro } = {
 	Boitata = {
@@ -10,6 +10,9 @@ local Config: { [string]: Intro } = {
 		mood = "BossNight",
 		title = "BOITATÁ",
 		subtitle = "A serpente de mil olhos",
+		icon = "Boitata", -- life bar: picture, parts of the fight and total health
+		phases = 3,
+		health = 12000,
 		shots = {
 			-- 1. the place, empty: the player learns the scale before the boss exists
 			{ at = 0, eye = { 0.25, 0.35, -2.9 }, look = { 0, 0.5, 0 }, toEye = { 0.2, 0.32, -2.6 }, fov = 62 },

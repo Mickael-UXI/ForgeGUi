@@ -1,0 +1,13 @@
+import {clamp,eo,back,noise1} from './util.js';
+/* Kinetic word on the 2D overlay. from: slam | pop | left. Auto-fits to 92% of the frame width. */
+export function word(g,W,H,txt,o){const{x=.5,y=.5,size=.12,t,t0=0,t1=99,col='#fff',col2,font='Bungee',stroke='#07090f',rot=0,skew=-.12,align='center',sub,subCol='#fff',from='slam',glow,maxW=.92}=o;if(t<t0||t>t1)return;const a=t-t0,k=clamp(a/.16),out=clamp((t1-t)/.12);g.save();g.translate(x*W,y*H);
+ let s=1,al=1;if(from==='slam'){s=1+(1-eo(k))*1.4;al=clamp(a/.07)}if(from==='pop'){s=.4+.6*back(clamp(a/.22));al=clamp(a/.06)}if(from==='left'){g.translate(-(1-eo(clamp(a/.22)))*W*.4,0);al=clamp(a/.1)}
+ if(a<.35&&from==='slam')g.translate(noise1(t*60)*W*.004*(1-a/.35),noise1(t*60+9)*W*.004*(1-a/.35));
+ let px=size*H;g.font=`${px}px ${font}`;const w=g.measureText(txt).width;if(w>W*maxW){px*=W*maxW/w;g.font=`${px}px ${font}`}
+ s*=1+a*.012;g.globalAlpha=al*out;g.scale(s,s);g.rotate(rot);g.transform(1,0,skew,1,0,0);g.textAlign=align;g.textBaseline='middle';g.lineJoin='round';
+ g.strokeStyle=stroke;g.lineWidth=px*.2;g.strokeText(txt,px*.03,px*.06);if(glow){g.shadowColor=glow;g.shadowBlur=px*.35}let f=col;if(col2){f=g.createLinearGradient(0,-px*.45,0,px*.45);f.addColorStop(0,col);f.addColorStop(1,col2)}g.fillStyle=f;g.fillText(txt,0,0);g.shadowBlur=0;
+ if(sub){g.font=`${px*.36}px RussoOne`;g.lineWidth=px*.12;g.strokeText(sub,0,px*.78);g.fillStyle=subCol;g.fillText(sub,0,px*.78)}g.restore()}
+/* Call-to-action pill button */
+export function button(g,W,H,txt,{x=.5,y=.885,t,t0,t1,c1='#8dff4a',c2='#1fae3a',ink='#0b2a10',size=.0625}){if(t<t0||t>t1)return;const a=back(clamp((t-t0)/.25)),al=clamp((t1-t)/.15);g.save();g.globalAlpha=al;g.translate(W*x,H*y);const s=a*(1+.018*Math.sin(t*9));g.scale(s,s);let px=size*H;g.font=`${px}px Bungee`;let tw=g.measureText(txt).width;if(tw>W*.8){px*=W*.8/tw;g.font=`${px}px Bungee`;tw=W*.8}const w=tw+px*1.5,h=px*2,r=h*.28;
+ g.fillStyle=ink;g.beginPath();g.roundRect(-w/2,-h/2+h*.1,w,h,r);g.fill();const f=g.createLinearGradient(0,-h/2,0,h/2);f.addColorStop(0,c1);f.addColorStop(1,c2);g.fillStyle=f;g.beginPath();g.roundRect(-w/2,-h/2,w,h,r);g.fill();g.strokeStyle='rgba(255,255,255,.65)';g.lineWidth=h*.04;g.stroke();g.textAlign='center';g.textBaseline='middle';g.lineWidth=h*.12;g.lineJoin='round';g.strokeStyle=ink;g.strokeText(txt,0,h*.05);g.fillStyle='#fff';g.fillText(txt,0,h*.03);g.restore()}
+export function smallPrint(g,W,H,txt,al){if(al<=0)return;g.save();g.font=`${Math.min(H*.017,W*.026)}px RussoOne`;g.textAlign='left';g.globalAlpha=.6*al;g.fillStyle='#dfe8f5';g.fillText(txt,W*.014,H*.978);g.restore()}

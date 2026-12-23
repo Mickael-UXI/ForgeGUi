@@ -10,6 +10,8 @@ type Box = Ui.Box
 type Theme = Ui.Theme
 local StoreScreen = {}
 
+local TALL, SHORT = 600, 470 -- height of the store; on a phone it shows less at a time, bigger
+
 local function price(parent: Box, theme: Theme, robux: number, x: number, y: number, w: number, h: number, onBuy: () -> ())
 	Ui.action(parent, theme, "Green", x, y, w, h, `{Strings.Robux} {robux}`, nil, onBuy)
 end
@@ -45,7 +47,7 @@ local function pack(parent: Box, theme: Theme, item: ScreenConfig.Pack, y: numbe
 		Ui.corner(cell.gui, cell, math.max(theme.corner, 4))
 		Ui.line(cell.gui, 2.5, Color3.fromHex(ScreenConfig.rarity[slot.rarity]), true)
 		Ui.icon(cell, slot.icon, size / 2, 34, 54)
-		Ui.text(cell, theme, Strings.Rarity[slot.rarity], 4, 63, size - 8, 16, { color = Color3.fromHex(ScreenConfig.rarity[slot.rarity]), line = 1.5, ink = Color3.fromHex("#0c1024") })
+		Ui.text(cell, theme, Strings.Rarity[slot.rarity], 1, 62, size - 2, 18, { color = Color3.fromHex(ScreenConfig.rarity[slot.rarity]), line = 1.5, ink = Color3.fromHex("#0c1024") })
 	end
 	Ui.text(box, theme, Strings.Notes[item.id], 214, 108, 188, 48, { align = "left", z = 9, wrap = true, color = inkOn(theme, item.color) })
 	price(box, theme, item.robux, w - 164, 106, 152, 56, function()
@@ -84,7 +86,7 @@ function StoreScreen.open(gui: ScreenGui, themeName: string, onBuy: (id: string)
 			window.close()
 		end
 	end
-	window = Ui.window(gui, theme, Strings.StoreTitle, "Gift", 660, 600, close)
+	window = Ui.window(gui, theme, Strings.StoreTitle, "Gift", 660, if Ui.compact() then SHORT else TALL, close)
 	local body = window.body
 	local packs, passes, currency = ScreenConfig.packs, ScreenConfig.passes, ScreenConfig.currency
 	local packsAt = 34

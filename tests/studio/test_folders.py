@@ -11,6 +11,7 @@ import pytest
 
 from forge_studio.errors import ForgeError
 from forge_studio.studio.folders import Folder
+from forge_studio.studio.skills import SHIPPED
 from forge_studio.studio.vault import Vault, known_vaults, tags_of
 from tests.studio.conftest import Window
 from tests.studio.standins import ClaudeProgram
@@ -221,6 +222,15 @@ async def test_the_code_of_a_skill_is_copied_but_replaces_nothing(
     (root / "fonts/bangers.ttf").write_bytes(b"mine")
     with pytest.raises(ForgeError, match="another content"):
         await run(**mega)
+    trailer = {"skill": "roblox-trailer-studio", "files": "assets/kit", "into": "trailer"}
+    assert (await run(**trailer)).startswith("Copied ")
+    source = SHIPPED / "roblox-trailer-studio/assets/kit"
+
+    def content(folder: Path) -> dict[Path, bytes]:  # texts may get the line ends of the system
+        files = [p for p in folder.rglob("*") if p.is_file()]
+        return {p.relative_to(folder): p.read_bytes().replace(b"\r\n", b"\n") for p in files}
+
+    assert content(root / "trailer") == content(source)
     with pytest.raises(ForgeError, match="not inside"):
         await run(files="assets/luau", into="../out")
 

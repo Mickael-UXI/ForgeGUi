@@ -1,0 +1,13 @@
+/* node render.cjs W H N outDir spec      spec: frames "0,24,48", ranges "0-95:4", or "all"
+ * N = sub-frames per frame (2 = draft, 8 = final). SKIP=1 resumes, MAXT=seconds stops cleanly after that time, PART=i/n renders every n-th frame for parallel workers. */
+const fs=require('fs');let pw;try{pw=require('playwright')}catch{pw=require('playwright-core')}
+(async()=>{const[W,H,N,out,spec]=process.argv.slice(2);const info=JSON.parse(fs.readFileSync(__dirname+'/out/info.json')),fps=info.fps,last=Math.round(info.total*fps)-1;let F=[];
+for(const s of(spec||'all').split(',')){if(s==='all'){for(let i=0;i<=last;i++)F.push(i);continue}const m=s.match(/^(\d+)-(\d+)(?::(\d+))?$/);if(m)for(let i=+m[1];i<=Math.min(last,+m[2]);i+=+(m[3]||1))F.push(i);else F.push(+s)}
+const name=f=>`${out}/f${String(f).padStart(5,'0')}.jpg`;fs.mkdirSync(out,{recursive:true});if(process.env.PART){const[i,n]=process.env.PART.split('/').map(Number);F=F.filter((_,k)=>k%n===i)}if(process.env.SKIP)F=F.filter(f=>!fs.existsSync(name(f)));
+const o={args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']};
+// CHROMIUM first, then Playwright's own browser, then a Chrome or Edge that is installed on the computer
+let b,why;for(const x of[...(process.env.CHROMIUM?[{executablePath:process.env.CHROMIUM}]:[]),{},{executablePath:'/opt/pw-browsers/chromium'},{channel:'chrome'},{channel:'msedge'}]){try{b=await pw.chromium.launch({...o,...x});break}catch(e){why=why||e}}if(!b)throw why;
+const p=await b.newPage();let bad=0;p.on('console',m=>{const s=m.text();if(!/GPU stall|GL Driver/.test(s)&&bad++<12)console.log(s.slice(0,1500))});p.on('pageerror',e=>{bad++;console.log('ERRO na página',e.stack.slice(0,900))});
+await p.goto(require('url').pathToFileURL(__dirname+'/out/index.html').href);await p.addScriptTag({path:__dirname+'/out/app.js'});const T1=Date.now();await p.evaluate(a=>init(...a),[+W,+H]);console.log('cena pronta em',((Date.now()-T1)/1000).toFixed(1)+'s');
+const T0=Date.now(),MAXT=+(process.env.MAXT||0)*1000;let n=0;for(const f of F){if(MAXT&&Date.now()-T0>MAXT)break;const d=await p.evaluate(([f,N,fps])=>{render(f,N,fps);return grab(.96)},[f,+N,fps]);const tmp=name(f)+'.tmp';fs.writeFileSync(tmp,Buffer.from(d.split(',')[1],'base64'));fs.renameSync(tmp,name(f));if(++n%50===0)console.log(`${n}/${F.length}  ${((Date.now()-T0)/1000/n).toFixed(2)} s/quadro`)}
+console.log('quadros',n,'de',F.length,' s/quadro',(n?(Date.now()-T0)/1000/n:0).toFixed(2));await b.close();if(bad){console.log('houve',bad,'mensagens de erro');process.exit(2)}})().catch(e=>{console.log('ERRO',e.message.slice(0,1500));process.exit(1)});

@@ -24,7 +24,7 @@ local cache: { [string]: any } = {}
 local function load(name: string): any
 	if cache[name] == nil then
 		local env: { [string]: any } = { Enum = Enums, script = { Parent = setmetatable({}, { __index = function(_, key) return key end }) }, require = load, warn = print }
-		for _, key in { "CFrame", "Vector3", "Color3", "Instance" } do
+		for _, key in { "CFrame", "Vector2", "Vector3", "Color3", "Instance" } do
 			env[key] = (roblox :: any)[key]
 		end
 		env.Font = { new = function() return {} end } -- not part of Lune
@@ -107,14 +107,86 @@ for name, theme in load("Themes") do
 end
 for _, list in { Screens.menu, Screens.offers, Screens.travel, Screens.packs, Screens.passes, Screens.currency, Screens.event } do
 	for _, item in list do
-		check(`item {item.id}`, Strings.Names[item.id] ~= nil and Assets.icons[item.icon] ~= nil and table.find(COLORS, item.color) ~= nil)
+		check(`item {item.id}`, Strings.Names[item.id] ~= nil and Assets.emoji[item.icon] ~= nil and table.find(COLORS, item.color) ~= nil)
 	end
 end
 for _, day in Rewards.days do
-	check(`day {day.id}`, Assets.icons[day.icon] ~= nil and table.find(COLORS, day.color) ~= nil)
+	check(`day {day.id}`, Assets.emoji[day.icon] ~= nil and table.find(COLORS, day.color) ~= nil)
 end
-for key in Assets.icons do
-	check(`picture {key}`, fs.isFile(`assets/ui/icons/{key}.png`) and Assets.emoji[key] ~= nil)
+for key, sheet in Assets.sheets do
+	check(`sheet {key}`, fs.isFile(`assets/ui/{key}.png`) and #sheet.icons <= sheet.columns ^ 2 and sheet.columns * sheet.cell <= 1024)
+	check(`sheet {key} without id`, Assets.icon(sheet.icons[1]) == nil)
+	sheet.id = "rbxassetid://1"
+	for i, icon in sheet.icons do
+		local id, offset, size = Assets.icon(icon)
+		check(`icon {icon}`, id == sheet.id and offset.X + size.X <= 1024 and offset.Y + size.Y <= 1024 and offset.X == (i - 1) % sheet.columns * sheet.cell)
+		check(`picture {icon}`, fs.isFile(`assets/ui/icons/{icon}.png`) and Assets.emoji[icon] ~= nil)
+	end
+	sheet.id = ""
+end
+Assets.icons.Gem = "rbxassetid://2"
+check("own picture wins", Assets.icon("Gem") == "rbxassetid://2" and select(2, Assets.icon("Gem")) == nil)
+Assets.icons.Gem = nil
+
+-- pets: chances add up, pity holds, the bag refuses what makes no sense and never changes the one it received
+local Pets, Bag = load("PetConfig"), load("PetLogic")
+for _, list in { Pets.rarities, Pets.mutations } do
+	local total = 0
+	for _, entry in list do
+		total += entry.weight
+	end
+	check("chances add up to 100", math.abs(total - 100) < 1e-6, total)
+end
+for _, rarity in Pets.rarities do
+	check(`rarity {rarity.id}`, Strings.Rarity[rarity.id] ~= nil and table.find(COLORS, rarity.paint) ~= nil)
+end
+for _, mutation in Pets.mutations do
+	check(`mutation {mutation.id}`, Strings.Mutation[mutation.id] ~= nil)
+end
+for _, kind in Pets.kinds do
+	check(`pet {kind}`, Strings.Names[kind] ~= nil and Assets.emoji[kind] ~= nil)
+end
+local seed = 7
+local function dice(): number -- repeatable numbers from 0 to 1
+	seed = (seed * 48271) % 2147483647
+	return seed / 2147483647
+end
+for id, egg in Pets.eggs do
+	for _, kind in egg.kinds do
+		check(`egg {id}`, table.find(Pets.kinds, kind) ~= nil, kind)
+	end
+	local pity, seen, dry, longest = {}, {}, 0, 0
+	for _ = 1, 40000 do
+		local hatched, after = Bag.roll(id, pity, 1, dice)
+		pity = after
+		seen[hatched.rarity] = (seen[hatched.rarity] or 0) + 1
+		dry = if hatched.rarity == "Epic" or hatched.rarity == "Legendary" or hatched.rarity == "Mythic" then 0 else dry + 1
+		longest = math.max(longest, dry)
+	end
+	check(`egg {id} common`, math.abs(seen.Common / 40000 - 0.6) < 0.02, seen.Common)
+	check(`egg {id} pity`, longest < 50, longest)
+end
+check("legendary pity", ({ Legendary = true, Mythic = true })[(Bag.roll("Mata", { Legendary = 499 }, 1, dice)).rarity])
+check("luck never hurts", Bag.roll("Mata", {}, 0, function() return 0.7 end).rarity == Bag.roll("Mata", {}, 1, function() return 0.7 end).rarity)
+for _, bad in { "Nope", 5, {}, false } do
+	check("egg bad input", Bag.roll(bad :: any, {}, 1, dice) == nil)
+end
+local bag = Bag.new()
+for i = 1, bag.capacity do
+	bag = Bag.add(bag, `u{i}`, Bag.roll("Rio", {}, 1, dice))
+end
+check("bag is full", Bag.add(bag, "extra", Bag.roll("Rio", {}, 1, dice)) == nil)
+local best = Bag.best(bag)
+local working, sum = Bag.team(best)
+check("best fills the team", working == bag.slots and Bag.team(bag) == 0)
+local ranked = Bag.sorted(best)
+check("sorted by strength", ranked[1].equipped and Bag.power(ranked[1]) >= Bag.power(ranked[2]) and sum >= Bag.power(ranked[1]))
+check("team is full", Bag.equip(best, ranked[bag.slots + 1].uid) == nil)
+check("equipped stays", Bag.release(best, ranked[1].uid) == nil)
+local locked = Bag.lock(best, ranked[10].uid)
+check("locked stays", Bag.release(locked, ranked[10].uid) == nil and #Bag.release(best, ranked[10].uid).pets == bag.capacity - 1)
+for _, bad in { "nope", 5, {}, false } do
+	check("bag bad input", Bag.equip(bag, bad :: any) == nil and Bag.lock(bag, bad :: any) == nil and Bag.release(bag, bad :: any) == nil)
 end
 for key in Assets.textures do
 	check(`picture {key}`, fs.isFile(`assets/ui/{key}.png`))
@@ -126,7 +198,7 @@ for id, skill in Tree.skills do
 	local cell = `{skill.q},{skill.r}`
 	check(`skill {id} place`, taken[cell] == nil, taken[cell])
 	taken[cell] = id
-	check(`skill {id} data`, Strings.Skills[id] ~= nil and Assets.icons[skill.icon] ~= nil and Tree.paths[skill.path] ~= nil and Strings.Paths[skill.path] ~= nil)
+	check(`skill {id} data`, Strings.Skills[id] ~= nil and Assets.emoji[skill.icon] ~= nil and Tree.paths[skill.path] ~= nil and Strings.Paths[skill.path] ~= nil)
 	local from = if skill.parent then Tree.skills[skill.parent] else { q = 0, r = 0 }
 	local dq, dr = skill.q - from.q, skill.r - from.r
 	check(`skill {id} touches its parent`, math.max(math.abs(dq), math.abs(dr), math.abs(dq + dr)) == 1)
@@ -208,10 +280,10 @@ for name, show in load("AwakeningConfig") do
 	end
 end
 for name, intro in load("BossConfig") do
-	check(`arrival {name}`, mood(intro.mood) and #intro.shots > 0)
+	check(`arrival {name}`, mood(intro.mood) and #intro.shots > 0 and Assets.emoji[intro.icon] ~= nil and intro.phases >= 1 and intro.health > 0)
 end
 for _, hero in Screens.heroes do
-	check(`hero {hero.id}`, Strings.Names[hero.id] ~= nil and Assets.icons[hero.icon] ~= nil and table.find(COLORS, hero.color) ~= nil)
+	check(`hero {hero.id}`, Strings.Names[hero.id] ~= nil and Assets.emoji[hero.icon] ~= nil and table.find(COLORS, hero.color) ~= nil)
 end
 
 -- creatures: joints of the Luau rig land where Blender put them, in every animation

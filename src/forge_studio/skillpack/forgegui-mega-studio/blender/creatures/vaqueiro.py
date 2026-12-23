@@ -97,5 +97,5 @@ def build():
            ring((x, .3, .72), RIGHT, .12, .035, 10, 5, METAL, "metal")]
     c.piece("Right Leg", (.5, 1, 0), "Torso", *leg)
     c.mirror("Right Arm", "Right Leg")
-    c.finish(floor=.82, top=1.06, grain=.015)
+    c.unstick().finish(floor=.82, top=1.06, grain=.015)
     return c

@@ -31,10 +31,14 @@ function SelectScreen.open(gui: ScreenGui, themeName: string, onPick: (id: strin
 
 	local shade = Ui.make("Frame", gui, { Name = "Shade", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromHex("#0d0a1e"), BackgroundTransparency = 1, Active = true })
 	Ui.tween(shade, 0.25, { BackgroundTransparency = 0.35 })
-	local root = Ui.dock(gui, "Select", 0.5, 0.5, 1060, 620)
+	local root = Ui.dock(gui, "Select", 0.5, 0.5, 1060, 620, nil, Ui.fit(620))
 	root.gui.BackgroundTransparency = 1
-	Ui.texture(root, "halftone", -160, -60, 440, 440, { ImageColor3 = Color3.new(0, 0, 0), ImageTransparency = 0.55, ZIndex = 0 })
-	Ui.texture(root, "halftone", 800, -60, 440, 440, { ImageColor3 = Color3.new(0, 0, 0), ImageTransparency = 0.55, ZIndex = 0 })
+	for i, x in { -160, 800 } do -- dots in the corners, gone before the cards
+		local dots = Ui.texture(root, "halftone", x, -60, 440, 440, { ImageColor3 = Color3.new(0, 0, 0), ImageTransparency = 0.45, ZIndex = 0 })
+		if dots then
+			Ui.make("UIGradient", dots.gui, { Transparency = NumberSequence.new(0, 1), Rotation = if i == 1 then 0 else 180 })
+		end
+	end
 
 	local strip = Ui.put(root, "Frame", 0, 26, 560, 58, { BackgroundColor3 = theme.header.colors[#theme.header.colors], ZIndex = 1 })
 	local fade = Ui.make("UIGradient", strip.gui, {})

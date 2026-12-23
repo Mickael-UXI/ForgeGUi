@@ -17,7 +17,7 @@ import world
 from forgekit import export, geo, look
 
 LUNE = os.environ.get("LUNE", "lune")
-GRID, TILE = 16, 64           # the palette texture: 256 painted studs of 64 px
+GRID, TILE, SIDE = 21, 48, 1024      # the palette texture: 441 painted studs of 48 px
 
 
 def plan():
@@ -90,7 +90,7 @@ def shot(a):
 # ------------------------------------------------------------------ Roblox
 
 def palette(meshes):
-    """At most 256 painted studs. Close colors share a tile, neighbours in the texture are close in tone, so mipmaps never bleed a wrong color."""
+    """At most GRID * GRID painted studs. Close colors share a tile, neighbours in the texture are close in tone, so mipmaps never bleed a wrong color."""
     keys, weight = {}, []
     for m in meshes.values():
         for c, k, uv in zip(m.c, m.k, m.uv):
@@ -112,9 +112,9 @@ def palette(meshes):
             d = ((colors[idx][:, None] - colors[pick][None]) ** 2).sum(-1).min(1)
             pick.append(idx[d.argmax()])
         cen = colors[pick]
-        for _ in range(12):
+        for _ in range(2):             # two steps only: more of them trade the rare colors for the common ones
             a = ((colors[idx][:, None] - cen[None]) ** 2).sum(-1).argmin(1)
-            cen = np.array([np.average(colors[idx][a == i], 0, weight[idx][a == i]) if (a == i).any() else cen[i] for i in range(len(cen))])
+            cen = np.array([np.average(colors[idx][a == i], 0, weight[idx][a == i] ** .25) if (a == i).any() else cen[i] for i in range(len(cen))])
         a = ((colors[idx][:, None] - cen[None]) ** 2).sum(-1).argmin(1)
         order = np.lexsort((cen.sum(1), np.round(np.arctan2(cen[:, 0] - cen[:, 2], cen[:, 1] - cen[:, 2]), 1)))
         rank = np.argsort(order)
@@ -122,9 +122,8 @@ def palette(meshes):
         centers += [(n, *cen[i]) for i in order]
     error = np.sqrt(((colors - np.array(centers)[assign][:, 1:]) ** 2).sum(-1))
     _, shade, _ = look.stud_tile(TILE)
-    _, half, _ = look.stud_tile(TILE // 2)
-    face = {0: np.ones((TILE, TILE)), 1: shade, 2: np.tile(half, (2, 2))}
-    image = np.ones((GRID * TILE, GRID * TILE, 3))
+    face = {0: np.ones((TILE, TILE)), 1: shade, 2: np.tile(look.stud_tile(TILE // 2)[1], (2, 2)), 4: np.tile(look.stud_tile(TILE // 4)[1], (4, 4))}
+    image = np.ones((SIDE, SIDE, 3))
     for i, (n, *c) in enumerate(centers):
         y, x = divmod(i, GRID)
         image[y * TILE:(y + 1) * TILE, x * TILE:(x + 1) * TILE] = (np.array(c) / 255) * face[int(n)][..., None]
@@ -156,7 +155,7 @@ def write(folder):
                 size = max(max(p) for p in corner)
                 y, x = divmod(tiles.get((n, *np.round(c * 255).astype(int)), 0), GRID)
                 inset = 1.5 / TILE
-                uv += [((x + inset + (s / size) * (1 - 2 * inset)) / GRID, 1 - (y + inset + (1 - t / size) * (1 - 2 * inset)) / GRID) for s, t in corner]
+                uv += [((x + inset + (s / size) * (1 - 2 * inset)) * TILE / SIDE, 1 - (y + inset + (1 - t / size) * (1 - 2 * inset)) * TILE / SIDE) for s, t in corner]
             ob = look.to_object(piece, part, smooth=0)
             export._finish_object(ob, uv, body if glow is None else export._neon(part, np.array(glow)))
             objects.append(ob)

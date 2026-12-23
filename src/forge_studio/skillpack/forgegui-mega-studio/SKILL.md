@@ -20,7 +20,7 @@ Antes da primeira tarefa visual, olhe `references/galeria.jpg`: é o nível mín
 | Habilidade, aura, raio, selo, explosão | `references/vfx.md` | `VfxConfig.luau` | `scripts/vfx.py` |
 | Invocação de criatura, golpe em quadrinho, transformação, chegada de chefe | `references/cenas.md` | `SummonConfig`, `ComicConfig`, `AwakeningConfig`, `BossConfig` | `summon.py`, `comic.py` |
 | Mapa, lobby, bioma, corredor, adereço, árvore, casa | `references/mapas.md` | `MapConfig.luau`, `blender/props/world.py` | `scripts/map.py` |
-| HUD, loja, evento, seleção, ajustes, árvore, prêmios, ícones, tema novo | `references/gui.md` | `Themes`, `ScreenConfig`, telas | `scripts/ui_shot.py` |
+| HUD, loja, evento, seleção, ajustes, árvore, prêmios, pets, chocar ovo, vida do chefe, ícones, tema novo | `references/gui.md` | `Themes`, `ScreenConfig`, telas | `scripts/ui_shot.py` |
 | Gerar com o app ForgeGUI (imagem, GUI, modelo, som, música, publicar) | `references/forgegui.md` | chamadas MCP | biblioteca do ForgeGUI |
 | Importar e montar no Roblox Studio | `references/studio.md` | `luau/` | teste no Studio |
 | Conferir antes de entregar | `references/qualidade.md` | | |
@@ -45,9 +45,9 @@ de blocos desta skill está nas ferramentas:
 
 | Aqui | No Forge |
 |---|---|
-| `forge.py teju_jagua` | `forge_create_creature`: as 14 criaturas prontas, com rig, clipes e marcos; `hue`, `saturation` e `brightness` mudam a paleta |
+| `forge.py teju_jagua` | `forge_create_creature`: as 17 criaturas prontas, com rig, clipes e marcos; `hue`, `saturation` e `brightness` mudam a paleta |
 | `blender/creatures/minha.py` | `forge_build_creature`: suas peças, juntas e formas como dados; `motion` dá os movimentos de quatro ou duas patas |
-| `blender/props/world.py` | `forge_create_block_prop`: os 83 adereços e pisos de bioma, todos com o mesmo tamanho de bloco |
+| `blender/props/world.py` | `forge_create_block_prop`: os 107 adereços e pisos de bioma, com as versões de longe, todos com o mesmo tamanho de bloco |
 | `--strip` | `forge_render_preview` com `clip` e `clip_time` em três ou quatro momentos |
 | pose ou golpe próprio | `forge_set_keyframes`, com os ossos que a criatura devolveu |
 | `--export` | `forge_export_asset` em FBX ou GLB, com um clipe por animação |
@@ -82,7 +82,7 @@ Estas regras vieram de comparar, quadro a quadro, referências fortes com versõ
 - **Movimento tem peso:** antecipa, segura, estoura em 1 a 3 quadros, demora a voltar. Pontas atrasam em relação à base.
 - **Efeito tem história:** avisa, cresce, atinge, permanece, vai embora. Se todas as camadas começam em 0, é uma explosão, não uma habilidade.
 - **Mapa tem ritmo:** corredor limpo no meio, plantas em tufos com grama vazia entre eles, um marco por bioma visível do bioma anterior.
-- **GUI tem um botão óbvio.** Uma cor de ação por tela, preço no botão, resto é cenário.
+- **GUI tem um botão óbvio.** Uma cor de ação por tela, preço no botão, resto é cenário. A maioria joga no celular: olhe em 844×390 antes de mostrar.
 
 ## Regras fixas
 
@@ -105,6 +105,7 @@ python3 scripts/vfx.py preview RaioTupa out.png 0.3 0.7 1.6 3      # efeito ness
 python3 scripts/summon.py BoiBumba boi_bumba out.png 0.9 1.6 2.1   # criatura + efeitos
 python3 scripts/map.py shot out.png --view lane --at 300           # mapa
 python3 scripts/ui_shot.py out.png store --all                     # tela em todos os temas
+python3 scripts/ui_shot.py --audit                                 # telas no celular: letra, toque e erro ao apertar
 lune run scripts/test_luau.luau build && lune run scripts/smoke_luau.luau build
 ```
 

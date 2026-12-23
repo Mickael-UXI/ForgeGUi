@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import socket
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -19,7 +19,6 @@ from forge_studio.studio.accounts.reach import (
     way_of_app,
     way_of_claude_code,
 )
-from tests.protocol.test_transports import free_port
 from tests.studio.conftest import Window
 from tests.studio.standins import ClaudeProgram, Vendor
 
@@ -27,9 +26,11 @@ REFUSED = "API Error: Connection refused — a firewall or proxy may be blocking
 
 
 @pytest.fixture
-def nobody() -> str:
-    """An address of this computer where no program listens."""
-    return f"http://127.0.0.1:{free_port()}"
+def nobody() -> Iterator[str]:
+    """An address of this computer where no program listens, and none can begin to meanwhile."""
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        yield f"http://127.0.0.1:{taken.getsockname()[1]}"
 
 
 def settings(**values: str) -> Path:

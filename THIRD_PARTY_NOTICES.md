@@ -11,5 +11,11 @@ Forge Studio MCP is MIT licensed. These files in the package come from others an
 | Bangers, Fredoka One, Luckiest Guy and Montserrat, fonts that a skill hands out | `src/forge_studio/skillpack/forgegui-mega-studio/assets/fonts/` | One `LICENSE-*.txt` for each font in that folder |
 | The OpenAI mark on the "Continue with ChatGPT" button | `src/forge_studio/studio/web/index.html` | OpenAI's trademark, drawn from the Simple Icons outline (CC0) and used only where OpenAI's sign-in requires it |
 
+The skills about making a Roblox game were written after reading Roblox's
+[creator documentation](https://github.com/Roblox/creator-docs) (text CC BY 4.0, code MIT), and compared with
+[roblox-brain](https://github.com/TabooHarmony/roblox-brain) (MIT) and
+[awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) (Apache 2.0). No text or code of them is
+in this package; each skill names the pages that its facts come from.
+
 Claude, Claude Code and Anthropic are trademarks of Anthropic; ChatGPT and OpenAI are trademarks of OpenAI; Blender is a
 trademark of the Blender Foundation. This project is not affiliated with any of them.

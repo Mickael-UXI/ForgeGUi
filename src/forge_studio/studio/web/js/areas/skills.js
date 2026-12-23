@@ -128,7 +128,8 @@ export class Area {
 const NAMES = {
   "animar-roblox-r6": "Roblox: R6 animation", "roblox-animacao-pro": "Roblox: combat animation",
   "roblox-gui-pro": "Roblox: interfaces", "roblox-modelagem-pro": "Roblox: models", "roblox-vfx-pro": "Roblox: effects",
-  "forgegui-mega-studio": "Roblox: mega studio",
+  "forgegui-mega-studio": "Roblox: mega studio", "forge-roblox-scripts": "Roblox: scripts", "forge-roblox-remotes": "Roblox: safe remotes",
+  "forge-roblox-saves": "Roblox: saving", "forge-roblox-shop": "Roblox: shop and passes", "forge-roblox-performance": "Roblox: performance",
 };
 
 /** "forge-uv-and-texel-density" is read as "UV and texel density". */

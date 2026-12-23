@@ -2531,6 +2531,16 @@ export const PT = {
   "This kind of file is not opened from here.": "Esse tipo de arquivo não é aberto por aqui.",
   "This picture cannot be read.": "Não foi possível ler esta imagem.",
   "This picture is too large.": "Esta imagem é grande demais.",
+  "game": "Fazer o jogo",
+  "Roblox: scripts": "Roblox: scripts",
+  "Roblox: safe remotes": "Roblox: remotes seguros",
+  "Roblox: saving": "Roblox: salvar progresso",
+  "Roblox: shop and passes": "Roblox: loja e passes",
+  "Roblox: performance": "Roblox: desempenho",
+  "Game plan": "Plano do jogo",
+  "Game economy": "Economia do jogo",
+  "Game enemies": "Inimigos do jogo",
+  "Reference picture": "Imagem de referência",
 };
 
 // Messages of the server with something variable inside.

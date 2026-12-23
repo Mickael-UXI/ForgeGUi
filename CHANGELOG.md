@@ -11,6 +11,10 @@ while the version is 0.x the tool contract may still change (breaking changes ar
   a file, its folder, or opens it with its own program ([what is read](docs/studio.md#give-them-files)).
 - `forge_import_model` brings GLB, glTF, FBX, OBJ, STL, PLY and `.blend` files into the scene, with a height in metres if you want one.
 - A skill for files that the user gives: "Attached files".
+- Nine skills for making a whole game: plan, reference pictures, and for Roblox scripts, safe remotes, saving, shop, economy, performance
+  and enemies. They bring Luau modules that a project can copy, a small game to start from, a script that plays an economy for ten hours,
+  one that counts what makes a place slow, and one that turns an imported model into an enemy. All of it is tested in a simulation
+  outside of Roblox (`tests/luau`), not in Roblox Studio.
 - Models from other providers see the previews too, when they take pictures.
 - Sign-in with Discord for apps that are built with a Supabase project ([how](docs/cloud.md)): the app opens only after it,
   shows name and picture, joins the Discord server with a role, and works for five days without internet.

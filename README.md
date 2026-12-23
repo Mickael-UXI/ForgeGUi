@@ -30,7 +30,7 @@ measured: triangle counts, quality findings, file hashes, a re-import check of e
 | **A team of agents.** One plans, one builds, one reviews. Watch them in the workshop. | **One message box.** Choose who answers, how they work and how hard they think. |
 
 There are also whole maps (island, forest, village, mountains, canyon), 22 props, models of your own built from up to 200 shaped parts, videos with nine camera moves, a code editor,
-and 37 skills that teach the agents how to do a job well. The tools make all of it by rules on your
+and 49 skills that teach the agents how to do a job well, nine of them about making the whole game: plan, code, saving, shop, economy, enemies. The tools make all of it by rules on your
 computer, not with an AI model; only **Draw with AI** in the covers area asks OpenAI for a picture, with your own API key.
 
 ## Install

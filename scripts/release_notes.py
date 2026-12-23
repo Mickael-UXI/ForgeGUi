@@ -12,6 +12,8 @@ HEAD = """\
 rights and no Python. You also need [Blender](https://www.blender.org/download/) 4.2 or newer, which is free; the app asks
 where it is if it does not find it.
 
+**Em português:** [como instalar e usar](docs/pt/README.md).
+
 | File | For |
 |---|---|
 | `ForgeStudio-Setup-{v}.exe` | The installer: the app, a Start menu entry, an uninstaller |
@@ -46,12 +48,25 @@ def changes(wanted: str) -> str:
     return found[1].strip()
 
 
+def for_the_page(text: str, wanted: str) -> str:
+    """A release page breaks each line where the file does, and knows no paths inside of the repository."""
+    lines: list[str] = []
+    for line in text.splitlines():
+        goes_on = line.strip() and not re.match(r"\s*([-*|#]|\d+\.\s|\*\*)", line)
+        if goes_on and lines and lines[-1].strip() and not lines[-1].startswith(("#", "|")):
+            lines[-1] += " " + line.strip()
+        else:
+            lines.append(line)
+    there = f"https://github.com/Mickael-UXI/ForgeGUi/blob/v{wanted}/"
+    return re.sub(r"\]\((?!\w+:|#)", f"]({there}", "\n".join(lines))
+
+
 def main() -> None:
     now = version()
     if "--version" in sys.argv:
         print(now)
     else:
-        print(HEAD.format(v=now) + changes(now))
+        print(for_the_page(HEAD.format(v=now) + changes(now), now))
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 
@@ -25,5 +26,18 @@ def test_this_version_has_notes(request: pytest.FixtureRequest) -> None:
     assert made.returncode == 0, made.stderr
     assert f"ForgeStudio-Setup-{__version__}.exe" in made.stdout
     assert "not signed" in made.stdout
-    assert "### Added" in made.stdout
+    assert "\n### " in made.stdout
     assert "{v}" not in made.stdout
+
+
+def test_the_notes_read_well_on_the_release_page(request: pytest.FixtureRequest) -> None:
+    made = notes(request.config.rootpath).stdout
+    assert re.findall(r"\]\((?!https://)", made) == []
+    linked = re.findall(rf"/blob/v{re.escape(__version__)}/([^)#]+)", made)
+    assert linked and all((request.config.rootpath / path).is_file() for path in linked)
+    # Lines are not broken in the middle of a sentence, and tables and lists stay what they are.
+    assert "administrator rights and no Python" in made
+    assert "\n| File | For |\n|---|---|\n| `ForgeStudio-Setup" in made
+    starts = ("- ", "#", "|", "**")
+    lines = [line.strip() for line in made.splitlines() if line.strip()]
+    assert all(s.startswith(starts) or s[0].isupper() for s in lines)

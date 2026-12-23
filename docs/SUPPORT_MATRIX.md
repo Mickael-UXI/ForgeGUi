@@ -21,7 +21,8 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 | Worker on Blender's bundled Python 3.10 / 3.11 | Implemented, unverified | code avoids newer syntax; not run on those interpreters |
 | Linux | Verified | everything above |
 | macOS, Windows without Blender | Verified on GitHub's runners, Python 3.11 - 3.13 | [CI run](https://github.com/Mickael-UXI/ForgeGUi/actions/runs/50910232653) of commit `a1559bf`: `pytest -m "not blender"`, macOS 664 passed, 11 skipped; Windows 656 passed, 19 skipped |
-| macOS, Windows with a real Blender | Implemented, unverified | no machine or CI job with Blender for them |
+| Windows with a real Blender 4.5 | Verified on GitHub's runners | `.github/workflows/windows.yml`: `scripts/smoke_test.py` from the source and from the installed program |
+| macOS with a real Blender | Implemented, unverified | no machine or CI job with Blender for it |
 | Docker image / compose | Implemented, unverified | `Dockerfile`, `docker-compose.yml`: **never built** (no Docker daemon available). The compose server settings were checked against the real config loader |
 | Built wheel installs and runs outside the repo | Verified | wheel built with `python -m build`, installed into a clean 3.12 venv, `doctor` and `scripts/smoke_test.py --mode binary` passed from a different directory |
 | GitHub Actions workflows | `ci.yml` verified; others not | [CI run](https://github.com/Mickael-UXI/ForgeGUi/actions/runs/50910232653) of commit `a1559bf`: all 16 jobs succeeded |
@@ -152,7 +153,9 @@ account was ever used**, and no real Supabase project or Discord server.
 | Sign-in with Discord: PKCE, cancelled, expired, five days without internet, banned, joining the server with a role | Verified with stand-ins of Supabase Auth and Discord, a real PostgreSQL and PostgREST, and the real function in Deno; **UNVERIFIED** with the real services | `tests/cloud/test_sign_in.py` |
 | The rules of the database: roles, drafts, reports, mute and ban, limits, storage | Verified on a real PostgreSQL 16 with PostgREST; **not yet applied to a real Supabase project** | `tests/cloud/test_rules.py` |
 | Marketplace and moderation, also in Chromium: offer, check, publish, take, like, comment, report, hide, mute, ban, log, limits | Verified in the same way; Supabase's storage is a stand-in | `tests/cloud/test_market.py`, `tests/cloud/test_market_page.py` |
-| The native window (`pywebview`) | Implemented, unverified | no display here; the browser is the tested way |
+| Ending old versions: the page that asks for the update, offline too, what is open goes on, no version that nobody can get | Verified in the same way, with a stand-in of GitHub's answer; **no second version exists yet** to try it with | `tests/cloud/test_sign_in.py`, `tests/cloud/test_market.py`, `tests/cloud/test_market_page.py` |
+| The kit of the skill "Roblox: trailers": check, preview, a whole draft with sound | Two of its examples made on Linux by hand; **not run on Windows or macOS** | manual run; `tests/studio/test_folders.py` proves that an agent copies it complete |
+| The native window (`pywebview`) | Opens, brings WebView2 and ends the program on GitHub's Windows runners; not tried on macOS and Linux, where the browser is the tested way | `.github/workflows/windows.yml` |
 
 ## Remote gateway
 

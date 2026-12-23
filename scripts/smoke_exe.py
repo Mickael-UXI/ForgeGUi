@@ -32,7 +32,8 @@ KEPT = ("SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "TEMP", "TMP", "USERPR
         "LOCALAPPDATA", "APPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMDATA", "USERNAME",
         "FORGE_BLENDER_PATH")  # fmt: skip
 SYSTEM_PATH = r"C:\Windows\System32;C:\Windows" if sys.platform == "win32" else "/usr/bin:/bin"
-FEWEST_TOOLS = 81
+FEWEST_TOOLS = 83
+SKILLS = Path(__file__).parents[1] / "src/forge_studio/skillpack"
 PRIVATE = [
     re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----\s+[A-Za-z0-9+/]{40}"),
     re.compile(rb"sk-ant-api\d\d-[A-Za-z0-9_-]{20}"),
@@ -136,6 +137,19 @@ class Checks:
     def contents(self, folder: Path) -> None:
         found = [p for p in _files(folder) if any(r.search(p.read_bytes()) for r in PRIVATE)]
         self.check("no keys inside", not found, found or "")
+        for pack in folder.rglob("forge_studio/skillpack"):  # the single file hides its contents
+            missing = _names(SKILLS) - _names(pack)
+            self.check(
+                "skills are whole", not missing, sorted(missing) or f"{len(_names(pack))} files"
+            )
+
+
+def _names(folder: Path) -> set[str]:
+    return {
+        p.relative_to(folder).as_posix()
+        for p in folder.rglob("*")
+        if p.is_file() and "__pycache__" not in p.parts
+    }
 
 
 def _schemas(value: Any) -> Iterator[dict[str, Any]]:

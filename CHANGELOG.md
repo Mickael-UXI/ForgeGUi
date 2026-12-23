@@ -20,12 +20,24 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 - The bar at the left shows the names of the areas when the window has room, and can be folded. The workshops, skills and
   settings have small moving scenes; the characters on the message box walk about and hop while you write.
 - A low-power mode for slow computers: no glow, no shadows and fewer pixels in 3D, and nothing moves.
+- `forge_build_model`: a finished model in one call from up to 200 parts (box, ball, turned, tube, plate with a thin edge), with
+  bevels, mirrored and repeated parts, and findings about parts that hang loose, flicker or have raw edges.
+- 27 movements for people with katana, greatsword and pistol, spells and poses, in `forge_animate_character`. The weapon moves
+  from the sheath into the hand and back. `forge_export_roblox_clips` writes them for R15 characters in Roblox, with a Luau kit.
+- People from 30 ready looks (knight, ninja, pirate, robot and more) with faces, hair, clothes and gear that can be mixed, and
+  12 animals with their own shape.
+- Four large skills for Roblox: interfaces, models, combat animation and effects, with ready Luau code, previews and references.
+  Four more skills: models from parts, game screens, covers and trailers, and dividing work between several agents.
+- An agent can copy the ready code of a skill into the open folder, piece by piece as you allow it. It never replaces a file.
 
 ### Changed
+- Twelve of the shipped skills teach the newer tools: music in styles and with separate tracks, sounds in rooms, a free camera with
+  nine kinds of light, faces and gear, clips for fights.
 - The Windows installer is one light page: what is installed, the folder, a shortcut and the terminal command. It installs for
   the current user; `/ALLUSERS` installs for everyone.
 
 ### Fixed
+- The packaged app left out the Python scripts that come with skills.
 - On screens with a scale other than 100% the 3D view was cut off: only a corner of the scene was seen.
 - A broken connection of Claude Code is told in a moment instead of after minutes of silent attempts, and as its cause instead
   of "ECONNREFUSED".

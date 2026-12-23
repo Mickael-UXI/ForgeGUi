@@ -18,6 +18,8 @@ ICON = str(ROOT / "packaging/windows/forge.ico") if WINDOWS else None
 
 datas = [
     *collect_data_files("forge_studio", excludes=["**/__pycache__/**"]),
+    # With its Python scripts, which collect_data_files leaves out.
+    (str(ROOT / "src/forge_studio/skillpack"), "forge_studio/skillpack"),
     # Runs inside Blender's own Python, so it has to stay readable source.
     (str(ROOT / "blender_runtime"), "blender_runtime"),
     (str(ROOT / "LICENSE"), "."),

@@ -5,7 +5,7 @@ videos. Connect Claude, ChatGPT or another provider, say what you want, and watc
 
 ![Forge Studio: a village in the 3D view, and beside it the conversation in which two agents built and reviewed it](docs/images/studio.jpg)
 
-The same 81 tools are also an open-source [Model Context Protocol](https://modelcontextprotocol.io) server, so Claude Code,
+The same 83 tools are also an open-source [Model Context Protocol](https://modelcontextprotocol.io) server, so Claude Code,
 Gemini CLI and other AI programs can use them without the app. The tools drive a real headless Blender and report what they
 measured: triangle counts, quality findings, file hashes, a re-import check of every GLB, glTF, FBX, OBJ and STL.
 
@@ -21,7 +21,7 @@ measured: triangle counts, quality findings, file hashes, a re-import check of e
 | | |
 |---|---|
 | ![A dancing character in the 3D studio](docs/images/animation.jpg) | ![An inventory screen in fantasy style](docs/images/screens.jpg) |
-| **Characters and animation.** People and animals with a skeleton, nine ready-made clips, and your own keyframes. | **Game screens.** Ten templates in seven styles, checked for touch size, contrast and cut text. They come out as a Roblox module and a web page. |
+| **Characters and animation.** 30 looks for people, 12 animals, 36 ready-made clips with sword, greatsword and pistol, and your own keyframes. | **Game screens.** Ten templates in seven styles, checked for touch size, contrast and cut text. They come out as a Roblox module and a web page. |
 | ![A game cover with a character cut out of the scene](docs/images/covers.jpg) | ![A portal effect](docs/images/effects.jpg) |
 | **Covers and icons.** Your characters cut out by themselves, in six sizes, checked at the size of a list. | **Sprites and effects.** Pixel art, and 12 animated effects as sheets for particle systems. |
 | ![A tune for an adventure](docs/images/music.jpg) | ![A map of linked notes](docs/images/notes.jpg) |
@@ -29,8 +29,8 @@ measured: triangle counts, quality findings, file hashes, a re-import check of e
 | ![The agents at work in their workshop](docs/images/workshop.jpg) | ![The start of the app](docs/images/start.jpg) |
 | **A team of agents.** One plans, one builds, one reviews. Watch them in the workshop. | **One message box.** Choose who answers, how they work and how hard they think. |
 
-There are also whole maps (island, forest, village, mountains, canyon), 22 props, videos with nine camera moves, a code editor,
-and 29 skills that teach the agents how to do a job well. The tools make all of it by rules on your
+There are also whole maps (island, forest, village, mountains, canyon), 22 props, models of your own built from up to 200 shaped parts, videos with nine camera moves, a code editor,
+and 37 skills that teach the agents how to do a job well. The tools make all of it by rules on your
 computer, not with an AI model; only **Draw with AI** in the covers area asks OpenAI for a picture, with your own API key.
 
 ## Install
@@ -93,7 +93,7 @@ More prompts are in [`examples/`](examples/README.md).
 
 | To | Read |
 |---|---|
-| Browse the 81 tools | `forge tools list`, `forge tools search "cut a hole"`, or the [reference](docs/tools/README.md) |
+| Browse the 83 tools | `forge tools list`, `forge tools search "cut a hole"`, or the [reference](docs/tools/README.md) |
 | Run a tool without an AI | [The `forge` command](docs/cli.md) |
 | Connect over HTTP, with tokens, limits and an audit log | [The gateway](docs/gateway.md) |
 | Use the tools with the OpenAI, Gemini or Anthropic API | [Tool definitions](docs/schemas.md) |

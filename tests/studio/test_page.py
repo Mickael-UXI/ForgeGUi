@@ -206,6 +206,23 @@ async def test_every_area_fits_its_window(window: Window, page: Any, width: int)
         assert await page.locator(".area:not([hidden]), .talk:not([hidden])").count() >= 1
 
 
+@pytest.mark.parametrize("density", [1, 1.5, 2])
+async def test_the_3d_view_fills_its_place_on_sharp_screens(
+    window: Window, page: Any, density: float
+) -> None:
+    sharp = await page.context.browser.new_context(
+        viewport={"width": 1280, "height": 800}, device_scale_factor=density, locale="en-US",
+        storage_state=await page.context.storage_state(),
+    )  # fmt: skip
+    other = await sharp.new_page()
+    await other.goto(window.running.address.split("/?")[0])
+    await other.get_by_role("button", name="3D studio").click()
+    await playwright.expect(other.locator("#view")).to_be_visible()
+    place, view = [await other.locator(s).bounding_box() for s in ("#stage", "#view")]
+    assert view == pytest.approx(place, abs=1)
+    await sharp.close()
+
+
 async def test_a_better_prompt_is_offered_and_not_forced(
     window: Window, program: ClaudeProgram, page: Any
 ) -> None:

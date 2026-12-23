@@ -16,6 +16,7 @@ while the version is 0.x the tool contract may still change (breaking changes ar
   GitHub at each start; Settings, Help and updates turns it off).
 
 ### Fixed
+- On screens with a scale other than 100% the 3D view was cut off: only a corner of the scene was seen.
 - A broken connection of Claude Code is told in a moment instead of after minutes of silent attempts, and as its cause instead
   of "ECONNREFUSED".
 - Warnings no longer cover the message box, stay long enough to be read, and can be closed.

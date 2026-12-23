@@ -58,7 +58,7 @@ textarea.code { font: 13px/1.5 var(--mono); }
 .project-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; font-weight: 600; }
 .project-state { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stage { grid-area: stage; position: relative; min-height: 0; overflow: hidden; background: var(--void); }
-.stage canvas { display: block; }
+.stage canvas { display: block; width: 100%; height: 100%; }
 .stage-note { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: var(--s3); padding: var(--s5); text-align: center; }
 .stage-note h2 { font-size: 22px; font-weight: 660; font-stretch: 108%; }
 .stage-note p { max-width: 48ch; color: var(--ash); }

@@ -6,6 +6,12 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 ## [Unreleased]
 
 ### Added
+- [Marketplace](docs/market.md) for apps with a sign-in: offer and take models, sounds, effects, code, skills, prompts, notes, MCP servers
+  and services, with pictures, licences, likes, comments and reports. The server looks into every file before it is published and refuses
+  keys, programs and files that are not what their name says.
+- Moderation in the app: reports, waiting and hidden offers, muting and banning with a reason and a length, roles, limits, and a list of
+  what was decided. If you already set up the online part, run `supabase db push` and `supabase functions deploy forge` again.
+- [A guide in Portuguese](docs/pt/README.md).
 - Files in a conversation: choose, drop or paste pictures, videos, sounds, texts, 3D and Roblox files or a whole folder. The agents see
   the pictures and moments of a video, read texts and the scripts inside Roblox files, and take files into the project. A click shows
   a file, its folder, or opens it with its own program ([what is read](docs/studio.md#give-them-files)).

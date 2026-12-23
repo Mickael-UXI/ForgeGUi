@@ -1,0 +1,180 @@
+# Forge Studio em português
+
+O Forge Studio é um app para computador em que agentes de IA constroem o jogo com você: cenas em 3D, personagens animados, sons,
+músicas, telas, capas e vídeos. Você conversa, vê a cena mudar e decide sobre o que é arriscado.
+
+![O marketplace do app](../images/market-pt.jpg)
+
+*App e banco de dados reais, com pessoas inventadas. Os modelos foram feitos com as ferramentas do Forge.*
+
+Este guia tem o essencial. O [guia completo](../studio.md) e os outros documentos estão em inglês.
+
+[Instalar](#instalar) | [Conectar a IA](#conectar-a-ia) | [Mandar arquivos](#mandar-arquivos-para-a-ia) |
+[Marketplace](#marketplace) | [Moderação](#moderação) | [Parte online](#ligar-a-parte-online) | [Problemas](#quando-algo-não-funciona)
+
+## Instalar
+
+Você precisa do Python 3.11 ou mais novo.
+
+```bash
+git clone https://github.com/Mickael-UXI/ForgeGUi.git
+cd ForgeGUi
+python -m venv .venv
+```
+
+No Windows:
+
+```powershell
+.venv\Scripts\activate
+pip install -e ".[studio]"
+forge studio
+```
+
+No Linux e no macOS:
+
+```bash
+source .venv/bin/activate
+pip install -e ".[studio]"
+forge studio
+```
+
+O app constrói no Blender, que é grátis. Se ele não encontrar um, abra **Estúdio 3D**: no Windows e no Linux de 64 bits um clique
+instala o Blender 4.5.0 de blender.org (cerca de 400 MB). Isso não pede direitos de administrador.
+
+O instalador e a versão portátil para Windows são montados e testados a cada mudança, mas ainda não foram publicados.
+
+## Conectar a IA
+
+Abra **Configurações, Contas** e conecte pelo menos uma:
+
+| Conta | Como | O que gasta |
+|---|---|---|
+| Claude, seu plano | Instale o [Claude Code](https://code.claude.com/docs/en/overview), rode `claude auth login` uma vez e clique em verificar de novo | O seu plano |
+| Claude, chave de API | Cole uma chave do Claude Console | Cobrado por uso |
+| ChatGPT, seu plano | **Continuar com o ChatGPT** e permita no navegador | O que o seu plano inclui |
+| ChatGPT, chave de API | Cole uma chave da plataforma da OpenAI | Cobrado por uso |
+| Outras 17 | Planos grátis como Groq, Gemini e OpenRouter, ou modelos no seu computador com Ollama e LM Studio | Depende da conta |
+
+As chaves ficam no cofre de senhas do sistema, nunca em um arquivo do app. O app não troca a forma de pagamento sozinho: quando um
+plano chega ao limite, ele para e avisa.
+
+## Mandar arquivos para a IA
+
+Use o **+** na caixa de mensagem, arraste arquivos ou uma pasta para a janela, ou cole uma imagem. Até 60 arquivos por mensagem, de
+até 200 MB cada.
+
+| Arquivo | O que a IA recebe |
+|---|---|
+| Imagem | A própria imagem |
+| Vídeo | Duração, tamanho e nove momentos em uma folha |
+| Som | Duração e volume. **Nenhuma IA ouve o som** |
+| Texto e código | O texto |
+| Roblox (`.rbxm`, `.rbxl`, `.rbxmx`, `.rbxlx`) | A árvore do que há dentro e cada script |
+| 3D (GLB, glTF, FBX, OBJ, STL, PLY, `.blend`) | O modelo, que pode entrar na cena |
+| O resto, PDF também | Só o nome e o tamanho |
+
+Clique em um arquivo da conversa para ver, mostrar na pasta ou abrir com o programa dele.
+
+## Marketplace
+
+Quem entra na mesma comunidade pode publicar e baixar modelos, sons, efeitos, código, skills, prompts, notas, servidores MCP e serviços.
+Tudo é grátis; o app não movimenta dinheiro.
+
+- **Baixar** guarda os arquivos em uma pasta própria, com o nome do autor e a licença. Nada é executado.
+- **Colocar na cena** traz um modelo 3D. **Inserir na mensagem** escreve um prompt na caixa, para você ler antes de enviar.
+- **Adicionar às minhas skills** pergunta antes. Uma skill diz aos agentes o que fazer: leia primeiro.
+- **Publicar algo** pede nome, licença e um arquivo ou texto. O rascunho só você vê.
+
+Ao publicar, o servidor olha cada arquivo e recusa chaves e senhas, programas dentro de um zip e arquivos que não são o que o nome diz.
+Ele não encontra código ruim: quem baixa ainda precisa olhar. Texturas de um modelo vão dentro do GLB ou em um zip. Publique só o que é seu.
+
+## Moderação
+
+A área **Moderação** aparece para moderadores e administradores.
+
+![As denúncias, como um moderador as vê](../images/moderation-pt.jpg)
+
+| | Moderador | Administrador |
+|---|---|---|
+| Decidir sobre denúncias, publicações em espera ou escondidas e comentários | sim | sim |
+| Silenciar e banir membros | sim | sim |
+| Silenciar e banir moderadores | não | sim |
+| Dar e tirar cargos, mudar os limites | não | sim |
+
+- **Silenciado**: olha, baixa, curte e denuncia, mas não publica nem comenta.
+- **Banido**: sai da conta e não usa o app; o que publicou deixa de aparecer.
+- Vale por um dia, uma semana, um mês ou até alguém encerrar. A pessoa lê o motivo.
+- Uma publicação denunciada por três pessoas fica escondida até um moderador decidir.
+- **O que foi decidido** mostra quem fez o quê e por quê.
+
+O servidor aplica a decisão na hora. O app da pessoa fica sabendo quando abre de novo ou em até dez minutos.
+
+## Ligar a parte online
+
+O login com Discord, o marketplace e a moderação precisam de um projeto no [Supabase](https://supabase.com) e de um
+[aplicativo no Discord](https://discord.com/developers/applications). Os dois têm plano grátis.
+
+**1. Discord, o aplicativo.** Em *OAuth2*, adicione este redirecionamento: `https://SEU-PROJETO.supabase.co/auth/v1/callback`. Copie o
+*Client ID* e o *Client Secret*.
+
+**2. Discord, o bot.** Em *Bot*, crie um token. Convide o bot para o seu servidor com o escopo `bot` e as permissões *Criar convite* e
+*Gerenciar cargos*. Nas configurações do servidor, arraste o cargo do bot **para cima** do cargo que ele vai dar.
+
+**3. Supabase, o login.** Em *Authentication, Sign In / Providers, Discord*, ligue e cole o Client ID e o Client Secret. O segredo fica
+só ali.
+
+**4. Supabase, tabelas e função.** Com a [CLI do Supabase](https://supabase.com/docs/guides/cli), nesta pasta:
+
+```bash
+supabase link --project-ref SEU-PROJETO
+```
+
+```bash
+supabase db push
+```
+
+```bash
+supabase functions deploy forge
+```
+
+Rode os dois últimos de novo sempre que uma atualização mudar algo em `supabase/`. **Se você configurou isto antes de 23 de dezembro de
+2026, faça agora**: o marketplace precisa da parte mais nova.
+
+**5. Supabase, os segredos da função.** Em *Edge Functions, Secrets*:
+
+| Nome | Valor |
+|---|---|
+| `DISCORD_BOT_TOKEN` | O token do bot |
+| `DISCORD_GUILD_ID` | O ID do seu servidor |
+| `DISCORD_ROLE_ID` | O ID do cargo que todos recebem |
+
+**6. O app.** Ele precisa do endereço do projeto e da chave *publishable*, que é feita para ser pública. O app não abre com uma chave
+secreta.
+
+- Para testar pelo código: defina `FORGE_STUDIO__CLOUD_URL` e `FORGE_STUDIO__CLOUD_KEY` e rode `forge studio`.
+- Para os arquivos de Windows: no GitHub, em *Settings, Secrets and variables, Actions, Variables*, crie `FORGE_CLOUD_URL` e
+  `FORGE_CLOUD_KEY`. A próxima montagem coloca as duas no app.
+
+**7. O primeiro administrador.** Entre no app uma vez. Depois, no *SQL Editor* do Supabase, com o seu nome do Discord:
+
+```sql
+update public.standing set role = 'admin'
+where id = (select id from public.profiles where name = 'SEU NOME');
+```
+
+Feche e abra o app: **Moderação** aparece à esquerda. Os outros cargos você dá ali, em **Pessoas**.
+
+## Quando algo não funciona
+
+- **A conta não conecta**: o cartão dela mostra até onde o caminho chega e o que está no meio (um proxy desligado, um antivírus, a
+  internet). **Ignorar essa configuração no app** resolve o caso mais comum. [Mais sobre isso](../studio.md#when-an-account-does-not-connect).
+- **O login termina, mas a pessoa não entra no servidor do Discord**: o motivo aparece no menu da foto. Quase sempre o cargo do bot está
+  abaixo do cargo que ele deve dar.
+- **O marketplace diz que não está conectado**: faltam o endereço e a chave do passo 6.
+- **Um erro sem explicação**: **Configurações, Ajuda e atualizações** tem um relatório para copiar, sem mensagens, chaves ou nomes.
+
+## O que ainda não foi testado
+
+O app foi testado com substitutos dos serviços, porque o projeto não tem contas para isso. Ainda não foram usados: contas reais do Claude e
+do ChatGPT, um projeto real do Supabase, um login real do Discord e o Roblox Studio. A [tabela completa](../SUPPORT_MATRIX.md) diz o que
+foi verificado e como.

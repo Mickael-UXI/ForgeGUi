@@ -1,7 +1,8 @@
 # The online part: sign-in with Discord
 
 Without this, Forge Studio works on one computer and has no sign-in. With it, the desktop app opens only after a sign-in with
-Discord, everybody who signs in joins your Discord server with a role, and people can be banned or muted.
+Discord, everybody who signs in joins your Discord server with a role, people can share their work in a
+[marketplace](market.md), and moderators can mute or ban.
 
 It needs a [Supabase](https://supabase.com) project and a [Discord application](https://discord.com/developers/applications).
 Both have a free plan. The tables, their rules and the server function are in `supabase/`.
@@ -25,6 +26,9 @@ supabase db push
 supabase functions deploy forge
 ```
 
+Run the last two again after an update of this repository that changes something in `supabase/`. `db push` applies only what is new.
+**If you set this up before 23 December 2026, do it now**: the marketplace needs the newest file there, and the function goes with it.
+
 **5. Supabase, the secrets of the function.** *Edge Functions, Secrets*:
 
 | Name | Value |
@@ -47,6 +51,9 @@ database decide what somebody may do. The app refuses to start with a secret key
 update public.standing set role = 'admin'
 where id = (select id from public.profiles where name = 'YOUR NAME');
 ```
+
+The app shows **Moderation** after its next start. Further roles are given there, under **People**
+([who may do what](market.md#moderators-and-administrators)).
 
 ## What happens at a sign-in
 
@@ -72,5 +79,5 @@ where the rules of the database refuse a banned account.
 
 ## Tested, and not
 
-`tests/cloud` runs the app against a real PostgreSQL with these migrations, a real PostgREST and the real function in Deno.
-Supabase Auth and Discord are stand-ins there. A sign-in with the real services has not been tried yet.
+`tests/cloud` runs the app, the marketplace and the panel in a browser against a real PostgreSQL with these migrations, a real
+PostgREST and the real function in Deno. Supabase Auth, Supabase's storage and Discord are stand-ins there. A sign-in with the real services has not been tried yet.

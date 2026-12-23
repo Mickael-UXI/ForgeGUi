@@ -1,5 +1,7 @@
 # Forge Studio, the desktop app
 
+[Em português](pt/README.md)
+
 A window with your 3D scene on the left and a conversation with Claude and ChatGPT on the right. They build with
 the same tools every other client uses; you see each step in the scene and decide about the risky ones.
 
@@ -27,6 +29,9 @@ You can also install it yourself (<https://www.blender.org/download/>) or say wh
 
 An app that was built for a community asks for a [sign-in with Discord](cloud.md) first. Your picture at the lower left has the
 menu to sign out. The app from the source has no sign-in unless you set one up.
+
+With a sign-in comes the [marketplace](market.md), where people offer each other models, sounds, code and skills, and the area
+**Moderation** for those who keep it in order.
 
 ## Connect your accounts
 
@@ -139,5 +144,5 @@ The window is served at `127.0.0.1` with a new key at every start, so other comp
 
 ## Not tried
 
-The app was tested against stand-ins for both vendors, because the project has no accounts to test with: see the
+The app was tested against stand-ins of the AI services, Supabase and Discord, because the project has no accounts to test with: see the
 [support matrix](SUPPORT_MATRIX.md#forge-studio).

@@ -52,6 +52,30 @@ imports the MCP SDK is `mcp_adapter/`.
 - `catalog.py` describes the tools (category, risk, search) for every front end; `fileops.py` writes files
   with a timestamped backup.
 
+### The desktop app
+
+`studio/` is a third front end: a web server on 127.0.0.1 that answers only its own window, and a page without any framework or
+build step ([ADR 0009](decisions/0009-studio-app.md)).
+
+```mermaid
+flowchart LR
+    P[web/<br/>the page] -- "requests, one stream of events" --> V[server.py, market_routes.py]
+    V --> A[app.py<br/>puts the parts together]
+    A --> R[runs.py, crew.py, ultra.py, goals.py<br/>who works, in which order, until when]
+    R --> E[engines/<br/>Claude Code, Anthropic, OpenAI, chat completions]
+    E --> X[toolbox.py<br/>the one way to the tools: limits, permission]
+    X --> T[run_tool, as every other client]
+    A --> C[cloud.py, market.py<br/>only when an online part is set up]
+    C -- "https, the person's own token" --> S[(Supabase: PostgreSQL with row level security,<br/>storage, the function forge)]
+```
+
+- An engine speaks one vendor's protocol and reports into a `Turn`. It has no other way to act than the toolbox.
+- What happens goes out as numbered events (`events.py`), so a page that was away picks up where it stopped.
+- `cloud.py` signs in and keeps the sign-in alive; `market.py` has the marketplace and the panel. The app decides nothing about
+  rights: a rule that matters stands in `supabase/migrations/`, and `supabase/functions/forge/` does what needs a secret (joining the
+  Discord server, looking into files before they are published, deleting an account, an AI that the server pays for).
+- Adding a language means one file beside `web/js/pt.js`; `tests/studio/test_texts.py` finds texts without a translation.
+
 ## A tool call, end to end
 
 ```mermaid
@@ -83,19 +107,12 @@ sequenceDiagram
 See [ADR 0001](decisions/0001-blender-backend-sdk-and-license.md) (why a separate process) and
 [ADR 0002](decisions/0002-worker-protocol-jobs-and-recovery.md) (protocol, jobs, recovery). In short:
 the worker connects back to a loopback port with a one-time token, frames are 4-byte big-endian
-length + JSON-RPC 2.0, the first message is `rpc.hello`, and only registered commands exist:
+length + JSON-RPC 2.0, the first message is `rpc.hello`, and only registered commands exist. There are 59, in these groups:
 
-`bake.run`, `export.asset`, `export.verify_roundtrip`, `inspect.mesh`, `inspect.objects`,
-`inspect.scene`, `materials.apply`, `materials.assign_texture`, `materials.create_pbr`,
-`materials.create_procedural`, `materials.export_graph`, `materials.import_graph`,
-`materials.inspect`, `materials.preview`, `materials.set_resolution`,
-`modeling.apply_transforms`, `modeling.boolean`, `modeling.cleanup`, `modeling.create_primitive`,
-`modeling.delete_objects`, `modeling.duplicate`, `modeling.edit_mesh`, `modeling.join`,
-`modeling.modifier`, `modeling.object_counts`, `modeling.separate`, `modeling.set_pivot`,
-`modeling.shading`, `modeling.transform_objects`, `qc.collect`, `render.preview`, `scene.info`,
-`scene.open_blend`, `scene.reset`, `scene.save_blend`, `uv.generate`, `uv.inspect`, `uv.manage`.
+`animation.*`, `bake.*`, `character.*`, `creature.*`, `export.*`, `import.*`, `inspect.*`, `materials.*`, `modeling.*`, `parts.*`,
+`props.*`, `qc.*`, `render.*`, `scene.*`, `uv.*`, `video.*`, `world.*`.
 
-The list is an exact-equality allowlist in `tests/blender/test_worker.py`: adding a command is a reviewed change, and none of them executes code the client supplies.
+The whole list is an exact-equality allowlist in `tests/blender/test_worker.py`: adding a command is a reviewed change, and none of them executes code the client supplies.
 
 ## Quality control
 
@@ -135,6 +152,9 @@ stateDiagram-v2
 ```
 $FORGE_HOME/
   forge.db                      projects, assets, exports, qc_reports, jobs, audit_log, schema_migrations
+  studio/                       the app: preferences, conversations and their files, the sign-in's name and picture
+  downloads/                    what was taken from the marketplace, one folder each
+  skills/                       skills that you added
   library/materials/<name>/     saved materials (material.json + textures), shared by all projects
   logs/forge-studio.log         rotating, JSON lines, secrets redacted
   projects/<slug>/

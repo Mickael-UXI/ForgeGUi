@@ -136,7 +136,7 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 ## Forge Studio
 
 "Stand-in" means a local server or program written for the tests from the vendor's documentation. **No real Claude or ChatGPT
-account was ever used.**
+account was ever used**, and no real Supabase project or Discord server.
 
 | Feature | Status | Proof |
 |---|---|---|
@@ -149,6 +149,9 @@ account was ever used.**
 | Roblox files (`.rbxm`, `.rbxmx`): tree and scripts | Verified with files that Lune wrote; **no file from Roblox Studio itself** was at hand | `tests/unit/test_roblox_files.py` |
 | Moments out of a video from outside | Verified on Blender 4.0.2 and bpy 5.x | `tests/blender/test_video_tools.py` |
 | Local access control: one-time address, cookie, Host, Origin, content security policy | Verified | `tests/studio/test_server.py` |
+| Sign-in with Discord: PKCE, cancelled, expired, five days without internet, banned, joining the server with a role | Verified with stand-ins of Supabase Auth and Discord, a real PostgreSQL and PostgREST, and the real function in Deno; **UNVERIFIED** with the real services | `tests/cloud/test_sign_in.py` |
+| The rules of the database: roles, drafts, reports, mute and ban, limits, storage | Verified on a real PostgreSQL 16 with PostgREST; **not yet applied to a real Supabase project** | `tests/cloud/test_rules.py` |
+| Marketplace and moderation, also in Chromium: offer, check, publish, take, like, comment, report, hide, mute, ban, log, limits | Verified in the same way; Supabase's storage is a stand-in | `tests/cloud/test_market.py`, `tests/cloud/test_market_page.py` |
 | The native window (`pywebview`) | Implemented, unverified | no display here; the browser is the tested way |
 
 ## Remote gateway
@@ -183,11 +186,9 @@ account was ever used.**
 
 Start-up time, measured on 2026-12-21 on the 4-core Linux development container from an installed wheel
 (15 runs each, median / slowest): `forge --version` 28 / 32 ms, `forge version` 319 / 505 ms, `forge --help`
-284 / 348 ms, `forge tools list` 524 / 716 ms, `forge --json config list` 281 / 391 ms. Packaged executables do
-not exist yet and will need their own numbers.
+284 / 348 ms, `forge tools list` 524 / 716 ms, `forge --json config list` 281 / 391 ms. Packaged executables will need their own numbers.
 
 ## Not implemented yet (deliberately absent from the tool list)
 
 Optimisation (decimate chains, LOD, `forge_suggest_optimizations`), game-engine export profiles,
-AI generation providers for 3D models, environments,
-dashboard, and the Phase 2 leftovers listed in [ROADMAP](ROADMAP.md).
+AI generation of 3D models, the dashboard in the terminal, and the Phase 2 leftovers listed in [ROADMAP](ROADMAP.md).

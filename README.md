@@ -13,7 +13,7 @@ measured: triangle counts, quality findings, file hashes, a re-import check of e
 > was tested against stand-ins of the AI services, never with real accounts. The pictures show the real app and real results;
 > the agents' replies in them were scripted.
 
-[Install](#install) | [What you can make](#what-you-can-make) | [What is verified](#what-is-verified) |
+[Em português](docs/pt/README.md) | [Install](#install) | [What you can make](#what-you-can-make) | [What is verified](#what-is-verified) |
 [Use it from another AI program](#use-it-from-another-ai-program) | [Safety](#safety) | [Develop](#develop)
 
 ## What you can make
@@ -28,6 +28,9 @@ measured: triangle counts, quality findings, file hashes, a re-import check of e
 | **Sounds and music.** 65 sounds, 13 ambiences, and tunes in 15 moods with separate tracks and a MIDI file. | **Notes.** Your Obsidian vault as a map. The agents can read it and write in it, if you let them. |
 | ![The agents at work in their workshop](docs/images/workshop.jpg) | ![The start of the app](docs/images/start.jpg) |
 | **A team of agents.** One plans, one builds, one reviews. Watch them in the workshop. | **One message box.** Choose who answers, how they work and how hard they think. |
+
+Apps that are built for a community also have a [marketplace](docs/market.md), where people share what they made, and a panel for
+moderators.
 
 There are also whole maps (island, forest, village, mountains, canyon), 22 props, models of your own built from up to 200 shaped parts, videos with nine camera moves, a code editor,
 and 49 skills that teach the agents how to do a job well, nine of them about making the whole game: plan, code, saving, shop, economy, enemies. The tools make all of it by rules on your
@@ -54,7 +57,8 @@ Then open **Settings, Accounts** and connect one:
 
 The app speaks English and Portuguese. [The guide of the app](docs/studio.md) explains accounts, teams, limits and what to do
 when something does not connect. Notes for each system: [Windows](docs/installation/windows.md),
-[macOS](docs/installation/macos.md), [Linux](docs/installation/linux.md).
+[macOS](docs/installation/macos.md), [Linux](docs/installation/linux.md). For an app of your own community, with a sign-in through
+Discord: [the online part](docs/cloud.md).
 
 An installer and a portable version for Windows are built and tried on every change, but not published yet
 ([how a release is made](docs/release.md)).
@@ -68,6 +72,7 @@ An installer and a portable version for Windows are built and tried on every cha
 | Sounds, music, sprites, effects, screens, covers and videos | Verified as files; how they look and sound is for you to judge |
 | Export to GLB, glTF, FBX, OBJ, STL and .blend | Verified (STL needs Blender 4.2 or newer) |
 | The app with Claude, ChatGPT and the other providers | Tested against stand-ins; **not verified** with real accounts |
+| Sign-in with Discord, marketplace and moderation | Verified against a real database; **not verified** with a real Supabase project and Discord |
 | Linux with Blender 4.0, 4.2, 4.5 and 5.0 | Verified (the Ubuntu package of 5.0 has no FBX) |
 | Windows with Blender 4.5, the installer and the app's window | Verified on GitHub's machines |
 | macOS | Everything without Blender is verified; with Blender **not verified** |

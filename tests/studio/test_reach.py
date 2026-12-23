@@ -93,7 +93,7 @@ def test_the_way_of_the_app_follows_the_system(monkeypatch: pytest.MonkeyPatch) 
     assert way.proxy and way.proxy.whose() == "The proxy settings of this computer set it."
     monkeypatch.setenv("https_proxy", "http://127.0.0.1:9")
     way = way_of_app("ChatGPT", "https://api.openai.com/v1")
-    assert way.proxy and "https_proxy" in way.proxy.whose()
+    assert way.proxy and "https_proxy" in way.proxy.whose().lower()  # Windows writes it large
     assert way_of_app("Ollama", "http://127.0.0.1:11434/v1").proxy is None
     found["no"] = "openai.com"
     assert way_of_app("ChatGPT", "https://api.openai.com/v1").proxy is None
@@ -142,7 +142,10 @@ async def test_nothing_secret_of_an_address_is_shown(nobody: str) -> None:
 
 async def test_an_address_that_is_none() -> None:
     assert "cannot be read" in (await look(Way("Claude", Set("http://", "X")))).message
-    assert not (await look(Way("Claude", Set("http://127.0.0.1:nonsense", "X")))).ok
+    nonsense = Set("http://127.0.0.1:nonsense", "X")
+    for way in (Way("Claude", nonsense), Way("Claude", Set("https://a.example"), nonsense)):
+        found = await look(way)
+        assert "cannot be read" in found.message and found.setting and "X" in found.hint
 
 
 Speaking = Callable[[bytes], Awaitable[str]]

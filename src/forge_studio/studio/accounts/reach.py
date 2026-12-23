@@ -58,12 +58,15 @@ class Set:
         return self.parts.hostname or ""
 
     @property
-    def port(self) -> int:
+    def readable(self) -> bool:
         try:
-            given = self.parts.port
+            return bool(self.host) and (self.parts.port is None or self.parts.port > 0)
         except ValueError:
-            given = None
-        return given or PORTS.get(self.parts.scheme, 80)
+            return False
+
+    @property
+    def port(self) -> int:
+        return self.parts.port or PORTS.get(self.parts.scheme, 80)
 
     @property
     def shown(self) -> str:
@@ -277,9 +280,11 @@ def _closed_door(way: Way, exc: OSError) -> Finding:
 async def look(way: Way) -> Finding:
     """Knock at the first door on the way, then ask the service for any answer at all."""
     door = way.proxy or way.to
-    if not door.host:
+    unreadable = next((one for one in (way.proxy, way.to) if one and not one.readable), None)
+    if unreadable is not None:
         return Finding(False, f"The address of {way.service} cannot be read.",
-                       f"{door.whose()}\nCorrect or remove it, then try again.")  # fmt: skip
+                       f"{unreadable.whose()}\nCorrect or remove it, then try again.",
+                       setting=True)  # fmt: skip
     closed = await _knock(door.host, door.port)
     if closed is not None:
         log.warning("no way to %s: %s", way.service, type(closed).__name__)

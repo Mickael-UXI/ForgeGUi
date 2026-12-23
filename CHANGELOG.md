@@ -19,6 +19,7 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 - Warnings no longer cover the message box, stay long enough to be read, and can be closed.
 - Films with clips of another frame rate failed or crashed Blender 4.2, 4.5 and 5.0.
 - `forge serve` sometimes did not stop when it was told to while Blender was starting.
+- Closing the app while it looked for Claude Code could leave that program running.
 
 ## [0.1.0] - 2026-12-22
 

@@ -8,6 +8,7 @@ Studio reads its status and never sees a password or a token.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import shutil
@@ -98,7 +99,10 @@ class ClaudeCode:
         try:
             out, _ = await asyncio.wait_for(process.communicate(), CHECK_S)
         except TimeoutError:
-            process.kill()
-            await process.wait()
             return ""
+        finally:  # also when the app closes in the middle of it
+            if process.returncode is None:
+                with contextlib.suppress(ProcessLookupError):
+                    process.kill()
+                await process.wait()
         return out.decode("utf-8", "replace").strip()

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import stat
+import sys
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -13,6 +15,7 @@ import httpx2
 import pytest
 
 from forge_studio.errors import AccountError
+from forge_studio.studio.accounts.claude_code import ClaudeCode
 from tests.studio.conftest import Window
 from tests.studio.standins import ClaudeProgram, Vendor
 
@@ -202,3 +205,19 @@ async def test_claude_code_status_follows_the_program(
     program.path.unlink()
     status = await look()
     assert status["account"]["installed"] is False
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs a script that runs by itself")
+async def test_closing_the_app_ends_a_check_of_the_program(tmp_path: Path) -> None:
+    program = tmp_path / "claude"
+    program.write_text("#!/bin/sh\necho $$ > " + str(tmp_path / "pid") + "\nexec sleep 60\n")
+    program.chmod(0o755)
+    check = asyncio.create_task(ClaudeCode(program).check())
+    for _ in range(500):
+        if (tmp_path / "pid").exists() and (tmp_path / "pid").read_text().strip():
+            break
+        await asyncio.sleep(0.02)
+    check.cancel()
+    await asyncio.gather(check, return_exceptions=True)
+    with pytest.raises(ProcessLookupError):
+        os.kill(int((tmp_path / "pid").read_text()), 0)

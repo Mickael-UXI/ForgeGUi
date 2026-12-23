@@ -436,7 +436,7 @@ textarea.code { font: 13px/1.5 var(--mono); }
 .connection ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .connection li { display: flex; align-items: center; gap: var(--s2); }
 .connection li.met .icon { color: var(--good); } .connection li.failed { color: var(--hot); } .connection li.open { color: var(--ash); }
-.connection .problem { margin-top: 0; }
+.connection .problem { margin-top: 0; } .connection .problem .button { margin-top: var(--s3); }
 .connection p { overflow-wrap: anywhere; }
 .state { display: grid; gap: var(--s3); justify-items: start; }
 .state > .field, .state > .row, .state .command { width: 100%; }

@@ -76,6 +76,29 @@ const SCENES = {
       if (y > 0) { put(c, x, y - 1, 1, 3); put(c, x - 1, y, 3, 1); }
     });
   },
+  market(put, n) {
+    for (let i = 0; i < 8; i++) { // the awning moves a little in the wind
+      const low = Math.sin(n * 0.35 + i * 0.8) > 0.55 ? 1 : 0;
+      put(i % 2 ? "chalk" : "hot", 10 + i * 5, 3, 5, 6 + low);
+      put(i % 2 ? "chalk" : "hot", 11 + i * 5, 9 + low, 3, 1);
+    }
+    put("edge-up", 11, 9, 2, 16); put("edge-up", 47, 9, 2, 16); put("raise", 9, 19, 42, 6); put("edge-hi", 9, 18, 42, 1);
+    [["violet", 16], ["blue", 27], ["straw", 38]].forEach(([colour, x], i) => {
+      const up = Math.max(0, Math.round(3 * Math.sin(n * 0.22 - i * 1.3)));
+      put(colour, x, 13 - up, 5, 5); put("chalk", x + 1, 14 - up, 1, 1);
+    });
+  },
+  staff(put, n) {
+    const ROWS = [11, 11, 11, 11, 11, 9, 9, 7, 5, 3, 1];
+    ROWS.forEach((wide, y) => put("edge-up", 30 - wide - 1, 2 + y * 2, wide * 2 + 2, 2));
+    ROWS.slice(1).forEach((below, y) => put("blue", 30 - below + 1, 2 + (y || 0.5) * 2, below * 2 - 2, y ? 2 : 1));
+    const at = (n % 32) * 3 - 26; // a light goes over it
+    ROWS.forEach((wide, y) => {
+      const x = 30 + at - y;
+      if (wide > 2 && x > 30 - wide + 1 && x < 30 + wide - 3) put("chalk", x, 3 + y * 2, 2, 2);
+    });
+    [[24, 9], [26, 11], [28, 13], [30, 11], [32, 9], [34, 7]].forEach(([x, y]) => put("ink", x, y, 2, 3));
+  },
   settings(put, n) {
     const gear = (cx, cy, size, teeth, angle, colour) => {
       for (let y = -size; y <= size; y++) for (let x = -size; x <= size; x++) {
@@ -88,7 +111,7 @@ const SCENES = {
     gear(41, 9, 7, 5, 0.3 - n * 0.096, "straw");
   },
 };
-const POSE = { sound: 9, pixels: 39, interface: 15, covers: 28, video: 4, skills: 20, settings: 3 };
+const POSE = { market: 6, staff: 12, sound: 9, pixels: 39, interface: 15, covers: 28, video: 4, skills: 20, settings: 3 };
 
 const playing = new Map(); // canvas -> {scene, drawn}
 let beat = 0;

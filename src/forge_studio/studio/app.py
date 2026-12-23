@@ -52,6 +52,7 @@ from forge_studio.studio.events import EventHub
 from forge_studio.studio.folders import Folder, remove_folder
 from forge_studio.studio.journey import Journey
 from forge_studio.studio.limits import LimitBook
+from forge_studio.studio.market import Market, Staff
 from forge_studio.studio.painting import PaintInput, paint, paint_tool
 from forge_studio.studio.preferences import PreferenceFile, Preferences
 from forge_studio.studio.providers import LOCAL_HOSTS, PROVIDERS
@@ -182,6 +183,8 @@ class Studio:
         self.update: dict[str, str] | None = None  # a newer version of the app
         place = cloud_place or place_of(settings.cloud_url, settings.cloud_key)
         self.cloud = Cloud(folder, place, self.tell_cloud)
+        self.market = Market(self.cloud, folder / "market", app.home / "downloads")
+        self.staff = Staff(self.cloud, self.market)
         self._ending: asyncio.Task[None] | None = None
         self.blender_setup = BlenderSetup(
             app.home, lambda now: self.hub.publish("blender_setup", setup=now),

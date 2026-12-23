@@ -58,7 +58,7 @@ export class Area {
   drawList() {
     const fits = this.all.filter((s) => `${title(s)} ${s.name} ${s.description}`.toLowerCase().includes(this.words));
     const groups = Map.groupBy(fits, (s) => s.area);
-    fill(this.list, ...(fits.length ? [...groups].map(([area, all]) => h("section", {}, h("h3", {}, plain(area)), all.map((s) => h("div", { class: s.name === this.now ? "line now" : "line" },
+    fill(this.list, ...(fits.length ? [...groups].map(([area, all]) => h("section", {}, h("h3", {}, area === "2d" ? "2D" : plain(area)), all.map((s) => h("div", { class: s.name === this.now ? "line now" : "line" },
       h("button", { onclick: () => { this.box = null; this.now = s.name; this.drawList(); this.drawPage(); } }, h("span", {}, title(s))), this.toggle(s))))) : [h("p", { class: "dim" }, t("No skill fits these words."))]));
   }
 

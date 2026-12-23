@@ -13,12 +13,12 @@ import re
 import secrets
 import subprocess
 import sys
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
-from typing import Annotated, Any, Literal, TypeVar, get_args
+from typing import Annotated, Any, Literal, get_args
 
 import uvicorn
-from pydantic import BaseModel, ConfigDict, Field, RootModel, ValidationError
+from pydantic import Field, RootModel
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import (
@@ -59,12 +59,14 @@ from forge_studio.services.media_service import draw_effect, effect_facts
 from forge_studio.studio import goals
 from forge_studio.studio.accounts.chatgpt import CALLBACK_PATH
 from forge_studio.studio.accounts.keys import ApiKey
+from forge_studio.studio.answers import Body, Handler, answering, read, read_bytes
 from forge_studio.studio.app import Studio
 from forge_studio.studio.attachments import OPENABLE
 from forge_studio.studio.cloud import CALLBACK_PATH as DISCORD_CALLBACK
 from forge_studio.studio.conversations import AGENT_NAMES, Agent, Conversation, FixReason
 from forge_studio.studio.door import DOOR_PATH
 from forge_studio.studio.folders import places
+from forge_studio.studio.market_routes import add_market
 from forge_studio.studio.painting import PaintInput
 from forge_studio.studio.preferences import Preferences
 from forge_studio.studio.runs import Mode, To, members
@@ -101,98 +103,94 @@ PLAYED = {
 # --- what the page may send ---------------------------------------------------------------------
 
 
-class _Body(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-class SendBody(_Body):
+class SendBody(Body):
     text: str
     to: To
     mode: Mode = "talk"
     files: list[str] = Field(default_factory=list, max_length=200)
 
 
-class ShowFileBody(_Body):
+class ShowFileBody(Body):
     name: str = Field(max_length=700)
     how: Literal["folder", "program"]
 
 
-class FixBody(_Body):
+class FixBody(Body):
     message: str
     reason: FixReason
     text: str = ""
     to: To
 
 
-class RetryBody(_Body):
+class RetryBody(Body):
     message: str
     agent: Agent
 
 
-class PauseBody(_Body):
+class PauseBody(Body):
     paused: bool
 
 
-class ConfirmBody(_Body):
+class ConfirmBody(Body):
     criteria: list[Annotated[str, Field(max_length=500)]] = Field(max_length=goals.MAX_CRITERIA)
     check: str | None = Field(None, max_length=500)
     max_rounds: int = Field(8, ge=1, le=50)
     max_tokens: int = Field(1_000_000, ge=1_000, le=100_000_000)
 
 
-class AnswerBody(_Body):
+class AnswerBody(Body):
     answer: str | None = Field(None, max_length=20_000)
     files: list[str] = Field(default_factory=list, max_length=200)
 
 
-class TitleBody(_Body):
+class TitleBody(Body):
     title: str = Field(max_length=500)
 
 
-class DecisionBody(_Body):
+class DecisionBody(Body):
     decision: Decision
 
 
-class KeyBody(_Body):
+class KeyBody(Body):
     key: str = Field(max_length=2000)
 
 
-class CheckBody(_Body):
+class CheckBody(Body):
     answer: bool = False  # ask the model for one word as well
 
 
-class SignInBody(_Body):
+class SignInBody(Body):
     account: str | None = Field(None, max_length=200)
 
 
-class ToolBody(_Body):
+class ToolBody(Body):
     arguments: dict[str, Any] = Field(default_factory=dict)
 
 
-class PathBody(_Body):
+class PathBody(Body):
     path: str = Field(max_length=4000)
 
 
-class BlenderBody(_Body):
+class BlenderBody(Body):
     path: str | None = Field(None, max_length=4000)
 
 
-class ImproveBody(_Body):
+class ImproveBody(Body):
     text: str = Field(min_length=1, max_length=20_000)
     agent: Agent
 
 
-class FolderBody(_Body):
+class FolderBody(Body):
     path: str | None = Field(None, max_length=4000)
 
 
-class FileBody(_Body):
+class FileBody(Body):
     path: str = Field(max_length=1000)
     text: str = Field(max_length=3_000_000)
     seen: float | None = None  # `changed` of the version that was edited; None: a new file
 
 
-class NewBody(_Body):
+class NewBody(Body):
     path: str = Field(max_length=1000)
 
 
@@ -200,41 +198,41 @@ class MoveBody(NewBody):
     to: str = Field(max_length=1000)
 
 
-class TabsBody(_Body):
+class TabsBody(Body):
     tabs: list[str] = Field(max_length=40)
 
 
-class TrySoundBody(_Body):
+class TrySoundBody(Body):
     kind: Literal["sound"]
     arguments: CreateSoundInput
 
 
-class TryAmbienceBody(_Body):
+class TryAmbienceBody(Body):
     kind: Literal["ambience"]
     arguments: CreateAmbienceInput
 
 
-class TryMusicBody(_Body):
+class TryMusicBody(Body):
     kind: Literal["music"]
     arguments: CreateMusicInput
 
 
-class TryVfxBody(_Body):
+class TryVfxBody(Body):
     kind: Literal["vfx"]
     arguments: CreateVfxInput
 
 
-class TryKitBody(_Body):
+class TryKitBody(Body):
     kind: Literal["ui_kit"]
     arguments: CreateUiKitInput
 
 
-class TryScreenBody(_Body):
+class TryScreenBody(Body):
     kind: Literal["ui_screen"]
     arguments: CreateUiScreenInput
 
 
-class TryThumbnailBody(_Body):
+class TryThumbnailBody(Body):
     kind: Literal["thumbnail"]
     arguments: CreateThumbnailInput
 
@@ -253,54 +251,13 @@ class TryBody(
     """Something that is only listened to or looked at."""
 
 
-class MediaBody(_Body):
+class MediaBody(Body):
     kind: str = Field(max_length=20)
     name: str = Field(max_length=200)
 
 
-class SkillBody(_Body):
+class SkillBody(Body):
     text: str = Field(max_length=100_000)
-
-
-Handler = Callable[[Request], Awaitable[Any]]
-BodyT = TypeVar("BodyT", bound=BaseModel)
-
-
-async def _read(request: Request, model: type[BodyT]) -> BodyT:
-    try:
-        return model.model_validate(await request.json())
-    except (ValueError, ValidationError) as exc:
-        raise StudioError("The app sent something it should not.", code="BAD_REQUEST") from exc
-
-
-async def _bytes(request: Request, most: int) -> bytes:
-    data = bytearray()
-    async for piece in request.stream():
-        data += piece
-        if len(data) > most:
-            raise StudioError(f"This file is too large. At most {most // 2**20} MB.")
-    return bytes(data)
-
-
-def _answering(handler: Handler) -> Handler:
-    """Turn results and known errors into JSON. Unknown errors stay in the log."""
-
-    async def answer(request: Request) -> Response:
-        try:
-            result = await handler(request)
-        except ForgeError as exc:
-            problem = {"code": exc.code, "message": exc.message, "hint": exc.hint,
-                       "action": getattr(exc, "action", None)}  # fmt: skip
-            status = 404 if isinstance(exc, NotFound) else 409
-            return JSONResponse({"error": problem}, status_code=status)
-        except Exception:
-            log.exception("%s failed", request.url.path)
-            problem = {"code": "INTERNAL_ERROR", "hint": "The log has the details.",
-                       "message": "Something went wrong inside Forge Studio.", "action": None}  # fmt: skip
-            return JSONResponse({"error": problem}, status_code=500)
-        return result if isinstance(result, Response) else JSONResponse(result or {})
-
-    return answer
 
 
 # --- the guard ----------------------------------------------------------------------------------
@@ -399,7 +356,7 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     def route(path: str, method: str = "GET") -> Callable[[Handler], Handler]:
         def register(handler: Handler) -> Handler:
-            routes.append(Route(path, _answering(handler), methods=[method]))
+            routes.append(Route(path, answering(handler), methods=[method]))
             return handler
 
         return register
@@ -462,13 +419,13 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
         return studio.conversations.create().model_dump()
 
     @route("/api/conversations/{id}")
-    async def read(request: Request) -> dict[str, Any]:
+    async def read_conversation(request: Request) -> dict[str, Any]:
         found = studio.conversations.get(request.path_params["id"])
         return {**found.model_dump(), "seq": studio.hub.seq}
 
     @route("/api/conversations/{id}", "PATCH")
     async def rename(request: Request) -> dict[str, Any]:
-        body = await _read(request, TitleBody)
+        body = await read(request, TitleBody)
         changed = studio.conversations.rename(request.path_params["id"], body.title)
         studio.hub.publish("conversation", **changed.head())
         return changed.head()
@@ -479,7 +436,7 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     @route("/api/conversations/{id}/messages", "POST")
     async def send(request: Request) -> dict[str, Any]:
-        body = await _read(request, SendBody)
+        body = await read(request, SendBody)
         conversation = studio.conversations.get(request.path_params["id"])
         sent = await studio.runs.start(conversation, body.text, body.to, body.mode, body.files)
         studio.versions.forget(conversation.id)  # what was corrected is settled now
@@ -523,7 +480,7 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     @route("/api/conversations/{id}/files/show", "POST")
     async def show_attached(request: Request) -> None:
-        body = await _read(request, ShowFileBody)
+        body = await read(request, ShowFileBody)
         path = studio.files.path(request.path_params["id"], body.name)
         if body.how == "folder":
             _reveal(path)
@@ -535,7 +492,7 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     @route("/api/conversations/{id}/retry", "POST")
     async def retry(request: Request) -> None:
-        body = await _read(request, RetryBody)
+        body = await read(request, RetryBody)
         conversation = studio.conversations.get(request.path_params["id"])
         await studio.runs.retry(conversation, body.message, body.agent)
 
@@ -545,14 +502,14 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     @route("/api/run/pause", "POST")
     async def pause(request: Request) -> None:
-        studio.runs.pause((await _read(request, PauseBody)).paused)
+        studio.runs.pause((await read(request, PauseBody)).paused)
 
     def conversation_of(request: Request) -> Conversation:
         return studio.conversations.get(request.path_params["id"])
 
     @route("/api/conversations/{id}/fix", "POST")
     async def fix(request: Request) -> dict[str, Any]:
-        body = await _read(request, FixBody)
+        body = await read(request, FixBody)
         conversation = conversation_of(request)
         made = await studio.versions.fix(
             conversation, body.message, body.reason, body.text, body.to
@@ -577,12 +534,12 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     @route("/api/conversations/{id}/goal", "POST")
     async def confirm_goal(request: Request) -> None:
-        body = await _read(request, ConfirmBody)
+        body = await read(request, ConfirmBody)
         await goals.confirm(studio.runs, conversation_of(request), **body.model_dump())
 
     @route("/api/conversations/{id}/goal/go-on", "POST")
     async def go_on(request: Request) -> None:
-        body = await _read(request, AnswerBody)
+        body = await read(request, AnswerBody)
         await goals.go_on(studio.runs, conversation_of(request), body.answer, body.files)
 
     @route("/api/conversations/{id}/goal/approve", "POST")
@@ -595,12 +552,12 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     @route("/api/approvals/{id}", "POST")
     async def approve(request: Request) -> None:
-        body = await _read(request, DecisionBody)
+        body = await read(request, DecisionBody)
         studio.toolbox.answer(request.path_params["id"], body.decision)
 
     @route("/api/improve", "POST")
     async def improve(request: Request) -> dict[str, Any]:
-        body = await _read(request, ImproveBody)
+        body = await read(request, ImproveBody)
         better = await studio.improve(body.agent, body.text)
         return {"text": better.text, "changes": better.changes}
 
@@ -613,7 +570,7 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     @route("/api/folders/{which}", "PUT")
     async def open_folder(request: Request) -> dict[str, Any]:
-        body = await _read(request, FolderBody)
+        body = await read(request, FolderBody)
         studio.open_folder(request.path_params["which"], body.path)
         return studio.folders()
 
@@ -637,18 +594,18 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
     @route("/api/folders/{which}/file", "PUT")
     async def write_file(request: Request) -> dict[str, Any]:
         folder = studio.folder(request.path_params["which"])
-        body = await _read(request, FileBody)
+        body = await read(request, FileBody)
         return (await asyncio.to_thread(folder.write, body.path, body.text, body.seen)).shown()
 
     @route("/api/folders/{which}/folder", "POST")
     async def make_folder(request: Request) -> None:
         folder = studio.folder(request.path_params["which"])
-        folder.make_folder((await _read(request, NewBody)).path)
+        folder.make_folder((await read(request, NewBody)).path)
 
     @route("/api/folders/{which}/move", "POST")
     async def move(request: Request) -> dict[str, Any]:
         folder = studio.folder(request.path_params["which"])
-        body = await _read(request, MoveBody)
+        body = await read(request, MoveBody)
         if isinstance(folder, Vault) and body.path.endswith(".md"):
             return {"mended": await asyncio.to_thread(folder.rename, body.path, body.to)}
         folder.move(body.path, body.to)
@@ -657,7 +614,7 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
     @route("/api/folders/{which}/bin", "POST")
     async def throw_away(request: Request) -> dict[str, Any]:
         folder = studio.folder(request.path_params["which"])
-        body = await _read(request, NewBody)
+        body = await read(request, NewBody)
         return {"now": await asyncio.to_thread(folder.throw_away, body.path)}
 
     def vault() -> Vault:
@@ -685,11 +642,11 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     @route("/api/skills", "PUT")
     async def save_skill(request: Request) -> dict[str, Any]:
-        return {"name": studio.skills.save((await _read(request, SkillBody)).text).name}
+        return {"name": studio.skills.save((await read(request, SkillBody)).text).name}
 
     @route("/api/skills/file", "POST")
     async def install_skill(request: Request) -> dict[str, Any]:
-        data = await _bytes(request, MAX_PACK_BYTES)
+        data = await read_bytes(request, MAX_PACK_BYTES)
         return {"name": (await asyncio.to_thread(studio.skills.install, data)).name}
 
     @route("/api/skills/{name}", "DELETE")
@@ -700,16 +657,16 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     @route("/api/preferences", "PUT")
     async def prefer(request: Request) -> None:
-        studio.choose(await _read(request, Preferences))
+        studio.choose(await read(request, Preferences))
 
     @route("/api/accounts/{agent}/check", "POST")
     async def check(request: Request) -> dict[str, Any]:
-        body = await _read(request, CheckBody)
+        body = await read(request, CheckBody)
         return await studio.check(agent_of(request), answer=body.answer)
 
     @route("/api/accounts/chatgpt/sign-in", "POST")
     async def sign_in(request: Request) -> dict[str, Any]:
-        return studio.sign_in_chatgpt((await _read(request, SignInBody)).account)
+        return studio.sign_in_chatgpt((await read(request, SignInBody)).account)
 
     @route("/api/accounts/chatgpt/sign-out", "POST")
     async def sign_out(_: Request) -> dict[str, Any]:
@@ -747,9 +704,11 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
         data, kind = found
         return Response(data, media_type=kind, headers={"Cache-Control": "private, max-age=60"})
 
+    add_market(route, studio)
+
     @route("/api/accounts/{agent}/key", "PUT")
     async def save_key(request: Request) -> None:
-        keyed(request).save((await _read(request, KeyBody)).key)
+        keyed(request).save((await read(request, KeyBody)).key)
         studio.new_way(agent_of(request))
 
     @route("/api/accounts/{agent}/key", "DELETE")
@@ -780,13 +739,13 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     @route("/api/tabs", "PUT")
     async def keep_tabs(request: Request) -> None:
-        studio.keep_tabs((await _read(request, TabsBody)).tabs)
+        studio.keep_tabs((await read(request, TabsBody)).tabs)
 
     # sounds and pictures
 
     @route("/api/media/try", "POST")
     async def try_out(request: Request) -> Response:
-        wanted = (await _read(request, TryBody)).root
+        wanted = (await read(request, TryBody)).root
         data, type_, facts = await asyncio.to_thread(
             _make, wanted.arguments, studio.app.media.picture
         )
@@ -827,16 +786,16 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
     @route("/api/media/view", "POST")
     async def view(request: Request) -> Response:
         """A look at the scene for trying out a camera. It leaves no file in the project."""
-        data = await studio.stage.view(await _read(request, RenderPreviewInput))
+        data = await studio.stage.view(await read(request, RenderPreviewInput))
         return Response(data, media_type="image/png", headers={"Cache-Control": "no-store"})
 
     @route("/api/media/paint", "POST")
     async def paint(request: Request) -> Any:
-        return (await studio.paint(await _read(request, PaintInput))).model_dump(mode="json")
+        return (await studio.paint(await read(request, PaintInput))).model_dump(mode="json")
 
     @route("/api/media/bin", "POST")
     async def throw_media_away(request: Request) -> None:
-        body = await _read(request, MediaBody)
+        body = await read(request, MediaBody)
         studio.app.media.throw_away(body.kind, body.name)
         studio.hub.publish("media")
 
@@ -869,13 +828,13 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     @route("/api/tools/{name}", "POST")
     async def run_tool(request: Request) -> dict[str, Any]:
-        body = await _read(request, ToolBody)
+        body = await read(request, ToolBody)
         result = await studio.toolbox.call_as_user(request.path_params["name"], body.arguments)
         return result.model_dump(mode="json")
 
     @route("/api/blender", "POST")
     async def look_for_blender(request: Request) -> None:
-        body = await _read(request, BlenderBody)
+        body = await read(request, BlenderBody)
         await studio.look_for_blender(Path(body.path) if body.path else None)
 
     @route("/api/blender/install", "POST")
@@ -888,7 +847,7 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     @route("/api/reveal", "POST")
     async def reveal(request: Request) -> None:
-        path = studio.app.policy.resolve(Path((await _read(request, PathBody)).path))
+        path = studio.app.policy.resolve(Path((await read(request, PathBody)).path))
         if not path.exists():
             raise NotFound("This file is gone.")
         _reveal(path)

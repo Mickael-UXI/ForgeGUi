@@ -17,10 +17,16 @@ def role(db: Database, person: str, name: str) -> str:
     return person
 
 
+def publish(db: Database, id_: str, owner: str, fine: str = "true, ''") -> str:
+    """What the Edge Function does around its look at the files."""
+    proof = db.sql(f"select begin_publication('{id_}', '{owner}')")
+    return db.sql(f"select finish_publication('{id_}', '{proof}', {fine})") if proof else ""
+
+
 def item(db: Database, owner: str, title: str = "A good prompt", *, public: bool = True) -> str:
     id_ = db.as_person(owner, f"{ITEM.format(title)} returning id")
     if public:
-        db.sql(f"select finish_publication('{id_}', '{owner}', true)")
+        publish(db, id_, owner)
     return id_
 
 
@@ -62,7 +68,7 @@ def test_functions_with_more_rights_are_only_open_to_whom_they_check(db: Databas
     assert may("anon") == set()
     assert may("authenticated") == {
         "ban", "mute", "set_role", "people", "count_download", "review_item", "review_comment",
-        "my_usage",
+        "my_usage", "withdraw_item", "staff_numbers",
     }  # fmt: skip
     loose = db.sql(
         "select string_agg(p.proname, ',') from pg_proc p join pg_namespace n on n.oid = "
@@ -151,8 +157,9 @@ def test_only_a_check_makes_an_item_public(db: Database) -> None:
     assert (db.as_person(one, seen), db.as_person(two, seen)) == ("1", "0")
     refused(db, one, f"update items set status = 'public' where id = '{its}'", "permission denied")
     refused(db, one, f"select finish_publication('{its}', '{one}', true)", "permission denied")
+    refused(db, one, f"select begin_publication('{its}', '{one}')", "permission denied")
     refused(db, one, f"select review_item('{its}', 'publish')", "Only moderators")
-    db.sql(f"select finish_publication('{its}', '{one}', true)")
+    publish(db, its, one)
     assert (db.as_person(two, seen), db.as_person(None, seen)) == ("1", "1")
     db.as_person(two, f"update items set title = 'Mine now' where id = '{its}'")
     db.as_person(two, f"delete from items where id = '{its}'")
@@ -164,6 +171,54 @@ def test_only_a_check_makes_an_item_public(db: Database) -> None:
     assert db.sql(f"select status from items where id = '{its}'") == "draft"
 
 
+def test_nothing_changes_while_an_item_is_checked(db: Database) -> None:
+    one, two = db.person("One"), db.person("Two")
+    its = item(db, one, public=False)
+    file = f"insert into item_files (item, name, size) values ('{its}', 'a.md', 3) returning path"
+    path = db.as_person(one, file)
+    status = f"select status from items where id = '{its}'"
+    begin = f"select begin_publication('{its}', '{one}')"
+    assert db.sql(f"select begin_publication('{its}', '{two}')") == ""  # not theirs
+    proof = db.sql(begin)
+    assert db.sql(status) == "checking" and db.sql(begin) == ""  # one check at a time
+    refused(db, one, file, "your own draft")
+    upload = f"insert into storage.objects (bucket_id, name) values ('market', '{path}')"
+    refused(db, one, upload, "row-level security")
+    refused(db, one, f"select withdraw_item('{its}')", "cannot be changed like this")
+    # New words make the check void, also when another one has begun since.
+    db.as_person(one, f"update items set content = 'other' where id = '{its}'")
+    second = db.sql(begin)
+    assert db.sql(f"select finish_publication('{its}', '{proof}', true)") == ""
+    assert db.sql(status) == "checking"
+    # A check that never ends does not hold it for ever.
+    db.sql("update private.checks set at = now() - interval '11 minutes'")
+    db.as_person(one, f"select withdraw_item('{its}')")
+    assert db.sql(status) == "draft"
+    assert db.sql(f"select finish_publication('{its}', '{second}', true)") == ""
+    assert db.sql(status) == "draft"
+    assert publish(db, its, one) == "public"
+    refused(db, two, f"select withdraw_item('{its}')", "cannot be changed like this")
+    db.as_person(one, f"select withdraw_item('{its}')")
+    assert db.as_person(two, f"select count(*) from items where id = '{its}'") == "0"
+
+
+def test_staff_closes_reports_that_are_not_true(db: Database) -> None:
+    one, two = db.person("One"), db.person("Two")
+    mod = role(db, db.person("Mod"), "moderator")
+    its = item(db, one)
+    db.as_person(two, f"insert into reports (item, reason) values ('{its}', 'spam')")
+    numbers = "select staff_numbers()"
+    refused(db, two, numbers, "Only moderators")
+    assert json.loads(db.as_person(mod, numbers)) == {
+        "reports": 1, "waiting": 0, "people": 3, "items": 1,
+    }  # fmt: skip
+    refused(db, two, f"select review_item('{its}', 'keep')", "Only moderators")
+    db.as_person(mod, f"select review_item('{its}', 'keep', 'It is fine')")
+    assert db.sql(f"select status || note from items where id = '{its}'") == "public"
+    assert json.loads(db.as_person(mod, numbers))["reports"] == 0
+    assert db.sql("select action from moderation_log order by id desc limit 1") == "keep"
+
+
 def test_an_offer_of_an_api_waits_for_staff(db: Database) -> None:
     one, mod = db.person("One"), role(db, db.person("Mod"), "moderator")
     offer = (
@@ -172,7 +227,7 @@ def test_an_offer_of_an_api_waits_for_staff(db: Database) -> None:
     refused(db, one, offer.format("null"), "violates check constraint")
     refused(db, one, offer.format("'http://plain.example.com'"), "violates check constraint")
     its = db.as_person(one, offer.format("'https://example.com/pricing'") + " returning id")
-    status = db.sql(f"select finish_publication('{its}', '{one}', true)")
+    status = publish(db, its, one)
     assert status == "waiting"
     db.as_person(mod, f"select review_item('{its}', 'publish')")
     assert db.sql(f"select status from items where id = '{its}'") == "public"
@@ -226,7 +281,7 @@ def test_files_belong_to_a_draft_and_have_limits(db: Database) -> None:
     db.as_person(one, put.format(path))
     see = "select count(*) from storage.objects"
     assert (db.as_person(one, see), db.as_person(two, see)) == ("1", "0")
-    db.sql(f"select finish_publication('{its}', '{one}', true)")
+    publish(db, its, one)
     assert (db.as_person(two, see), db.as_person(None, see)) == ("1", "0")
     db.sql("update app_limits set item_files = 9")
     refused(db, one, add.format(its, "c.md", 10), "own draft")  # public now: nothing slips in
@@ -260,6 +315,23 @@ def test_likes_downloads_and_reports_are_counted_once(db: Database) -> None:
     assert db.as_person(mod, "select count(*) from reports where open") == "3"
     db.as_person(mod, f"select review_item('{its}', 'publish', 'It is their own work')")
     assert db.as_person(mod, "select count(*) from reports where open") == "0"
+
+
+def test_the_log_says_whose_comment_the_reports_hid(db: Database) -> None:
+    one, two, *people = [db.person(f"P{n}") for n in range(5)]
+    its = item(db, one)
+    said = db.as_person(
+        two, f"insert into comments (item, body) values ('{its}', 'spam') returning id"
+    )
+    for person in people:
+        db.as_person(
+            person,
+            f"insert into reports (item, comment, reason) values ('{its}', '{said}', 'spam')",
+        )
+    assert db.sql(f"select hidden from comments where id = '{said}'") == "t"
+    assert db.sql("select status from items") == "public"
+    line = db.sql("select subject || ' ' || action || ' ' || reason from moderation_log")
+    assert line == f"{two} hide comment reports"
 
 
 def test_too_much_in_a_short_time_is_refused(db: Database) -> None:

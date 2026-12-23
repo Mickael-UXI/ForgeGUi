@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import ast
 import re
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 from forge_studio.media.sounds import SOUNDS
 from forge_studio.media.uikit import LOOKS, readability
@@ -21,6 +25,17 @@ from forge_studio.studio.providers import PROVIDERS
 STUDIO = Path(__file__).parents[2] / "src/forge_studio/studio"
 WEB = STUDIO / "web"
 SCRIPTS = [p for p in (WEB / "js").rglob("*.js") if p.name != "pt.js"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_every_script_of_the_page_can_be_read(tmp_path: Path) -> None:
+    for script in [*SCRIPTS, WEB / "js" / "pt.js"]:
+        module = tmp_path / f"{script.stem}.mjs"  # without it node may take it for an older kind
+        module.write_bytes(script.read_bytes())
+        done = subprocess.run(
+            ["node", "--check", str(module)], capture_output=True, text=True, check=False
+        )
+        assert done.returncode == 0, f"{script.name}: {done.stderr}"
 
 
 def _portuguese() -> set[str]:

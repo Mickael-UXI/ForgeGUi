@@ -361,16 +361,16 @@ kbd { padding: 1px 5px; border: 1px solid var(--edge-up); border-radius: 4px; fo
 
 .composer { position: relative; width: 100%; max-width: 792px; margin-inline: auto; padding: 0 var(--s4) var(--s3); }
 .talk.empty .composer { max-width: 712px; }
-.box { position: relative; border-radius: 16px; background: var(--box); }
-.box::before { content: ""; position: absolute; inset: -1.5px; z-index: 0; border-radius: 17.5px; padding: 1.5px; pointer-events: none;
+div.box { position: relative; border-radius: 16px; background: var(--box); }
+div.box::before { content: ""; position: absolute; inset: -1.5px; z-index: 0; border-radius: 17.5px; padding: 1.5px; pointer-events: none;
   background: linear-gradient(rgb(var(--glow) / .55), rgb(var(--glow) / .85));
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-.box { box-shadow: 0 0 34px rgb(var(--glow) / .13), 0 26px 60px -14px rgb(var(--glow) / .22); }
-.box:focus-within { box-shadow: 0 0 40px rgb(var(--glow) / .2), 0 26px 64px -12px rgb(var(--glow) / .3); }
-.split .box { box-shadow: 0 0 22px rgb(var(--glow) / .1); }
-.box.hot::before { inset: -2px; padding: 2px; border-radius: 18px; background: conic-gradient(from var(--turn), var(--h1) 0 8%, #fff6df 14%, var(--h1) 22%, var(--h2) 58%, #fff 64%, var(--h2) 72%, var(--h1)); animation: temper 3.6s linear infinite; }
-.box.hot { box-shadow: 0 0 44px color-mix(in srgb, var(--h1) 30%, transparent), 0 24px 70px -10px color-mix(in srgb, var(--h2) 38%, transparent); }
-.box.asking::before { background: var(--violet); animation: none; }
+div.box { box-shadow: 0 0 34px rgb(var(--glow) / .13), 0 26px 60px -14px rgb(var(--glow) / .22); }
+div.box:focus-within { box-shadow: 0 0 40px rgb(var(--glow) / .2), 0 26px 64px -12px rgb(var(--glow) / .3); }
+.split div.box { box-shadow: 0 0 22px rgb(var(--glow) / .1); }
+div.box.hot::before { inset: -2px; padding: 2px; border-radius: 18px; background: conic-gradient(from var(--turn), var(--h1) 0 8%, #fff6df 14%, var(--h1) 22%, var(--h2) 58%, #fff 64%, var(--h2) 72%, var(--h1)); animation: temper 3.6s linear infinite; }
+div.box.hot { box-shadow: 0 0 44px color-mix(in srgb, var(--h1) 30%, transparent), 0 24px 70px -10px color-mix(in srgb, var(--h2) 38%, transparent); }
+div.box.asking::before { background: var(--violet); animation: none; }
 @keyframes temper { to { --turn: 360deg; } }
 .box { --h1: var(--straw); --h2: var(--blue); }
 .box.by-claude { --h2: #b98a3c; } .box.by-chatgpt { --h1: #4e78b4; } .box.by-other { --h1: #7f8593; --h2: #e3e6ee; }

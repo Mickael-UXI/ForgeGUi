@@ -26,7 +26,7 @@ from urllib.parse import urlencode, urlsplit
 import httpx2
 import jwt
 
-from forge_studio.errors import AccountError, ConfigError, GatewayError
+from forge_studio.errors import AccountError, ConfigError, GatewayError, NotFound
 from forge_studio.gateway.files import read_private_json, write_private_json
 from forge_studio.logging_setup import get_logger
 from forge_studio.security.secrets import KEYRING_SERVICE
@@ -50,6 +50,16 @@ ENDED = frozenset(
     ["refresh_token_not_found", "refresh_token_already_used", "session_not_found", "session_expired",
      "user_not_found", "user_banned", "bad_jwt", "invalid_grant"]
 )  # fmt: skip
+UPLOAD_S = 180  # for one file
+# The rules of the database explain themselves with these codes; the sentences are made for people.
+RAISED = frozenset(["P0001", "P0002", "42501"])
+POSTGRES_SAYS = ("new row violates", "permission denied")  # with the same codes, not for people
+OF_POSTGRES = {
+    "42501": "You are not allowed to do this.",
+    "23505": "You did this already.",
+    "23514": "Something in the form cannot be used like this.",
+    "22P02": "Something in the form cannot be used like this.",
+}
 PICTURES = ((b"\x89PNG", "image/png"), (b"\xff\xd8\xff", "image/jpeg"), (b"GIF8", "image/gif"))
 
 NOT_FINISHED = "Whoever runs this Forge Studio has to finish its setup; docs/cloud.md shows how."
@@ -406,22 +416,10 @@ class Cloud:
 
     async def _fetch_picture(self, address: Any) -> None:
         """Keep the avatar here, so that the page needs no other server to show it."""
-        path = re.fullmatch(r"https://cdn\.discordapp\.com(/[\w./-]{1,200})", str(address or ""))
         self._picture.unlink(missing_ok=True)
-        if path is None:
-            return
-        try:
-            async with httpx2.AsyncClient(timeout=10, follow_redirects=False) as http:
-                answer = await http.get(f"{self.place.pictures}{path[1]}?size=128")
-        except httpx2.HTTPError as exc:
-            log.info("no avatar: %s", type(exc).__name__)
-            return
-        if (
-            answer.status_code == httpx2.codes.OK
-            and len(answer.content) <= AVATAR_BYTES
-            and kind_of(answer.content)
-        ):
-            self._picture.write_bytes(answer.content)
+        found = await self.picture_of(address)
+        if found is not None:
+            self._picture.write_bytes(found[0])
 
     # --- staying signed in ----------------------------------------------------------------
 
@@ -482,47 +480,123 @@ class Cloud:
 
     # --- asking the service ---------------------------------------------------------------
 
-    async def _ask(
-        self, method: str, path: str, *, body: dict[str, Any] | None = None, signed: bool = True
-    ) -> dict[str, Any]:
-        """One request. A list in the answer is given back as ``rows``."""
-        headers = {"apikey": self.place.key}
+    async def ask(
+        self, method: str, path: str, *, body: Any = None, back: bool = False, wait: float = 30
+    ) -> Any:
+        """One request as the person who is signed in. ``back`` asks for the rows it changed."""
+        more = {"Prefer": "return=representation"} if back else {}
+        return await self._ask(method, path, body=body, headers=more, wait=wait)
+
+    async def upload(self, path: str, data: bytes, kind: str) -> None:
+        answer = await self._request("POST", path, content=data, headers={"Content-Type": kind},
+                                     wait=UPLOAD_S)  # fmt: skip
+        if not answer.is_success:
+            raise _refused(answer.status_code, _said(answer), path)
+
+    async def download(self, path: str, most: int) -> bytes:
+        """The bytes of a file, never more than ``most``."""
+        headers = {"apikey": self.place.key, "Authorization": f"Bearer {await self._token()}"}
+        data = bytearray()
+        try:
+            async with (
+                httpx2.AsyncClient(timeout=UPLOAD_S, follow_redirects=False) as http,
+                http.stream("GET", self.place.url + path, headers=headers) as answer,
+            ):
+                if not answer.is_success:
+                    log.warning("a file was refused: %d", answer.status_code)
+                    raise NotFound("This file is not there any more.")
+                async for part in answer.aiter_bytes():
+                    data += part
+                    if len(data) > most:
+                        raise NotFound("This file is not what it should be.")
+        except httpx2.HTTPError as exc:
+            raise await self._unreachable(exc) from exc
+        return bytes(data)
+
+    async def picture_of(self, address: Any) -> tuple[bytes, str] | None:
+        """An avatar at Discord's picture address. From nowhere else."""
+        path = re.fullmatch(r"https://cdn\.discordapp\.com(/[\w./-]{1,200})", str(address or ""))
+        if path is None:
+            return None
+        try:
+            async with httpx2.AsyncClient(timeout=10, follow_redirects=False) as http:
+                answer = await http.get(f"{self.place.pictures}{path[1]}?size=128")
+        except httpx2.HTTPError as exc:
+            log.info("no avatar: %s", type(exc).__name__)
+            return None
+        kind = kind_of(answer.content)
+        if answer.status_code != httpx2.codes.OK or len(answer.content) > AVATAR_BYTES or not kind:
+            return None
+        return answer.content, kind
+
+    async def _request(
+        self, method: str, path: str, *, headers: dict[str, str], signed: bool = True,
+        wait: float = 30, **what: Any,
+    ) -> httpx2.Response:  # fmt: skip
+        headers = {"apikey": self.place.key, **headers}
         if signed:
             headers["Authorization"] = f"Bearer {await self._token()}"
         try:
-            async with httpx2.AsyncClient(timeout=30, follow_redirects=False) as http:
-                answer = await http.request(
-                    method, self.place.url + path, json=body, headers=headers
-                )
+            async with httpx2.AsyncClient(timeout=wait, follow_redirects=False) as http:
+                return await http.request(method, self.place.url + path, headers=headers, **what)
         except httpx2.HTTPError as exc:
-            log.warning("the sign-in service cannot be reached: %s", type(exc).__name__)
-            found = await look(way_of_app("Supabase", self.place.url))
-            if found.ok:
-                raise NoAnswer("The connection broke off.", "Try again.") from exc
-            raise NoAnswer(found.message, found.hint, setting=found.setting) from exc
-        try:
-            said = answer.json() if answer.content else {}
-        except ValueError:
-            said = None  # not from Supabase: a page of the network or a server in trouble
+            raise await self._unreachable(exc) from exc
+
+    async def _unreachable(self, exc: httpx2.HTTPError) -> NoAnswer:
+        log.warning("the online service cannot be reached: %s", type(exc).__name__)
+        found = await look(way_of_app("Supabase", self.place.url))
+        if found.ok:
+            return NoAnswer("The connection broke off.", "Try again.")
+        return NoAnswer(found.message, found.hint, setting=found.setting)
+
+    async def _ask(
+        self, method: str, path: str, *, body: Any = None, signed: bool = True,
+        headers: dict[str, str] | None = None, wait: float = 30,
+    ) -> dict[str, Any]:  # fmt: skip
+        """One request. A list in the answer is given back as ``rows``."""
+        answer = await self._request(method, path, headers=headers or {}, signed=signed, wait=wait,
+                                     json=body)  # fmt: skip
+        said = _said(answer)
         if said is not None and answer.is_success:
             return said if isinstance(said, dict) else {"rows": said}
         raise _refused(answer.status_code, said, path)
 
 
+def _said(answer: httpx2.Response) -> Any:
+    """The JSON of an answer. None: it is not from Supabase, but a page of the network in between."""
+    try:
+        return answer.json() if answer.content else {}
+    except ValueError:
+        return None
+
+
 def _strange(what: str) -> NoAnswer:
-    log.warning("unexpected answer of the sign-in service: %s", what)
-    return NoAnswer("The sign-in service gave an answer that cannot be used.",
+    log.warning("unexpected answer of the online service: %s", what)
+    return NoAnswer("The online service gave an answer that cannot be used.",
                     "Try again in a few minutes.")  # fmt: skip
 
 
 def _refused(status: int, said: Any, path: str) -> AccountError:
     code = said.get("error_code") or said.get("code") or "" if isinstance(said, dict) else ""
     code = re.sub(r"\W", "", str(code))[:60]
-    log.warning("the sign-in service answered %d %s to %s", status, code, path.partition("?")[0])
+    log.warning("the online service answered %d %s to %s", status, code, path.partition("?")[0])
     if code in ENDED or (code == "PGRST303" and status == httpx2.codes.UNAUTHORIZED):
         return SignInEnded()
+    if isinstance(said, dict) and (sentence := _sentence(code, said)):
+        return AccountError(sentence, code="REFUSED")
     if isinstance(said, dict) and status == httpx2.codes.NOT_FOUND:
         return AccountError("The online part of Forge Studio is not set up completely.",
                             hint=NOT_FINISHED, code="MISSING")  # fmt: skip
-    return NoAnswer(f"The sign-in service answered with an error ({status}).",
+    return NoAnswer(f"The online service answered with an error ({status}).",
                     "Try again in a few minutes.")  # fmt: skip
+
+
+def _sentence(code: str, said: dict[str, Any]) -> str | None:
+    """What a rule of the database or the Edge Function says to the person."""
+    error = said.get("error")
+    if isinstance(error, dict) and isinstance(error.get("message"), str):  # the Edge Function
+        return str(error["message"])[:300]
+    message = str(said.get("message") or "")
+    if code in RAISED and not message.startswith(POSTGRES_SAYS):
+        return message[:300]
+    return OF_POSTGRES.get(code)

@@ -246,8 +246,18 @@ async function publish(request: Request, person: Person): Promise<Response> {
   if (banned || muted) throw new Refusal(403, banned ? "banned" : "muted", "This account cannot publish now.");
   const { item: id } = await body(request, 1000);
   if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id)) throw new Refusal(400, "bad_request", "This request could not be read.");
-  const [item] = await rows(`items?id=eq.${id}&owner=eq.${person.id}&status=eq.draft&select=id,kind,content,item_files(name,path,size,role)&item_files.order=position`);
-  if (!item) throw new Refusal(404, "no_draft", "This draft does not exist.");
+  const proof = await rpc("begin_publication", { which: id, whose: person.id }); // from here on no file changes
+  if (!proof) throw new Refusal(409, "no_draft", "This draft does not exist, or it is being checked already.");
+  try {
+    return await check(id, String(proof));
+  } catch (error) {
+    await rpc("finish_publication", { which: id, proof, fine: false, says: "" }).catch(() => {}); // a draft again
+    throw error;
+  }
+}
+
+async function check(id: string, proof: string): Promise<Response> {
+  const [item] = await rows(`items?id=eq.${id}&select=id,kind,content,item_files(name,path,size,role)&item_files.order=position`);
   const files = item.item_files as Record<string, unknown>[];
   const real = files.filter((f) => f.role === "file");
   const wrong: string[] = [];
@@ -256,7 +266,7 @@ async function publish(request: Request, person: Person): Promise<Response> {
     const problem = await whatIsWrong(file);
     if (problem) wrong.push(problem);
   }
-  const status = await rpc("finish_publication", { which: id, whose: person.id, fine: !wrong.length, says: wrong.join(" ").slice(0, 500) });
+  const status = await rpc("finish_publication", { which: id, proof, fine: !wrong.length, says: wrong.join("\n").slice(0, 500) });
   if (!status) throw new Refusal(409, "changed", "The draft was changed meanwhile. Try again.");
   return answer({ status, problems: wrong });
 }

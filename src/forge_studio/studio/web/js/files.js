@@ -12,7 +12,7 @@ const PICTURES = /\.(png|jpe?g|webp|gif|bmp)$/i;
 const ICONS = { picture: "picture", video: "film", sound: "wave", text: "file", model: "cube", roblox: "cube", other: "file" };
 const LINGER_MS = 400; // Firefox tells of a dragged file only every 350 ms
 
-const sizeOf = (bytes) => (bytes < MB / 10 ? `${number(Math.ceil(bytes / 1024))} KB` : `${number(bytes / MB, 1)} MB`);
+export const sizeOf = (bytes) => (bytes < MB / 10 ? `${number(Math.ceil(bytes / 1024))} KB` : `${number(bytes / MB, 1)} MB`);
 const short = (name) => name.split("/").at(-1);
 
 export class Files {
@@ -120,7 +120,7 @@ export class Files {
 }
 
 /** What was let go, with everything inside of folders. */
-async function dropped(transfer) {
+export async function dropped(transfer) {
   const entries = [...transfer.items].map((item) => item.webkitGetAsEntry?.()).filter(Boolean);
   if (!entries.length) return [...transfer.files].map((file) => ({ file, name: file.name }));
   const found = [];

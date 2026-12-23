@@ -26,6 +26,8 @@ const AREAS = {
   video: { icon: "film", name: "Videos", talk: true, load: () => import("./areas/video.js") },
   code: { icon: "code", name: "Code", talk: true, load: () => import("./areas/code.js") },
   vault: { icon: "vault", name: "Obsidian vault", talk: true, load: () => import("./areas/vault.js") },
+  market: { icon: "stall", name: "Marketplace", load: () => import("./areas/market.js") },
+  staff: { icon: "shield", name: "Moderation", staff: true, load: () => import("./areas/staff.js") },
   journey: { icon: "flame", name: "Journey", load: () => import("./areas/journey.js") },
   skills: { icon: "skill", name: "Skills", load: () => import("./areas/skills.js") },
   settings: { icon: "gear", name: "Settings", load: () => import("./areas/settings.js") },
@@ -102,7 +104,8 @@ class App {
     const place = (name, about, mark) => h("button", { class: "place", title: !names && t(about.name), "aria-label": t(about.name), "data-area": name,
       "aria-current": this.area === name && "page", onclick: () => this.go(name) }, this.area === name && h("i", { class: "here" }), icon(about.icon), names && h("span", {}, t(about.name)), mark);
     const mark = asking ? h("span", { class: "mark", title: t("waits for you") }) : run ? h("span", { class: "mark busy", title: t("working") }) : null;
-    const areas = Object.entries(AREAS);
+    const staff = ["moderator", "admin"].includes(this.state.cloud?.person?.role);
+    const areas = Object.entries(AREAS).filter(([, about]) => staff || !about.staff);
     rail.setAttribute("aria-label", t("Areas"));
     rail.classList.toggle("names", names);
     const fold = names ? t("Show only the pictures") : t("Show the names");

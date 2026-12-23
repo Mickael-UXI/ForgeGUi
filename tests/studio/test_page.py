@@ -211,8 +211,8 @@ CROWDED = """() => {  // a workshop's choices that are cut at the side, or lie u
 async def test_every_area_fits_its_window(window: Window, page: Any, width: int) -> None:
     await page.set_viewport_size({"width": width, "height": 700})
     places = page.locator(".rail .place")
-    assert await places.count() == 13
-    for index in range(13):
+    assert await places.count() == 14
+    for index in range(14):
         await places.nth(index).click()
         wide = await page.evaluate("document.documentElement.scrollWidth")
         name = await places.nth(index).get_attribute("aria-label")
@@ -675,3 +675,11 @@ async def test_files_are_attached_seen_and_brought_into_the_scene(
     await expect(page.locator(".objects button")).to_have_count(1)
     await page.reload()
     await expect(page.locator(".message.you .tile")).to_have_count(4)
+
+
+async def test_the_marketplace_says_what_is_missing_when_nobody_can_sign_in(page: Any) -> None:
+    expect = playwright.expect
+    rail = page.locator(".rail")
+    await expect(rail.get_by_role("button", name="Moderation")).to_have_count(0)
+    await rail.get_by_role("button", name="Marketplace").click()
+    await expect(page.get_by_text("The marketplace is not connected")).to_be_visible()

@@ -194,7 +194,18 @@ async def test_notes_and_code_are_changed_on_the_disk(
     assert (code / "main.js").read_text(encoding="utf-8") == "const a = 1;\nconst b = 2;"
 
 
-@pytest.mark.parametrize("width", [1440, 900, 640])
+CROWDED = """() => {  // a workshop's choices that are cut at the side, or lie under what follows
+  const seen = (at) => [...document.querySelectorAll(at)].find((el) => el.offsetParent);
+  const [side, main] = [seen(".maker-side"), seen(".maker-main")];
+  if (!side || !main) return "";
+  if (side.scrollWidth > side.clientWidth) return "cut";
+  const [a, b] = [side.getBoundingClientRect(), main.getBoundingClientRect()];
+  const under = b.top > a.top + 1; // the narrow layout
+  return under && side.scrollHeight > side.clientHeight + 1 ? "covered" : "";
+}"""
+
+
+@pytest.mark.parametrize("width", [1440, 1150, 900, 640])
 async def test_every_area_fits_its_window(window: Window, page: Any, width: int) -> None:
     await page.set_viewport_size({"width": width, "height": 700})
     places = page.locator(".rail .place")
@@ -202,7 +213,10 @@ async def test_every_area_fits_its_window(window: Window, page: Any, width: int)
     for index in range(13):
         await places.nth(index).click()
         wide = await page.evaluate("document.documentElement.scrollWidth")
-        assert wide <= width, await places.nth(index).get_attribute("aria-label")
+        name = await places.nth(index).get_attribute("aria-label")
+        assert wide <= width, name
+        await page.wait_for_timeout(150)  # the workshops arrive when they are opened first
+        assert await page.evaluate(CROWDED) == "", name
         assert await page.locator(".area:not([hidden]), .talk:not([hidden])").count() >= 1
 
 

@@ -509,6 +509,7 @@ meter::-moz-meter-bar { background: var(--accent); border-radius: 3px; }
 @media (max-width: 1240px) {
   .split .studio { grid-template-columns: minmax(0, 1fr) 262px; }
   .split .maker { grid-template-columns: 250px minmax(0, 1fr); }
+  .split .maker .pads { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .split .note-panel { width: 280px; }
   .split .vault-top .button .icon { display: none; }
 }
@@ -519,7 +520,8 @@ meter::-moz-meter-bar { background: var(--accent); border-radius: 3px; }
   .room { grid-template: auto minmax(200px, 45%) minmax(0, 1fr) / minmax(0, 1fr); }
   .room-scene { margin: 0 var(--s4) var(--s3); }
   .room-panel { padding-inline: var(--s4); }
-  .maker, .split .maker, .skills, .settings { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; overflow-y: auto; }
+  .maker, .split .maker, .skills, .settings { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; overflow-y: auto; }
+  .split .maker .pads { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .maker-side, .skill-list { border-right: 0; border-bottom: 1px solid var(--edge); overflow: visible; }
   .groups { max-height: 40vh; }
   .settings > nav { grid-auto-flow: column; justify-content: start; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--edge); }

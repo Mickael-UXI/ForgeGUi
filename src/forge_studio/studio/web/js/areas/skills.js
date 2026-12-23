@@ -32,7 +32,7 @@ export class Area {
     root.append(
       h("div", { class: "skill-list" },
         banner("skills", t("Skills")), h("header", {}, h("div", { class: "row" },
-          h("button", { class: "button", onclick: () => this.pick() }, icon("open"), t("Add a file")), h("button", { class: "button", onclick: () => this.write() }, icon("plus"), t("New skill")))),
+          h("button", { class: "button", onclick: () => this.pick() }, icon("folder"), t("Add a file")), h("button", { class: "button", onclick: () => this.write() }, icon("plus"), t("New skill")))),
         h("p", { class: "dim" }, t("A skill is a recipe that Claude, ChatGPT and the others read when a task calls for it.")),
         h("input", { type: "search", placeholder: t("Search skills"), "aria-label": t("Search skills"), oninput: (e) => { this.words = e.target.value.trim().toLowerCase(); this.drawList(); } }),
         this.list = h("div", { class: "groups" })),
@@ -56,7 +56,7 @@ export class Area {
   }
 
   drawList() {
-    const fits = this.all.filter((s) => `${s.name} ${s.description}`.toLowerCase().includes(this.words));
+    const fits = this.all.filter((s) => `${title(s)} ${s.name} ${s.description}`.toLowerCase().includes(this.words));
     const groups = Map.groupBy(fits, (s) => s.area);
     fill(this.list, ...(fits.length ? [...groups].map(([area, all]) => h("section", {}, h("h3", {}, plain(area)), all.map((s) => h("div", { class: s.name === this.now ? "line now" : "line" },
       h("button", { onclick: () => { this.box = null; this.now = s.name; this.drawList(); this.drawPage(); } }, h("span", {}, title(s))), this.toggle(s))))) : [h("p", { class: "dim" }, t("No skill fits these words."))]));
@@ -78,7 +78,8 @@ export class Area {
         h("div", { class: "row" }, h("button", { class: "button main", onclick: () => { this.app.go("home"); this.app.composer.insert(t("Use the skill {name}.", { name: skill.name })); } }, t("Use it now")),
           h("button", { class: "button", onclick: () => this.write(skill) }, icon("pen"), skill.own ? t("Edit") : t("Make my own version")),
           skill.own && h("button", { class: "button bad", onclick: () => this.remove(skill) }, icon("trash"), skill.shipped ? t("Back to the original") : t("Delete")))),
-      skill.files.length > 0 && h("p", { class: "dim" }, t("Files that agents read with it: {names}", { names: skill.files.join(", ") })),
+      skill.files.length > 0 && h("details", { class: "skill-files" }, h("summary", {}, t("Files that agents read with it: {count}", { count: skill.files.length })),
+        h("ul", {}, skill.files.map((f) => h("li", {}, f)))),
       h("article", { class: "body" }, markdown(skill.body)));
   }
 
@@ -123,8 +124,14 @@ export class Area {
   }
 }
 
+/** Skills whose name does not read well as it is. */
+const NAMES = {
+  "animar-roblox-r6": "Roblox: R6 animation", "roblox-animacao-pro": "Roblox: combat animation",
+  "roblox-gui-pro": "Roblox: interfaces", "roblox-modelagem-pro": "Roblox: models", "roblox-vfx-pro": "Roblox: effects",
+};
+
 /** "forge-uv-and-texel-density" is read as "UV and texel density". */
 function title({ name }) {
   const words = name.replace(/^forge-/, "").replaceAll("-", " ").replace(/\b(uv|qc|pbr|ai|lods?|3d|vfx|sfx)\b/g, (w) => (w === "lods" ? "LODs" : w.toUpperCase()));
-  return words[0].toUpperCase() + words.slice(1);
+  return t(NAMES[name] ?? words[0].toUpperCase() + words.slice(1));
 }

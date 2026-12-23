@@ -98,6 +98,23 @@ def test_the_words_about_providers_and_the_servers_messages_have_a_translation()
 MESSAGES = {"StudioError", "NotFound"}
 
 
+def test_every_shipped_skill_has_a_name_in_both_languages() -> None:
+    code = (WEB / "js/areas/skills.js").read_text(encoding="utf-8")
+    named = dict(re.findall(r'"([\w-]+)": "(Roblox: [^"]+)"', code))
+    upper = {"uv": "UV", "qc": "QC", "pbr": "PBR", "ai": "AI", "lods": "LODs", "3d": "3D"}
+    for path in (STUDIO.parent / "skillpack").glob("*/SKILL.md"):
+        words = path.parent.name.removeprefix("forge-").split("-")
+        said = " ".join(upper.get(w, w) for w in words)
+        name = named.get(path.parent.name, said[0].upper() + said[1:])
+        assert name in _portuguese(), name
+
+
+def test_every_icon_that_is_used_is_drawn() -> None:
+    code = "".join(p.read_text(encoding="utf-8") for p in SCRIPTS)
+    drawn = set(re.findall(r'<symbol id="i-([\w-]+)"', (WEB / "index.html").read_text("utf-8")))
+    assert set(re.findall(r'\bicon\("([\w-]+)"', code)) <= drawn
+
+
 def test_the_page_loads_nothing_from_elsewhere() -> None:
     for name in ["index.html", "app.css", "areas.css", "callback.css"]:
         text = (WEB / name).read_text(encoding="utf-8").replace("http://www.w3.org/2000/svg", "")

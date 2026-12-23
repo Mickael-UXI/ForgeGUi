@@ -340,6 +340,7 @@ textarea.code { font: 13px/1.5 var(--mono); }
 .skill-page { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; padding: var(--s5) var(--s6); outline: 0; }
 .skill-page > header { display: grid; gap: var(--s4); margin-bottom: var(--s5); max-width: 78ch; }
 .skill-page h2 { font-size: 26px; line-height: 1.2; font-weight: 680; font-stretch: 110%; margin-bottom: 6px; }
+.skill-files { margin-bottom: var(--s5); color: var(--ash); } .skill-files summary { cursor: pointer; } .skill-files ul { margin: 8px 0 0; padding-left: 20px; font: 13px/1.7 var(--mono); }
 .skill-page .codebox { border: 1px solid var(--edge); border-radius: 10px; min-height: 260px; }
 .skill-page .body h3 { font-size: 1.12em; }
 .skill-page .body > * + h3 { margin-top: var(--s5); }

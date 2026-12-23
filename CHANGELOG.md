@@ -37,6 +37,7 @@ while the version is 0.x the tool contract may still change (breaking changes ar
   the current user; `/ALLUSERS` installs for everyone.
 
 ### Fixed
+- The skills page: names in Portuguese, the missing picture on "Add a file", and long lists of files folded away.
 - The packaged app left out the Python scripts that come with skills.
 - On screens with a scale other than 100% the 3D view was cut off: only a corner of the scene was seen.
 - A broken connection of Claude Code is told in a moment instead of after minutes of silent attempts, and as its cause instead

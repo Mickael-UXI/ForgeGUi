@@ -36,7 +36,7 @@ from forge_studio.studio.accounts.reach import (
 from forge_studio.studio.blender_setup import SOURCE, BlenderSetup
 from forge_studio.studio.cloud import Cloud, Place, place_of
 from forge_studio.studio.conversations import AGENT_NAMES, VENDORS, Agent, ConversationStore
-from forge_studio.studio.desk import code_tools, skill_tool, vault_tools
+from forge_studio.studio.desk import code_tools, skill_copy_tool, skill_tool, vault_tools
 from forge_studio.studio.door import DOOR_PATH, AgentDoor
 from forge_studio.studio.engines.base import Brief, Engine, Thinking
 from forge_studio.studio.engines.claude_code import ClaudeCodeEngine
@@ -474,6 +474,8 @@ class Studio:
             tools += vault_tools(self.vault)
         if self.code is not None and chosen.code.agents:
             tools += code_tools(self.code)
+            if self.skills.active():
+                tools.append(skill_copy_tool(self.skills, self.code))
         return tools
 
     async def paint(self, params: PaintInput) -> MediaFile:

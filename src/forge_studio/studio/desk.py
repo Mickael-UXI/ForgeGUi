@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from forge_studio.errors import NotFound, StudioError
 from forge_studio.models.common import ToolInput, ToolOutput
 from forge_studio.studio.folders import Folder
-from forge_studio.studio.skills import SkillShelf
+from forge_studio.studio.skills import Skill, SkillShelf
 from forge_studio.studio.vault import NOTE, Vault
 from forge_studio.tools.registry import ToolCallContext, ToolDefinition, ToolHints
 
@@ -61,6 +61,14 @@ class SkillName(ToolInput):
     skill: str = Field(max_length=64, description="Name of a skill from the list you were given.")
     file: str | None = Field(None, max_length=300, description="A file of this skill, when its "
                              "instructions name one. Leave it out for the instructions.")  # fmt: skip
+
+
+class SkillCopy(ToolInput):
+    skill: str = Field(max_length=64, description="Name of a skill from the list you were given.")
+    files: str = Field(max_length=300, description="A file of it, or a folder such as "
+                       "'assets/luau' for all that is in it.")  # fmt: skip
+    into: str = Field("", max_length=300, description="Folder in the code folder. It is made when "
+                      "it is missing; empty is the top.")  # fmt: skip
 
 
 class Told(BaseModel):
@@ -182,11 +190,44 @@ def code_tools(folder: Folder) -> list[ToolDefinition]:
     ]  # fmt: skip
 
 
+def _skill(shelf: SkillShelf, name: str) -> Skill:
+    skill = next((s for s in shelf.active() if s.name == name), None)
+    if skill is None:
+        raise NotFound(f"There is no skill {name} for you.")
+    return skill
+
+
+def skill_copy_tool(shelf: SkillShelf, folder: Folder) -> ToolDefinition:
+    """A skill's ready code goes to the user's folder without being typed again by an agent."""
+
+    def copy(p: SkillCopy) -> tuple[str, Told]:
+        skill, top = _skill(shelf, p.skill), p.files.strip("/")
+        chosen = {n: n.rsplit("/", 1)[-1] for n in skill.files if n == top} or {
+            n: n[len(top) + 1 :] for n in skill.files if n.startswith(top + "/")
+        }
+        if not chosen:
+            raise NotFound(f"{skill.name} has nothing at {p.files!r}.",
+                           hint=f"Its files: {', '.join(skill.files) or 'none'}.")  # fmt: skip
+        into = p.into.strip("/")
+        texts = {f"{into}/{to}" if into else to: skill.read(name) for name, to in chosen.items()}
+        there = {n: folder.read(n).text for n in texts if folder.at(n).exists()}
+        changed = [n for n, text in there.items() if text != texts[n]]
+        if changed:
+            raise StudioError(f"{len(changed)} file(s) exist with another content; nothing was copied.",
+                              code="FILE_EXISTS", hint=", ".join(changed[:20]))  # fmt: skip
+        new = [n for n in texts if n not in there]
+        for name in new:
+            folder.write(name, texts[name], None)
+        return f"Copied {len(new)} file(s) of {skill.name}.", Told(names=new)
+
+    return _tool("skill_copy_files", "Copy files of a skill", "Copies ready code of a skill, such "
+                 "as a Luau kit, into the user's code folder. It never replaces a file. Use it "
+                 "instead of writing the same text again.", SkillCopy, ADDS, copy)  # fmt: skip
+
+
 def skill_tool(shelf: SkillShelf) -> ToolDefinition:
     def read(p: SkillName) -> tuple[str, Told]:
-        skill = next((s for s in shelf.active() if s.name == p.skill), None)
-        if skill is None:
-            raise NotFound(f"There is no skill {p.skill} for you.")
+        skill = _skill(shelf, p.skill)
         if p.file:
             return f"Read {p.file} of {skill.name}.", Told(text=_cut(skill.read(p.file)))
         return f"Read the skill {skill.name}.", Told(text=_cut(skill.body), names=list(skill.files))

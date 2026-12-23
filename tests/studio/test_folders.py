@@ -192,6 +192,32 @@ async def test_agents_edit_code(window: Window, tmp_path: Path) -> None:
         await edit.handler(window.studio.app, twice, None)  # type: ignore[arg-type]
 
 
+async def test_the_code_of_a_skill_is_copied_but_replaces_nothing(
+    window: Window, tmp_path: Path
+) -> None:
+    root = tmp_path / "game"
+    root.mkdir()
+    await window.send("PUT", "/api/folders/code", path=str(root))
+    copy = next(t for t in window.studio.toolbox.extra() if t.name == "skill_copy_files")
+
+    async def run(**what: str) -> str:
+        params = copy.input_model.model_validate({"skill": "roblox-gui-pro", **what})
+        return (await copy.handler(window.studio.app, params, None)).summary  # type: ignore[arg-type]
+
+    assert await run(files="assets/luau", into="src/ui") == "Copied 9 file(s) of roblox-gui-pro."
+    kit = root / "src/ui/shared/Kit.luau"
+    assert kit.read_text(encoding="utf-8").startswith("--!strict")
+    assert (await run(files="assets/luau", into="src/ui")).startswith("Copied 0")
+    kit.write_text("mine")
+    with pytest.raises(ForgeError, match="another content"):
+        await run(files="assets/luau/shared", into="src/ui/shared")
+    assert kit.read_text() == "mine"
+    with pytest.raises(ForgeError, match="nothing at"):
+        await run(files="secrets")
+    with pytest.raises(ForgeError, match="not inside"):
+        await run(files="assets/luau", into="../out")
+
+
 async def test_skills_are_offered_read_and_turned_off(
     window: Window, program: ClaudeProgram
 ) -> None:

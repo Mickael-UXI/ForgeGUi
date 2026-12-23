@@ -72,7 +72,8 @@ def health(bm: bmesh.types.BMesh, *, check_intersections: bool = True) -> dict[s
             before = {f.index: f.normal.copy() for f in probe.faces}
             bmesh.ops.recalc_face_normals(probe, faces=list(probe.faces))
             probe.faces.ensure_lookup_table()
-            inconsistent = sum(1 for f in probe.faces if f.normal.dot(before[f.index]) < 0)
+            turned = {f.index for f in probe.faces if f.normal.dot(before[f.index]) < 0}
+            inconsistent = len(turned - _guessed(bm, turned))
         finally:
             probe.free()
         if closed and inconsistent == len(bm.faces):
@@ -116,6 +117,29 @@ def health(bm: bmesh.types.BMesh, *, check_intersections: bool = True) -> dict[s
         "self_intersection_samples": intersecting[:INDEX_CAP],
         "self_intersection_note": intersect_note,
     }
+
+
+def _guessed(bm: Any, turned: set[int]) -> set[int]:
+    """Faces of open parts that were turned as a whole. Nothing tells which side of an open part is
+    the outer one, so that is a guess of the recalculation, and all neighbours agree there."""
+    guessed: set[int] = set()
+    waiting = set(turned)
+    while waiting:
+        part, edge = set(), [waiting.pop()]
+        whole, is_open = True, False
+        while edge:
+            face = bm.faces[edge.pop()]
+            part.add(face.index)
+            whole = whole and face.index in turned
+            for e in face.edges:
+                is_open = is_open or len(e.link_faces) == 1
+                if len(e.link_faces) == 2:
+                    edge += [f.index for f in e.link_faces if f.index not in part]
+                    part.update(edge)
+        waiting -= part
+        if whole and is_open:
+            guessed |= part
+    return guessed
 
 
 def _self_intersections(bm: bmesh.types.BMesh) -> list[list[int]]:

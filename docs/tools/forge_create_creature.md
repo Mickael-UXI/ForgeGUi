@@ -5,7 +5,7 @@
 **Create a creature** · group: animation
 
 ```text
-Builds one of 14 finished creatures in studs for Roblox: guardians, bosses, block pets, a hero and an R6 outfit. Each is one coloured mesh on a skeleton with its own clips (Idle, Walk, attacks, roars) and marks such as Windup and Hit.
+Builds one of 17 finished creatures in studs for Roblox: guardians, bosses, block pets, a hero and an R6 outfit. Each is one coloured mesh on a skeleton with its own clips (Idle, Walk, attacks, roars) and marks such as Windup and Hit.
 Engine: Procedural generation: deterministic Blender geometry, no AI involved.
 When to use: For a boss, a guardian or a pet with a finished look, or to see how a good one is built before you make your own with forge_build_creature. Another hue is the same creature in another colour, not a new one.
 Returns: The mesh, its skeleton, and the clips with their marks in seconds.
@@ -23,7 +23,7 @@ Units: metres, Z-up (Blender); angles in degrees.
 | `hue` | number (≥ -180, ≤ 180) | no | `0.0` | Turns all colours, in degrees. |
 | `saturation` | number (≥ 0, ≤ 2) | no | `1.0` | 0 is grey. |
 | `brightness` | number (≥ 0.3, ≤ 2) | no | `1.0` | 1 leaves it as it is. |
-| `kind` | `teju_jagua` \| `boi_bumba` \| `root_beast` \| `eclipse_jaguar` \| `mapinguari` \| `boitata` \| `cowboy_outfit` \| `lily_dragon` \| `maned_wolf` \| `armadillo` \| `macaw` \| `capybara` \| `cordel_hero` \| `island_caiman` | yes | — | teju_jagua: lizard with seven dog heads. boi_bumba: festival bull. root_beast: stump on eight roots. eclipse_jaguar: gold guardian on two legs. mapinguari: leaf giant with a mouth in its belly. boitata: snake of bricks. lily_dragon: cute dragon. maned_wolf, armadillo, macaw: pets made of blocks. capybara: pet with an orange. cordel_hero: hero drawn in flat tones. cowboy_outfit: six shells for an R6 body. island_caiman: a caiman that carries a village. |
+| `kind` | `teju_jagua` \| `boi_bumba` \| `root_beast` \| `eclipse_jaguar` \| `mapinguari` \| `boitata` \| `cowboy_outfit` \| `lily_dragon` \| `maned_wolf` \| `armadillo` \| `macaw` \| `golden_tamarin` \| `pink_dolphin` \| `anteater` \| `capybara` \| `cordel_hero` \| `island_caiman` | yes | — | teju_jagua: lizard with seven dog heads. boi_bumba: festival bull. root_beast: stump on eight roots. eclipse_jaguar: gold guardian on two legs. mapinguari: leaf giant with a mouth in its belly. boitata: snake of bricks. lily_dragon: cute dragon. maned_wolf, armadillo, macaw, golden_tamarin (sits with a banana), pink_dolphin (floats, straw hat), anteater: pets made of blocks. capybara: pet with an orange. cordel_hero: hero drawn in flat tones. cowboy_outfit: six shells for an R6 body. island_caiman: a caiman that carries a village. |
 | `name` | string (min length 1, max length 50) | no | `"Creature"` | Name of the mesh. |
 | `height` | number (≥ 0.05, ≤ 200) or null | no | `null` | Height in metres. Default: its size in studs x 0.28. |
 | `location` | list[number] (3 items) | no | `[0.0, 0.0, 0.0]` | Where it stands. |

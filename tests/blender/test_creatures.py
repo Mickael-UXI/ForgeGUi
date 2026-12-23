@@ -114,6 +114,20 @@ async def test_smooth_shapes_melt_and_wear_leaves(app: AppContext) -> None:
     assert len(glow) == 2
 
 
+async def test_a_flat_skin_is_one_closed_surface(app: AppContext) -> None:
+    pillow = {"shape": "pillow", "at": [-4, -3, 3], "size": [8, 6, 7], "colors": ["#8A5A34"]}
+    torso = {"name": "Torso", "pivot": [0, 0, 0.3], "shapes": [pillow]}
+    flat = await call(
+        app, "forge_build_creature", name="Flat", height=1, pieces=[torso], skin="flat"
+    )
+    assert flat.ok, flat.summary
+    studs = await call(app, "forge_build_creature", name="Studs", height=1, pieces=[torso])
+    assert studs.ok, studs.summary
+    checked = await call(app, "forge_validate_asset", objects=["Flat"], profile="game_mobile")
+    rules = {f.rule_id for f in checked.data.findings}
+    assert checked.data.counts.error == 0 and "geometry.open_edges" not in rules, rules
+
+
 async def test_what_cannot_be_built_is_said(app: AppContext) -> None:
     orphan = [{**CHICK["pieces"][1], "parent": "Nobody"}]
     missing = await call(app, "forge_build_creature", name="A", pieces=orphan)
@@ -149,7 +163,9 @@ async def test_the_creatures_that_a_skill_shows_can_be_built(app: AppContext, na
     assert low == pytest.approx(0, abs=0.02) and high == pytest.approx(example["height"], rel=0.25)
 
 
-@pytest.mark.parametrize("kind", ["eclipse_jaguar", "macaw"])
+@pytest.mark.parametrize(
+    "kind", ["eclipse_jaguar", "macaw", "golden_tamarin", "pink_dolphin", "anteater"]
+)
 async def test_a_ready_creature_has_no_errors_in_the_quality_check(
     app: AppContext, kind: str
 ) -> None:
@@ -159,3 +175,28 @@ async def test_a_ready_creature_has_no_errors_in_the_quality_check(
     assert checked.data.counts.error == checked.data.counts.blocker == 0
     # One stud repeats over every face on purpose: no complaint, and no gigabytes to find that out.
     assert not [f for f in checked.data.findings if f.rule_id.startswith("uv.")]
+
+
+def test_every_block_prop_is_closed_and_far_ones_hang_together() -> None:
+    np = pytest.importorskip("numpy")
+    blocks = pytest.importorskip("blender_runtime.forgekit.blocks")
+    voxel = pytest.importorskip("blender_runtime.forgekit.voxel")
+    for name, mesh in blocks.meshes(["Cerca", "Canoa", "Lampiao"]).items():
+        sides: dict[tuple[int, int], int] = {}
+        for face in mesh.f:
+            for a, b in zip(face, (*face[1:], face[0]), strict=True):
+                sides[min(a, b), max(a, b)] = sides.get((min(a, b), max(a, b)), 0) + 1
+        assert set(sides.values()) == {2}, name
+    # A trunk of two cells across a corner of the coarse grid used to vanish in the middle.
+    tree = voxel.Vox(1.0)
+    tree.box(-1, 0, -1, 2, 16, 2, "#6B4522").box(-5, 16, -5, 10, 6, 10, "#3E8F42")
+    far = tree.coarse(2)
+    assert len(voxel._touching(far.d)) == 1
+    assert {y for _, y, _ in far.d} == set(range(11))
+    assert np.isclose(far.cell, 2.0)
+
+
+@pytest.mark.parametrize("kind", ["golden_tamarin", "pink_dolphin", "anteater", "maned_wolf"])
+def test_no_two_faces_of_a_creature_flicker(kind: str) -> None:
+    creatures = pytest.importorskip("blender_runtime.forgekit.creatures")
+    assert creatures.build(kind).flicker() == []

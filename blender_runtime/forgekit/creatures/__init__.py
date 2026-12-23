@@ -7,7 +7,8 @@ from typing import Any
 
 NAMES = (
     "teju_jagua", "boi_bumba", "root_beast", "eclipse_jaguar", "mapinguari", "boitata", "cowboy_outfit", "lily_dragon",
-    "maned_wolf", "armadillo", "macaw", "capybara", "cordel_hero", "island_caiman",
+    "maned_wolf", "armadillo", "macaw", "golden_tamarin", "pink_dolphin", "anteater", "capybara", "cordel_hero",
+    "island_caiman",
 )  # fmt: skip
 
 

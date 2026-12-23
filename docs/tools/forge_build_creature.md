@@ -23,6 +23,7 @@ Units: metres, Z-up (Blender); angles in degrees.
 | `name` | string (min length 1, max length 50) | yes | — | Name of the mesh. |
 | `pieces` | list[object] | yes | — | Rigid pieces on joints, all placed where they are at rest, feet at Z = 0. |
 | `height` | number (≥ 0.05, ≤ 200) | no | `1.7` | How tall your pieces are together, in metres. The motions are fitted to it; it does not scale the shapes. |
+| `skin` | `studs` \| `flat` | no | `"studs"` | Of what is made of cells. studs: one on every cell. flat: large flat faces with a raised stud here and there and none on the face, as pets of today are made; use small cells, about height / 30. |
 | `motion` | `none` \| `quadruped` \| `biped` | no | `"none"` | Ready clips. quadruped: Idle, Walk, Happy, Strike, and Fly with wings. biped: Idle, Walk, Slam, Roar, Hurt, Defeat. |
 | `weight` | number (≥ 0.4, ≤ 3) | no | `1.0` | Above 1 moves slower and heavier. |
 | `cell` | number (≥ 0.001, ≤ 20) | no | `0.08` | Side of a block in metres. |

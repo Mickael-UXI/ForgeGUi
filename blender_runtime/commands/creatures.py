@@ -45,7 +45,9 @@ AXES = Matrix(
 HIDDEN = 1e-3
 MAX_CELLS = 60_000  # blocks of one creature; each is a step in Python
 MOTIONS = ("none", "quadruped", "biped")
-SHAPES = ("blocks", "block_ball", "box", "ball", "tube", "horn", "crystal", "leaf", "eye")
+SKINS = ("studs", "flat")
+SHAPES = ("blocks", "block_ball", "pillow", "box", "ball", "tube", "horn", "crystal", "leaf", "eye")
+GRID = ("blocks", "block_ball", "pillow")  # these fill cells, all others are drawn in metres
 KINDS = ("stud", "plain", "metal", "glow")
 
 
@@ -398,9 +400,14 @@ class _Pieces:
             if s["shape"] == "blocks":
                 w, d, h = (max(1, round(n)) for n in s["size"])
                 v.box(-round(x) - w, round(z), round(y), w, h, d, colors, kind)
+            elif s["shape"] == "pillow":
+                w, d, h = (max(1, round(n)) for n in s["size"])
+                v.pillow(-round(x) - w, round(z), round(y), w, h, d, colors, 1, kind)
             else:
                 w, d, h = s["size"]
                 v.ball((-x, z, y), (w / 2, h / 2, d / 2), colors, kind, power=s["square"])
+        if self.params["skin"] == "flat":  # no studs on what looks forward: a face stays clean
+            return v.smooth_mesh(keep=lambda _x, _y, _z, normal: normal[2] >= 0)
         return v.mesh()
 
     def shape(self, s: dict[str, Any]) -> tuple[Any, Any]:
@@ -472,7 +479,7 @@ class _Pieces:
         return c
 
     def _piece(self, c: Any, p: dict[str, Any]) -> None:
-        voxels = [s for s in p["shapes"] if s["shape"].startswith("block")]
+        voxels = [s for s in p["shapes"] if s["shape"] in GRID]
         made = [self.shape(s) for s in p["shapes"] if s not in voxels]
         meshes = [volume for volume, _ in made if volume is not None]
         if p["fuse"] and meshes:
@@ -546,6 +553,7 @@ def _checked(piece: dict[str, Any]) -> dict[str, Any]:
         "cell": S.num(required=True, minimum=0.001, maximum=20),
         "stud": S.num(required=True, minimum=0.001, maximum=20),
         "pieces": S.list_of(S.dict(), required=True, max_items=60),
+        "skin": S.str(default="studs", choices=SKINS),
         "motion": S.str(default="none", choices=MOTIONS),
         "weight": S.num(default=1.0, minimum=0.4, maximum=3),
         "shade": S.bool(default=True),
@@ -559,7 +567,7 @@ def build(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
     params["pieces"] = [_checked(p) for p in params["pieces"]]
     cells = sum(
         math.prod(abs(n) + 2 for n in s["size"])
-        for p in params["pieces"] for s in p["shapes"] if s["shape"].startswith("block")
+        for p in params["pieces"] for s in p["shapes"] if s["shape"] in GRID
     )  # fmt: skip
     if cells > MAX_CELLS:
         raise InvalidParams(
@@ -572,6 +580,7 @@ def build(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
     c = _Pieces(params, params["height"] / TALL).build()
     if not any(len(p.mesh.f) for p in c.pieces.values()):
         raise InvalidParams("none of the shapes gave a surface")
+    c.unstick()  # pieces that share a plane flicker in a game
     if params["shade"]:
         c.finish(floor=0.82, top=1.06)
     if params["motion"] == "biped":

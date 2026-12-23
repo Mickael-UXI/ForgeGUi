@@ -178,3 +178,18 @@ def test_cleanup_refuses_shape_keys_before_touching_anything() -> None:
     with pytest.raises(Exception, match="shape keys"):
         run("modeling.cleanup", objects=["Plain", "Keyed"], merge_distance=0.5)
     assert len(plain.data.vertices) == 8, "the first object must not be half-cleaned"
+
+
+def test_open_parts_are_not_called_flipped_when_all_their_faces_agree() -> None:
+    def loose_sheet(bm: Any) -> None:
+        cube(bm)
+        made = bmesh.ops.create_grid(bm, x_segments=2, y_segments=2, size=0.2)
+        bmesh.ops.translate(bm, verts=made["verts"], vec=(0, 0, -2))
+
+    def turned_sheet(bm: Any) -> None:
+        loose_sheet(bm)
+        bm.faces.ensure_lookup_table()
+        bmesh.ops.reverse_faces(bm, faces=[bm.faces[-1]])
+
+    assert measure(build("Sheet", loose_sheet))["inconsistent_normal_faces"] == 0
+    assert measure(build("Turned", turned_sheet))["inconsistent_normal_faces"] >= 1

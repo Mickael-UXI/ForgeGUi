@@ -3,7 +3,7 @@ name: forge-creatures-and-blocks
 description: Makes creatures, bosses, guardians and pets that move, and maps of studded blocks, from ready ones or from described pieces with joints and ready motions. Use when someone wants a monster, dragon, boss, pet, mascot, voxel or brick animal, or trees, houses and floors in the look of toy bricks. Do not use for people, weapons or furniture, or for smooth low-poly maps.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   area: models
 ---
 
@@ -17,7 +17,7 @@ the mesh comes out coloured. So the work is in the idea and the outline, not in 
 1. **Write a card of five lines** before any call: what it is, its one idea, the palette, the way it is made, how it moves. "A toucan that is all
    beak." If the idea needs two sentences, the creature will look like every other.
 2. **See the level first.** Build the nearest ready one with `forge_create_creature` and render it: `maned_wolf` for blocks, `lily_dragon` for a
-   soft pet, `teju_jagua` or `mapinguari` for a boss. If it is what the user wants, change `hue` and `height` and stop here.
+   soft pet, `golden_tamarin`, `pink_dolphin` or `anteater` for a pet of large flat faces, `teju_jagua` or `mapinguari` for a boss. If it is what the user wants, change `hue` and `height` and stop here.
 3. **Own creature:** read `references/toucan.json` for blocks or `references/lantern-fox.json` for a smooth body, then write yours the same way.
 4. **Only the big shapes** at first: Torso, Head, legs, tail. Call `forge_build_creature`, then `forge_render_preview` with `turn` 30, 110 and 200.
    Is it known as a black shape? Change proportions now. `forge_delete_object` removes the old one before the next call.
@@ -48,11 +48,17 @@ Any other name is a bone that stays still until `forge_set_keyframes` moves it. 
 
 An even width is centred with `at` from minus the half: width 6 begins at -3.
 
+**Blocks with flat faces.** `skin: flat` joins the cells into large plain faces with a raised stud here and there and none on the face, as the
+pets of many simulators are made. Use small cells, about the height divided by 30, and `pillow` for every large shape: a block whose edges
+go down in steps. The face is one plate of darker cells; eyes are large and stand far apart. The skin is one closed surface.
+
 ## Block maps
 
 `forge_create_block_prop` has trees, flowers, houses, a windmill, fences and the floors, banks, peaks and rivers of six biomes. Every block has one
 size, 0.28 m, one stud. Keep it: do not set `height` unless a thing stands alone. Turn in steps of 90. Plants stand in tufts with empty grass
-between them, the path stays free, and each biome has one tall thing that is seen from the last one. `forge_scatter_objects` fills the grass.
+between them, the path stays free, and each biome has one tall thing that is seen from the last one. Behind the border of the map stand the
+light ones, `far_ipe_yellow`, `far_araucaria` and the others with `far_`: the same trees from larger blocks, with far fewer triangles.
+`forge_scatter_objects` fills the grass.
 
 ## A run that works
 
@@ -107,4 +113,5 @@ border, tufts by `forge_scatter_objects` with a gap of 1.5 m.
 
 ## Changes
 
+- 1.1.0: flat faces, pillows, three pets made of them, and trees for the far view.
 - 1.0.0: first version.

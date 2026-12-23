@@ -229,7 +229,9 @@ class CreationService:
 
     async def own_creature(self, params: BuildCreatureInput) -> tuple[CreatureData, list[str]]:
         payload = params.model_dump(mode="json")
-        in_blocks = all(s.shape.startswith("block") for p in params.pieces for s in p.shapes)
+        in_blocks = all(
+            s.shape in {"blocks", "block_ball", "pillow"} for p in params.pieces for s in p.shapes
+        )
         payload["stud"] = params.stud or (params.cell if in_blocks else params.height / 40)
         for shape in (s for p in payload["pieces"] for s in p["shapes"]):
             for key in ("colors", "cover_colors"):

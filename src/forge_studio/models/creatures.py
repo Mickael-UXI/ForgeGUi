@@ -12,24 +12,29 @@ from forge_studio.models.objects import ObjectInfo
 
 ReadyCreature = Literal[
     "teju_jagua", "boi_bumba", "root_beast", "eclipse_jaguar", "mapinguari", "boitata",
-    "cowboy_outfit", "lily_dragon", "maned_wolf", "armadillo", "macaw", "capybara", "cordel_hero",
-    "island_caiman",
+    "cowboy_outfit", "lily_dragon", "maned_wolf", "armadillo", "macaw", "golden_tamarin",
+    "pink_dolphin", "anteater", "capybara", "cordel_hero", "island_caiman",
 ]  # fmt: skip
 BlockProp = Literal[
     "umbrella_tree", "embauba_tree", "ipe_yellow", "ipe_pink", "ipe_purple", "mango_tree",
-    "buriti_palm", "cactus", "araucaria", "kapok_tree", "giant_mushroom",
-    "giant_mushroom_pink", "grass", "grass_dry", "grass_night", "flower_red", "flower_blue",
-    "flower_pink", "flower_white", "flower_glow", "sunflower", "mushroom", "bush", "bush_dry",
-    "bush_night", "lily_pad", "reeds", "rock", "rock_red", "stump", "fence", "striped_pole",
-    "bunting", "gate", "gate_pink", "gate_green", "house_blue", "house_tiled", "stilt_house",
-    "chapel", "windmill", "windmill_blades", "balloon", "well", "stall", "stall_blue", "hay",
-    "canoe", "street_lamp", "trophy", "cloud", "cloud_large", "path", "floor_meadow",
-    "bank_meadow", "high_bank_meadow", "peaks_meadow", "river_meadow", "floor_ipe_grove",
-    "bank_ipe_grove", "high_bank_ipe_grove", "peaks_ipe_grove", "river_ipe_grove",
-    "floor_dryland", "bank_dryland", "high_bank_dryland", "peaks_dryland", "river_dryland",
-    "floor_wetland", "bank_wetland", "high_bank_wetland", "peaks_wetland", "river_wetland",
-    "floor_mesa", "bank_mesa", "high_bank_mesa", "peaks_mesa", "river_mesa", "floor_night",
-    "bank_night", "high_bank_night", "peaks_night", "river_night",
+    "buriti_palm", "cactus", "araucaria", "kapok_tree", "giant_mushroom", "giant_mushroom_pink",
+    "grass", "grass_dry", "grass_night", "flower_red", "flower_blue", "flower_pink",
+    "flower_white", "flower_glow", "sunflower", "mushroom", "bush", "bush_dry", "bush_night",
+    "lily_pad", "reeds", "rock", "rock_red", "stump", "fence", "striped_pole", "bunting", "gate",
+    "gate_pink", "gate_green", "house_blue", "house_tiled", "stilt_house", "chapel", "windmill",
+    "windmill_blades", "balloon", "well", "stall", "stall_blue", "hay", "canoe", "street_lamp",
+    "trophy", "cloud", "cloud_large", "path", "floor_meadow", "bank_meadow", "high_bank_meadow",
+    "peaks_meadow", "high_peaks_meadow", "river_meadow", "far_floor_meadow", "floor_ipe_grove",
+    "bank_ipe_grove", "high_bank_ipe_grove", "peaks_ipe_grove", "high_peaks_ipe_grove",
+    "river_ipe_grove", "far_floor_ipe_grove", "floor_dryland", "bank_dryland", "high_bank_dryland",
+    "peaks_dryland", "high_peaks_dryland", "river_dryland", "far_floor_dryland", "floor_wetland",
+    "bank_wetland", "high_bank_wetland", "peaks_wetland", "high_peaks_wetland", "river_wetland",
+    "far_floor_wetland", "floor_mesa", "bank_mesa", "high_bank_mesa", "peaks_mesa",
+    "high_peaks_mesa", "river_mesa", "far_floor_mesa", "floor_night", "bank_night",
+    "high_bank_night", "peaks_night", "high_peaks_night", "river_night", "far_floor_night",
+    "far_umbrella_tree", "far_embauba_tree", "far_ipe_yellow", "far_ipe_pink", "far_ipe_purple",
+    "far_mango_tree", "far_buriti_palm", "far_araucaria", "far_giant_mushroom",
+    "far_giant_mushroom_pink", "far_bush", "far_bush_night",
 ]  # fmt: skip
 
 
@@ -44,7 +49,8 @@ class CreateCreatureInput(Tint):
         description="teju_jagua: lizard with seven dog heads. boi_bumba: festival bull. "
         "root_beast: stump on eight roots. eclipse_jaguar: gold guardian on two legs. mapinguari: "
         "leaf giant with a mouth in its belly. boitata: snake of bricks. lily_dragon: cute "
-        "dragon. maned_wolf, armadillo, macaw: pets made of blocks. capybara: pet with an orange. "
+        "dragon. maned_wolf, armadillo, macaw, golden_tamarin (sits with a banana), pink_dolphin "
+        "(floats, straw hat), anteater: pets made of blocks. capybara: pet with an orange. "
         "cordel_hero: hero drawn in flat tones. cowboy_outfit: six shells for an R6 body. "
         "island_caiman: a caiman that carries a village."
     )
@@ -89,15 +95,15 @@ class CreatureShape(ToolInput):
     """X is the creature's left (right in a front view), -Y its front, Z up."""
 
     shape: Literal[
-        "blocks", "block_ball", "box", "ball", "tube", "horn", "crystal", "leaf", "eye"
+        "blocks", "block_ball", "pillow", "box", "ball", "tube", "horn", "crystal", "leaf", "eye"
     ] = Field(
-        description="blocks and block_ball fill cells of a grid and count in cells, all others in "
-        "metres. box and ball need at and size; tube, horn, crystal, leaf and eye need path and "
+        description="blocks, block_ball and pillow (blocks with stepped edges) fill cells of a grid "
+        "and count in cells, all others in metres. box and ball need at and size; tube, horn, crystal, leaf and eye need path and "
         "radii. An eye sits on the first point and looks towards the second."
     )
     at: Cell = Field(
         default_factory=lambda: [0.0, 0.0, 0.0],
-        description="blocks: the lowest cell on each axis. Others: the middle.",
+        description="blocks, pillow: the lowest cell on each axis. Others: the middle.",
     )
     size: Cell = Field(
         default_factory=lambda: [1.0, 1.0, 1.0], description="Width, depth and height."
@@ -162,6 +168,11 @@ class BuildCreatureInput(ToolInput):
     height: float = Field(
         1.7, ge=0.05, le=200, description="How tall your pieces are together, in metres. The "
         "motions are fitted to it; it does not scale the shapes."
+    )  # fmt: skip
+    skin: Literal["studs", "flat"] = Field(
+        "studs", description="Of what is made of cells. studs: one on every cell. flat: large flat "
+        "faces with a raised stud here and there and none on the face, as pets of today are made; "
+        "use small cells, about height / 30."
     )  # fmt: skip
     motion: Literal["none", "quadruped", "biped"] = Field(
         "none", description="Ready clips. quadruped: Idle, Walk, Happy, Strike, and Fly with "

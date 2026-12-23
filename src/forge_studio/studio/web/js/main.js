@@ -4,10 +4,11 @@ import { learn, readyOnes } from "./agents.js";
 import { Problem, call, get, post, tool } from "./api.js";
 import { Chat } from "./chat.js";
 import { Composer } from "./composer.js";
-import { byId, closeMenu, fill, h, icon, toast } from "./dom.js";
+import { byId, closeMenu, fill, h, icon, outside, toast } from "./dom.js";
 import { setLanguage, t } from "./i18n.js";
 import { achievementName } from "./medals.js";
 import { Pulse } from "./pulse.js";
+import { showReport } from "./report.js";
 import { Tabs } from "./tabs.js";
 import { wear } from "./themes.js";
 
@@ -57,10 +58,11 @@ class App {
       return await work();
     } catch (error) {
       if (!(error instanceof Problem)) console.error(error);
-      const connect = error.action === "connect" && this.area !== "settings";
+      const connect = ["connect", "retry"].includes(error.action) && this.area !== "settings";
       toast(error instanceof Problem ? t(error.message) : t("Something went wrong in this window."), {
         hint: error.hint && t(error.hint), bad: true,
-        action: connect && h("button", { class: "button", onclick: () => this.openAccounts() }, t("Open accounts")),
+        action: connect ? h("button", { class: "button", onclick: () => this.openAccounts() }, t("Open accounts"))
+          : !(error instanceof Problem) && h("button", { class: "button", onclick: () => showReport(this) }, t("Error report")),
       });
       return undefined;
     }
@@ -191,7 +193,10 @@ class App {
         this.accountsChanged();
       }
     } else if (event.kind === "sign_in") this.signedIn(event);
-    else if (event.kind === "limits") state.usage = event.limits;
+    else if (event.kind === "update") {
+      state.update = event.update;
+      toast(t("Version {v} of Forge Studio is out", { v: event.update.version }), { action: outside(event.update.page, t("See it"), "button") });
+    } else if (event.kind === "limits") state.usage = event.limits;
     else if (event.kind === "achievement") {
       toast(t("Achievement: {name}", { name: achievementName(event) }), { action: h("button", { class: "button", onclick: () => this.go("journey") }, t("Open the journey")) });
     } else if (event.kind === "folders") state.folders = event.folders;

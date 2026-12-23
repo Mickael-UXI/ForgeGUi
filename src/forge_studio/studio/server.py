@@ -31,7 +31,7 @@ from starlette.staticfiles import StaticFiles
 from forge_studio.catalog import risk_of
 from forge_studio.config import ForgeSettings
 from forge_studio.context import AppContext
-from forge_studio.errors import ForgeError, NotFound, StudioError
+from forge_studio.errors import AccountError, ForgeError, NotFound, StudioError
 from forge_studio.gateway.server import _listen, _Server
 from forge_studio.logging_setup import get_logger
 from forge_studio.media import audio, draw, poster, uikit
@@ -64,6 +64,7 @@ from forge_studio.studio.painting import PaintInput
 from forge_studio.studio.preferences import Preferences
 from forge_studio.studio.runs import Mode, To, members
 from forge_studio.studio.skills import MAX_PACK_BYTES
+from forge_studio.studio.support import report
 from forge_studio.studio.toolbox import Decision
 from forge_studio.studio.vault import Vault
 from forge_studio.tools.registry import ToolDefinition
@@ -102,6 +103,11 @@ class FixBody(_Body):
     to: To
 
 
+class RetryBody(_Body):
+    message: str
+    agent: Agent
+
+
 class PauseBody(_Body):
     paused: bool
 
@@ -127,6 +133,10 @@ class DecisionBody(_Body):
 
 class KeyBody(_Body):
     key: str = Field(max_length=2000)
+
+
+class CheckBody(_Body):
+    answer: bool = False  # ask the model for one word as well
 
 
 class SignInBody(_Body):
@@ -389,6 +399,15 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
             stream, media_type="text/event-stream", headers={"Cache-Control": "no-store"}
         )
 
+    @route("/api/report")
+    async def error_report(_: Request) -> dict[str, str]:
+        return {"text": await asyncio.to_thread(report, studio)}
+
+    @route("/api/update", "POST")
+    async def look_for_update(_: Request) -> dict[str, Any]:
+        await studio.check_updates(asked=True)
+        return {"update": studio.update}
+
     @route("/api/journey")
     async def journey(_: Request) -> dict[str, Any]:
         return studio.journey.state()
@@ -426,6 +445,12 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
         sent = await studio.runs.start(conversation, body.text, body.to, body.mode)
         studio.versions.forget(conversation.id)  # what was corrected is settled now
         return sent.model_dump()
+
+    @route("/api/conversations/{id}/retry", "POST")
+    async def retry(request: Request) -> None:
+        body = await _read(request, RetryBody)
+        conversation = studio.conversations.get(request.path_params["id"])
+        await studio.runs.retry(conversation, body.message, body.agent)
 
     @route("/api/run/stop", "POST")
     async def stop(_: Request) -> None:
@@ -590,11 +615,10 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
     async def prefer(request: Request) -> None:
         studio.choose(await _read(request, Preferences))
 
-    @route("/api/accounts/claude/check", "POST")
-    async def check_claude(_: Request) -> dict[str, Any]:
-        await studio.claude_code.check()
-        studio.tell_accounts()
-        return studio.accounts()
+    @route("/api/accounts/{agent}/check", "POST")
+    async def check(request: Request) -> dict[str, Any]:
+        body = await _read(request, CheckBody)
+        return await studio.check(agent_of(request), answer=body.answer)
 
     @route("/api/accounts/chatgpt/sign-in", "POST")
     async def sign_in(request: Request) -> dict[str, Any]:
@@ -614,12 +638,12 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
     @route("/api/accounts/{agent}/key", "PUT")
     async def save_key(request: Request) -> None:
         keyed(request).save((await _read(request, KeyBody)).key)
-        studio.tell_accounts()
+        studio.new_way(agent_of(request))
 
     @route("/api/accounts/{agent}/key", "DELETE")
     async def forget_key(request: Request) -> None:
         keyed(request).forget()
-        studio.tell_accounts()
+        studio.new_way(agent_of(request))
 
     @route("/api/thinking/{to}")
     async def thinking(request: Request) -> dict[str, Any]:
@@ -819,7 +843,9 @@ async def _finish_sign_in(studio: Studio, query: dict[str, str]) -> Response:
     title, text = "ChatGPT is connected", "You can close this tab and go back to Forge Studio."
     try:
         await studio.chatgpt.finish(query)
-    except ForgeError as exc:
+        studio.new_way("chatgpt")
+    except ForgeError as problem:
+        exc = await studio.why("chatgpt", problem) if isinstance(problem, AccountError) else problem
         result = {"ok": False, "message": exc.message, "hint": exc.hint}
         title, text = exc.message, exc.hint or ""
     studio.tell_accounts()  # first, so that the page knows the account when it reads the result

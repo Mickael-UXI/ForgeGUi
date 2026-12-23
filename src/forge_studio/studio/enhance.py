@@ -35,9 +35,11 @@ class Improved:
     changes: list[str]
 
 
-async def improve(
-    engine: Engine, agent: str, model: str | None, text: str, about: str, book: LimitBook
-) -> Improved:
+async def ask(
+    engine: Engine, agent: str, model: str | None, brief: tuple[str, str], book: LimitBook
+) -> Message:
+    """One question outside of any conversation. ``brief``: the instructions and the prompt."""
+
     async def no_tools(_t: Turn, _n: str, _a: dict[str, object]) -> ToolOutcome:
         return ToolOutcome("There are no tools here. Answer with text.", ok=False)
 
@@ -46,11 +48,25 @@ async def improve(
         message, EventHub(), RunScope(MAX_TOKENS), tools=frozenset(), max_steps=1,
         run_tool=no_tools, book=book,
     )  # fmt: skip
-    prompt = f"{about}\n\nThe prompt to improve:\n<prompt>\n{text}\n</prompt>"
     try:
-        await engine.run(Brief(INSTRUCTIONS, prompt, [], model, "low"), turn)
+        await engine.run(Brief(*brief, [], model, "low"), turn)
     finally:
         book.finished(agent)
+    return message
+
+
+async def say_hello(engine: Engine, agent: str, model: str | None, book: LimitBook) -> str | None:
+    """The shortest real answer. Gives the name of the model that spoke, or None without one."""
+    brief = ("You are being tried out. Answer with one word.", "Say: ready")
+    message = await ask(engine, agent, model, brief, book)
+    return (message.model or model or agent) if message.text else None
+
+
+async def improve(
+    engine: Engine, agent: str, model: str | None, text: str, about: str, book: LimitBook
+) -> Improved:
+    prompt = f"{about}\n\nThe prompt to improve:\n<prompt>\n{text}\n</prompt>"
+    message = await ask(engine, agent, model, (INSTRUCTIONS, prompt), book)
     better, _, changes = message.text.partition(SEPARATOR)
     better = re.sub(r"</?prompt>", "", better).strip()
     points = [re.sub(r"^\W+", "", line).strip() for line in changes.splitlines()]

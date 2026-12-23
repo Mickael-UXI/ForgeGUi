@@ -40,6 +40,23 @@ The app never changes how you pay by itself: when a plan reaches its limit it st
 The default Claude model for API keys, `claude-opus-5-6`, needs 30-day data retention in your Anthropic organisation.
 Choose another model under Accounts if yours does not allow that.
 
+### When an account does not connect
+
+The card of the account shows how far the way goes: program, sign-in, connection, answer. Being signed in says nothing about
+the connection; Claude Code stays signed in while its address points to a program that is switched off.
+
+| What it says | Cause | What to do |
+|---|---|---|
+| should use the address ... / should go through the proxy ..., but nothing answers there (`ECONNREFUSED`) | A program that routes the requests was installed once and is closed or gone, but its setting is still there. The line below names the variable or the file | **Ignore this setting here** (only inside the app), or open that program, or remove the setting |
+| The connection to ... is refused | A firewall, an antivirus or a VPN | Allow Forge Studio, and for Claude also the program Claude Code |
+| The address ... was not found | No internet, or a DNS filter | Check the connection |
+| The certificate of ... is not accepted | An antivirus or a company network opens the connection | Exclude the address from its HTTPS inspection; check the computer's date |
+
+Claude Code reads its address from `ANTHROPIC_BASE_URL` and the proxies from `HTTPS_PROXY`, `HTTP_PROXY` and `ALL_PROXY`, first
+in `~/.claude/settings.json` under `env`, then in the variables of the computer (tried with version 2.1.357).
+
+**Settings, Help and updates** has a report to copy for whoever helps you.
+
 ## Who answers
 
 - **Claude** or **ChatGPT**: one agent.
@@ -61,7 +78,8 @@ for you.
 ## What leaves your computer
 
 Your messages, the scene's details and the previews go to the accounts you chose, and only while an agent works. There is no
-telemetry. Keys and the ChatGPT sign-in are kept in the system's password store (Windows Credential Manager, macOS
+telemetry. The app also opens a connection to the services of your accounts to see whether they can be reached, and asks GitHub
+at each start whether there is a newer version (Settings, Help and updates turns that off). Keys and the ChatGPT sign-in are kept in the system's password store (Windows Credential Manager, macOS
 Keychain, Secret Service), never in a file. Conversations are stored in `FORGE_HOME/studio`.
 
 The window is served at `127.0.0.1` with a new key at every start, so other computers and other web pages cannot use it.

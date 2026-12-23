@@ -2,8 +2,10 @@
 
 import { Accounts } from "../accounts.js";
 import { nameOf, tint } from "../agents.js";
-import { fill, h, icon } from "../dom.js";
+import { post } from "../api.js";
+import { fill, h, icon, outside, toast } from "../dom.js";
 import { language, number, short, t } from "../i18n.js";
+import { showReport } from "../report.js";
 import { palette } from "../themes.js";
 
 const WINDOWS = { requests: "Requests", tokens: "Tokens", "input-tokens": "Tokens to read", "output-tokens": "Tokens to write", plan: "The plan",
@@ -30,6 +32,7 @@ export class Area {
       team: ["team", t("Team"), () => this.drawTeam()],
       limits: ["wave", t("Limits and use"), () => this.drawLimits()],
       look: ["drop", t("Look and language"), () => this.drawLook()],
+      help: ["help", t("Help and updates"), () => this.drawHelp()],
       safety: ["skill", t("Folders and privacy"), () => this.drawSafety()],
     };
   }
@@ -73,6 +76,8 @@ export class Area {
     const { accounts } = this.app.state;
     return [
       h("div", { class: "accounts" }, this.accounts.claude(accounts.claude), this.accounts.chatgpt(accounts.chatgpt)),
+      h("label", { class: "switch" }, h("input", { type: "checkbox", id: "direct", checked: this.app.state.preferences.direct, onchange: (e) => this.app.prefer({ direct: e.target.checked }) }),
+        h("span", {}, t("Go straight to the services"), h("small", {}, t("Ignores proxies and other addresses set on this computer, only inside Forge Studio. Leave it off when your network needs a proxy.")))),
       h("p", { class: "dim" }, t("Keys go into your system’s password store. Forge Studio sends your messages, the scene’s details and previews only to the account you choose here.")),
     ];
   }
@@ -147,6 +152,29 @@ export class Area {
         await this.app.prefer({ language: e.target.value });
         location.reload();
       } }, [["auto", t("Same as the system")], ["en", "English"], ["pt", "Português"]].map(([value, name]) => h("option", { value, selected: chosen === value }, name)))),
+    ];
+  }
+
+  drawHelp() {
+    const { version, update, preferences } = this.app.state;
+    const look = async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      const found = await this.app.attempt(() => post("/api/update"));
+      button.disabled = false;
+      if (found && !found.update) toast(t("No newer version was found"));
+      if (found) { this.app.state.update = found.update; this.draw(); }
+    };
+    return [
+      h("section", { class: "folder" }, h("h3", {}, t("When something goes wrong")),
+        h("p", { class: "dim" }, t("The report says which versions you have, which accounts can be reached and the last errors. You see it before you copy it.")),
+        h("button", { class: "button", onclick: () => showReport(this.app) }, t("Copy an error report"))),
+      h("section", { class: "folder" }, h("h3", {}, t("New versions")),
+        h("p", { class: "dim" }, t("You have version {v}.", { v: version })),
+        update && h("p", {}, t("Version {v} is out.", { v: update.version }), " ", outside(update.page, t("Open its page"))),
+        h("label", { class: "switch" }, h("input", { type: "checkbox", id: "updates", checked: preferences.updates, onchange: (e) => this.app.prefer({ updates: e.target.checked }) }),
+          h("span", {}, t("Tell me about new versions"), h("small", {}, t("Asks GitHub each time the app starts. Nothing is installed by itself.")))),
+        h("button", { class: "button", onclick: look }, t("Look now"))),
     ];
   }
 

@@ -7,6 +7,8 @@ from typing import Any
 import httpx2
 import pytest
 
+from forge_studio.studio import support
+from forge_studio.studio.accounts.reach import ANTHROPIC_VARIABLE, PROXY_VARIABLES
 from forge_studio.studio.preferences import Preferences
 from forge_studio.studio.providers import PROVIDERS
 from forge_studio.studio.server import RunningStudio
@@ -33,6 +35,10 @@ def no_real_accounts(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     for name in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_BASE_URL",
                  *keys):  # fmt: skip
         monkeypatch.delenv(name, raising=False)
+    for name in (*PROXY_VARIABLES, "NO_PROXY", ANTHROPIC_VARIABLE):
+        monkeypatch.delenv(name, raising=False)
+        monkeypatch.delenv(name.lower(), raising=False)
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude-settings"))
     monkeypatch.setattr("forge_studio.studio.vault.obsidian_file", lambda: tmp_path / "none.json")
     kept: dict[tuple[str, str], str] = {}
     monkeypatch.setattr("keyring.get_password", lambda s, n: kept.get((s, n)))
@@ -85,7 +91,11 @@ class Window:
 
 
 @pytest.fixture
-async def window(forge_home: Path, vendor: Vendor, program: ClaudeProgram) -> AsyncIterator[Window]:
+async def window(
+    forge_home: Path, vendor: Vendor, program: ClaudeProgram, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[Window]:
+    monkeypatch.setattr(support, "LATEST", f"{vendor.url}/releases/latest")
+    monkeypatch.setenv(ANTHROPIC_VARIABLE, vendor.url)  # never knock at the real one
     opened: list[str] = []
     settings = make_settings(
         forge_home, LAUNCHERS[0] if LAUNCHERS else "auto",

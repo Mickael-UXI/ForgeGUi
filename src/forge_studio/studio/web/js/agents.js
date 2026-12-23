@@ -31,3 +31,9 @@ export function teamInWords({ planner, builder, reviewer }) {
     .map(([role, who]) => say[role].replace("{name}", nameOf(who)));
   return `${new Intl.ListFormat(language, { type: "conjunction" }).format(parts)}.`;
 }
+
+/** Whether each request costs money, apart from a plan. */
+export function billed(accounts, agent) {
+  if (agent in VENDORS) return accounts[agent].via === "key";
+  return accounts.providers.find((p) => p.id === agent)?.kind === "paid";
+}

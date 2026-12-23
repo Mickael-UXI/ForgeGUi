@@ -1,10 +1,11 @@
 // The conversation: messages as they are written, tool calls, questions, and the seam beside them.
 
-import { isReady, nameOf, readyOnes, tint } from "./agents.js";
+import { billed, nameOf, readyOnes, tint } from "./agents.js";
 import { get, post } from "./api.js";
 import { byId, dialog, fill, h, icon, toast } from "./dom.js";
 import { number, t } from "./i18n.js";
 import { markdown } from "./markdown.js";
+import { showReport } from "./report.js";
 import { portrait } from "./sprites.js";
 import { FixBar, reasonInWords, visible } from "./versions.js";
 import { GoalCard, TeamBoard } from "./work.js";
@@ -31,6 +32,11 @@ export function follow(messages, event) {
     if (at < 0) messages.push(message);
     else messages[at] = message;
     return { message };
+  }
+  if (event.kind === "message_gone") {
+    const at = messages.findIndex((m) => m.id === event.message);
+    if (at >= 0) messages.splice(at, 1);
+    return null;
   }
   const message = messages.find((m) => m.id === event.message);
   if (!message) return null;
@@ -102,6 +108,10 @@ export class Chat {
     if (event.kind === "versions") {
       if (event.conversation === this.id) { this.chosen = event.chosen; this.render(); }
       return;
+    }
+    if (event.kind === "message_gone") {
+      follow(this.messages, event);
+      return this.render();
     }
     if (event.kind === "run") {
       this.keepEnd(() => this.fix.draw());
@@ -312,17 +322,32 @@ export class Chat {
     return null;
   }
 
-  problem({ problem, author }) {
+  /** Ask again after a failure: the same agent, or another one. */
+  async retry(message, agent, event) {
+    event.target.closest("button").disabled = true;
+    await this.app.attempt(() => post(`/api/conversations/${this.id}/retry`, { message: message.id, agent }));
+    event.target.closest("button").disabled = false;
+  }
+
+  problem(message) {
+    const { problem, author, role } = message;
     const buttons = [];
+    const alone = !role && message === this.messages.at(-1); // the team's turns follow each other
+    if (alone && problem.action === "retry") buttons.push(h("button", { class: "button main", onclick: (e) => this.retry(message, author, e) }, t("Try again")));
     if (problem.action === "manage_usage") {
       buttons.push(h("a", { class: "button main", href: "https://chatgpt.com/settings/usage", target: "_blank", rel: "noreferrer noopener" }, t("Manage usage")));
     }
     if (problem.action) buttons.push(h("button", { class: "button", onclick: () => this.app.openAccounts() }, t("Open accounts")));
     const { accounts } = this.app.state;
-    const other = readyOnes(accounts).find((a) => a !== author);
-    if (other && isReady(accounts, other)) {
-      buttons.push(h("button", { class: "button", onclick: () => this.app.composer.continueWith(other) }, t("Continue with {name}", { name: nameOf(other) })));
+    // Another account is only ever offered: it can cost money, so the user decides.
+    const other = readyOnes(accounts).find((a) => a !== author && (accounts[a] ?? accounts.providers.find((p) => p.id === a)).reach?.ok !== false);
+    if (other) {
+      const paid = billed(accounts, other);
+      buttons.push(h("button", { class: "button", title: paid ? t("Billed by use, with your API key.") : undefined,
+        onclick: (e) => (alone ? this.retry(message, other, e) : this.app.composer.continueWith(other)) },
+      alone ? t("Ask {name} instead", { name: nameOf(other) }) : t("Continue with {name}", { name: nameOf(other) }), paid && h("small", { class: "dim" }, t("billed by use"))));
     }
+    if (!buttons.length || problem.code === "NO_CONNECTION") buttons.push(h("button", { class: "button", onclick: () => showReport(this.app) }, t("Error report")));
     return h("div", { class: "problem" }, h("p", {}, t(problem.message)), problem.hint && h("p", { class: "dim" }, t(problem.hint)),
       buttons.length > 0 && h("div", { class: "row" }, buttons));
   }

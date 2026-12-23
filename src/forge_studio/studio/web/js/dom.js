@@ -1,5 +1,7 @@
 // Small helpers to build the page. Text always becomes a text node, never HTML.
 
+import { t } from "./i18n.js";
+
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
   for (const [name, value] of Object.entries(props ?? {})) {
@@ -32,9 +34,14 @@ export function icon(name) {
 
 export const byId = (id) => document.getElementById(id);
 
+const READING_MS = 25000; // of a problem with advice, which can be long
+
+/** A link that opens in the system's browser. */
+export const outside = (href, text, cls) => h("a", { href, class: cls, target: "_blank", rel: "noreferrer noopener" }, text);
+
 export function toast(text, { hint, bad = false, action } = {}) {
   const box = h("div", { class: bad ? "toast bad-toast" : "toast" },
-    h("div", {}, h("p", {}, text), hint && h("p", {}, hint)), action);
+    h("div", {}, h("p", {}, text), hint && h("p", {}, hint)), action, h("button", { class: "quiet small-square", "aria-label": t("Close"), onclick: () => close() }, icon("close")));
   const all = byId("toasts");
   all.append(box);
   if (all.matches(":popover-open")) all.hidePopover();
@@ -43,7 +50,7 @@ export function toast(text, { hint, bad = false, action } = {}) {
     box.remove();
     if (!all.childElementCount && all.matches(":popover-open")) all.hidePopover();
   };
-  setTimeout(close, bad ? 9000 : action ? 8000 : 4000);
+  setTimeout(close, bad && hint ? READING_MS : bad || action ? 9000 : 4000);
   return close;
 }
 

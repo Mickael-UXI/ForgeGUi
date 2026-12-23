@@ -468,7 +468,7 @@ dialog::backdrop { background: rgb(var(--shade) / .6); }
 .dialog-body { padding: var(--s4) var(--s5) var(--s5); display: grid; gap: var(--s4); }
 .dialog-body form { display: grid; gap: var(--s4); }
 
-.toasts { inset: auto 20px 20px auto; margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: var(--chalk); gap: var(--s2); width: max-content; max-width: min(440px, calc(100vw - 32px)); }
+.toasts { inset: 56px 20px auto auto; margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: var(--chalk); gap: var(--s2); width: max-content; max-width: min(440px, calc(100vw - 32px)); }
 .toasts:popover-open { display: grid; }
 .toast { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: 10px 14px; border-radius: 10px; background: var(--lift); border: 1px solid var(--edge-up); box-shadow: 0 12px 34px rgb(var(--shade) / var(--deep)); }
 .toast.bad-toast { border-color: var(--hot); }

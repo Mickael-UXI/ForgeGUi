@@ -27,6 +27,7 @@ export function plain(name) {
 }
 
 function pattern(text) {
+  if (text.includes("\n")) return text.split("\n").map((line) => words[line] ?? pattern(line)).join("\n");
   const [from, to] = (language === "pt" && PT_PATTERNS.find(([test]) => test.test(text))) || [];
   return from ? text.replace(from, to) : text;
 }

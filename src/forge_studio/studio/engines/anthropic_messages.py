@@ -9,6 +9,7 @@ import anthropic
 
 from forge_studio.adapters_nonmcp.schemas import to_anthropic
 from forge_studio.errors import AccountError
+from forge_studio.studio.accounts.reach import NO_CONNECTION
 from forge_studio.studio.engines.base import Brief, Thinking
 from forge_studio.studio.limits import windows_in
 from forge_studio.studio.reasoning import PRICES, Levels, claude_levels, from_efforts, nearest
@@ -165,7 +166,8 @@ def _result(call_id: str, outcome: ToolOutcome) -> dict[str, Any]:
 
 def _explain(exc: anthropic.AnthropicError) -> AccountError:
     if isinstance(exc, anthropic.APIConnectionError):
-        return AccountError("Anthropic cannot be reached.", hint="Check the internet connection.")
+        return AccountError("Anthropic cannot be reached.", hint="Check the internet connection.",
+                                code=NO_CONNECTION)  # fmt: skip
     if isinstance(exc, anthropic.AuthenticationError):
         return AccountError("Anthropic did not accept this API key.", hint="Check or replace it.",
                             action="connect")  # fmt: skip

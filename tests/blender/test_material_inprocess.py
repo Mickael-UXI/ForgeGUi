@@ -744,7 +744,7 @@ def test_a_failed_render_cleans_up_after_itself(
         raise RuntimeError("lights exploded")
 
     # Fails after the temporary scene, mesh, camera and world already exist.
-    monkeypatch.setattr(material_commands, "_add_lights", boom)
+    monkeypatch.setattr(material_commands, "add_lights", boom)
     with pytest.raises(RuntimeError, match="exploded"):
         run("materials.preview", path=str(tmp_path / "x.png"), material="M", width=32, height=32)
     assert leftovers() == []

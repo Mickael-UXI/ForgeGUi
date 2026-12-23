@@ -6,6 +6,7 @@ import json
 import os
 import stat
 from pathlib import Path
+from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import httpx2
@@ -186,13 +187,18 @@ async def test_a_key_from_the_environment_is_not_ours_to_remove(
 async def test_claude_code_status_follows_the_program(
     window: Window, program: ClaudeProgram
 ) -> None:
+    async def look() -> dict[str, Any]:
+        await window.post("/api/accounts/claude/check")
+        status: dict[str, Any] = (await window.get("/api/state"))["accounts"]["claude"]
+        return status
+
     program.sign_in(False)
-    status = (await window.post("/api/accounts/claude/check"))["claude"]
+    status = await look()
     assert (status["ready"], status["account"]["installed"]) == (False, True)
     assert status["account"]["sign_in_command"] == "claude auth login"
     program.sign_in()
-    status = (await window.post("/api/accounts/claude/check"))["claude"]
+    status = await look()
     assert (status["ready"], status["account"]["version"]) == (True, "2.1.354")
     program.path.unlink()
-    status = (await window.post("/api/accounts/claude/check"))["claude"]
+    status = await look()
     assert status["account"]["installed"] is False

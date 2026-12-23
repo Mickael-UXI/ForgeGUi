@@ -97,9 +97,25 @@ def _load(args: argparse.Namespace) -> LoadedConfig:
 _stop_requested = threading.Event()
 
 
-def _on_stop_signal(_signum: int, _frame: Any) -> None:
-    _stop_requested.set()
+def _interrupt() -> None:
     raise KeyboardInterrupt
+
+
+def _on_stop_signal(_signum: int, _frame: Any) -> None:
+    """Stop between two steps of the event loop.
+
+    A signal can arrive in the middle of anything. With the interrupt raised right there, a server
+    that was starting Blender sometimes never came to its end.
+    """
+    again = _stop_requested.is_set()
+    _stop_requested.set()
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:  # not serving yet, or not any more
+        raise KeyboardInterrupt from None
+    if again:
+        raise KeyboardInterrupt
+    loop.call_soon_threadsafe(_interrupt)
 
 
 def _exit_after_cleanup() -> None:

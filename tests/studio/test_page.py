@@ -8,12 +8,16 @@ from __future__ import annotations
 
 import os
 import re
+import socket
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from forge_studio.studio.accounts import reach
+from forge_studio.studio.accounts.reach import Set, Way
+from tests.protocol.test_transports import free_port
 from tests.studio.conftest import Window
 from tests.studio.standins import ClaudeProgram, Say, Vendor
 
@@ -400,3 +404,78 @@ async def test_a_film_is_made_from_a_title_and_a_tune(window: Window, page: Any)
         if m["kind"] == "video"
     ]
     assert len(films) == 1
+
+
+async def test_a_broken_connection_is_explained_and_tried_again(
+    window: Window, vendor: Vendor, program: ClaudeProgram, page: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    expect = playwright.expect
+    await window.sign_in_chatgpt()
+    program.steps({"text": "Here I am."})
+    await page.get_by_role("button", name="Got it").click()
+    door = f"http://127.0.0.1:{free_port()}"
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", door)
+    await page.get_by_role("button", name="Settings", exact=True).click()
+    claude = page.get_by_role("group", name="Connection of Claude")
+    await claude.get_by_role("button", name=re.compile("Check again|Try again")).click()
+    await expect(claude).to_contain_text(f"should use the address {door[7:]}")
+    await expect(claude).to_contain_text("The variable ANTHROPIC_BASE_URL")
+    chatgpt = page.get_by_role("group", name="Connection of ChatGPT")
+    await expect(chatgpt).to_contain_text("ChatGPT can be reached")
+
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", vendor.url)
+    await claude.get_by_role("button", name="Try again").click()
+    await expect(claude).to_contain_text("Claude can be reached")
+    await claude.get_by_role("button", name="Ask for a test answer").click()
+    await expect(claude).to_contain_text("claude-stand-in answered")
+
+    # In a conversation: the turn that failed goes away when the next try works.
+    program.steps(error="server_error", text="Connection refused (ECONNREFUSED)")
+    await page.get_by_role("button", name="Conversation", exact=True).click()
+    await page.get_by_role("button", name=re.compile("^Who answers")).click()
+    await page.locator(".menu button", has_text="Claude").last.click()
+    await page.get_by_label("Message").fill("Are you there?")
+    await page.keyboard.press("Enter")
+    problem = page.locator(".problem")
+    await expect(problem.get_by_role("button", name="Ask ChatGPT instead")).to_be_visible()
+    await problem.get_by_role("button", name="Error report").click()
+    await expect(page.get_by_role("textbox", name="Error report")).to_have_value(
+        re.compile("^Forge Studio ")
+    )
+    await page.keyboard.press("Escape")
+    program.steps({"text": "Yes, I am here."})
+    await problem.get_by_role("button", name="Try again").click()
+    await expect(page.get_by_text("Yes, I am here.")).to_be_visible()
+    await expect(problem).to_have_count(0)
+
+
+@pytest.mark.parametrize("size", [(1100, 700), (1440, 900)])
+async def test_warnings_leave_the_message_box_free(page: Any, size: tuple[int, int]) -> None:
+    await page.set_viewport_size({"width": size[0], "height": size[1]})
+    await page.evaluate(
+        """async () => { const { toast } = await import("/static/js/dom.js");
+        for (let i = 0; i < 3; i++) toast("Something to know", { hint: "And more about it", bad: true }); }"""
+    )
+    toasts, box = await page.locator("#toasts").bounding_box(), await page.locator(
+        ".box").first.bounding_box()  # fmt: skip
+    apart = toasts["y"] + toasts["height"] <= box["y"] or toasts["x"] >= box["x"] + box["width"]
+    assert apart, (toasts, box)
+
+
+async def test_every_cause_of_a_broken_connection_is_told_in_portuguese(page: Any) -> None:
+    ways = [Way("Claude", Set("http://127.0.0.1:1", "ANTHROPIC_BASE_URL", "C:\\s.json")),
+            Way("Claude", Set("https://a.example"), Set("http://127.0.0.1:2", "HTTPS_PROXY")),
+            Way("ChatGPT", Set("https://a.example"), Set("http://127.0.0.1:2")),
+            Way("ChatGPT", Set("https://a.example"))]  # fmt: skip
+    problems = [OSError(), ConnectionRefusedError(), socket.gaierror()]
+    found = [reach._closed_door(way, problem) for way in ways for problem in problems]
+    found += [reach._refused_by_proxy(way, way.unusual) for way in ways if way.proxy]
+    texts = {t for f in found for t in (f.message, f.hint, *f.notes) if t}
+    left = await page.evaluate(
+        """async (texts) => { const { setLanguage, t } = await import("/static/js/i18n.js"); setLanguage("pt");
+        return texts.flatMap((text) => { const said = t(text).split("\\n");
+          return text.split("\\n").filter((line, i) => line === said[i] || /[{}$]/.test(said[i])); }); }""",
+        sorted(texts),
+    )
+    assert len(texts) > 12 and left == []

@@ -14,6 +14,7 @@ import openai
 from forge_studio.adapters_nonmcp.schemas import to_openai_chat
 from forge_studio.errors import AccountError
 from forge_studio.logging_setup import get_logger
+from forge_studio.studio.accounts.reach import NO_CONNECTION
 from forge_studio.studio.engines.base import Brief, Thinking
 from forge_studio.studio.limits import windows_in
 from forge_studio.studio.providers import Provider
@@ -181,8 +182,10 @@ class ChatEngine:
         if isinstance(exc, openai.APIConnectionError):
             if self._provider.kind == "local":
                 return AccountError(f"{name} is not running on this computer.",
-                                    hint=f"Start it, then try again. Address: {self._address}")  # fmt: skip
-            return AccountError(f"{name} cannot be reached.", hint="Check the internet connection.")
+                                    hint=f"Start it, then try again. Address: {self._address}",
+                                    action="retry")  # fmt: skip
+            return AccountError(f"{name} cannot be reached.", hint="Check the internet connection.",
+                                code=NO_CONNECTION)  # fmt: skip
         if not isinstance(exc, openai.APIStatusError):
             return AccountError(f"{name}'s answer could not be read.", hint="Try again.")
         if exc.status_code in (401, 403):

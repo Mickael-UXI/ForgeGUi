@@ -2,11 +2,10 @@
 
 import { VENDORS, isReady, nameOf } from "./agents.js";
 import { call, get, post } from "./api.js";
-import { dialog, h, icon, toast } from "./dom.js";
+import { dialog, h, icon, outside, toast } from "./dom.js";
 import { t } from "./i18n.js";
 
 const USAGE = "https://chatgpt.com/settings/usage";
-const outside = (href, text, cls) => h("a", { href, class: cls, target: "_blank", rel: "noreferrer noopener" }, text);
 
 export class Accounts {
   /** `redraw` draws the page again after a list of models came. */
@@ -14,6 +13,7 @@ export class Accounts {
     this.app = app;
     this.redraw = redraw;
     this.models = {}; // agent + connection -> list
+    this.looking = {}; // agent -> "way" or "answer" while its connection is tried
   }
 
   prefer(change) {
@@ -37,9 +37,9 @@ export class Accounts {
       ])];
     if (account.via === "key") parts.push(this.key("claude", account));
     else {
-      const check = h("button", { class: "button main", onclick: (e) => this.busy(e, () => post("/api/accounts/claude/check")) }, t("Check again"));
+      const check = h("button", { class: "button main", onclick: () => this.look("claude") }, t("Check again"));
       if (code.signed_in) {
-        parts.push(h("div", { class: "state" }, ready(t("Connected through Claude Code {v}", { v: code.version ?? "" }))));
+        // The steps below say it all.
       } else if (!code.checked) parts.push(h("p", { class: "dim" }, t("Looking for Claude Code…")));
       else {
         parts.push(h("div", { class: "state" },
@@ -50,7 +50,13 @@ export class Accounts {
           check));
       }
     }
-    if (account.ready) parts.push(this.model("claude", account));
+    if (account.via === "key" ? account.key.source : code.signed_in) {
+      parts.push(this.connection("claude", account, [
+        account.via === "account" && [true, t("Claude Code {v} is installed", { v: code.version ?? "" })],
+        [true, account.via === "account" ? t("Signed in") : t("There is a key")],
+      ]));
+    }
+    if (account.ready && account.reach?.ok) parts.push(this.model("claude", account));
     return h("section", { class: "account claude" }, parts);
   }
 
@@ -66,7 +72,7 @@ export class Accounts {
     if (account.via === "key") parts.push(this.key("chatgpt", account));
     else if (plan.signed_in) {
       parts.push(h("div", { class: "state" },
-        ready(plan.email ?? t("Connected")),
+        plan.email && h("p", { class: "dim" }, plan.email),
         !plan.plan_allowed && h("p", { class: "bad" }, t("This sign-in does not include the use of your plan. Sign in again and allow it.")),
         h("div", { class: "row" },
           !plan.plan_allowed && this.signIn(null),
@@ -85,7 +91,12 @@ export class Accounts {
       parts.push(h("div", { class: "state" }, plan.others.map((o) =>
         h("button", { class: "link", onclick: (e) => this.start(e, o.id) }, t("Change to {email}", { email: o.email ?? t("the other account") })))));
     }
-    if (account.ready) parts.push(this.model("chatgpt", account));
+    if (account.via === "account" || account.key.source) {
+      parts.push(this.connection("chatgpt", account, [
+        account.via === "account" ? [plan.signed_in, plan.signed_in ? t("Signed in") : t("Not signed in yet")] : [true, t("There is a key")],
+      ]));
+    }
+    if (account.ready && account.reach?.ok) parts.push(this.model("chatgpt", account));
     return h("section", { class: "account chatgpt" }, parts);
   }
 
@@ -110,6 +121,44 @@ export class Accounts {
       h("p", {}, t("Eligible requests in Forge Studio use your ChatGPT plan. You can manage this in ChatGPT settings.")),
       h("div", { class: "row end" }, h("button", { class: "button main", onclick: () => box.close() }, t("Got it")))),
     { size: "small", close: t("Close"), onclose: () => post("/api/accounts/chatgpt/welcomed").catch(() => {}) });
+  }
+
+  // --- the connection ---
+
+  /** Try the way to a service again, or ask its model for one word. */
+  async look(agent, answer = false) {
+    if (this.looking[agent]) return;
+    this.looking[agent] = answer ? "answer" : "way";
+    this.redraw();
+    await this.app.attempt(() => post(`/api/accounts/${agent}/check`, { answer }));
+    delete this.looking[agent];
+    this.redraw();
+  }
+
+  /** Without the proxies and addresses that are set on this computer. */
+  async goStraight(agent) {
+    await this.app.prefer({ direct: true });
+    await this.look(agent);
+  }
+
+  /** What works from this computer to the model, step by step, and what is in the way. */
+  connection(agent, account, steps) {
+    const { reach } = account;
+    const name = nameOf(agent);
+    const looking = this.looking[agent];
+    if (!reach && !looking) queueMicrotask(() => this.look(agent)); // the first look needs no click
+    const line = (state, text) => h("li", { class: state }, icon(state === "met" ? "check" : state === "failed" ? "close" : "dots"), h("span", {}, text));
+    const reached = !reach || looking ? null : reach.answered || reach.ok;
+    return h("div", { class: "connection", role: "group", "aria-label": t("Connection of {name}", { name }) },
+      h("ul", {}, steps.filter(Boolean).map(([ok, text]) => line(ok ? "met" : "open", text)),
+        reached === null ? line("open", t("Trying the connection…")) : line(reached ? "met" : "failed", reached ? t("{name} can be reached", { name }) : t("No connection to {name}", { name })),
+        reached && account.ready && line(reach.answered ? "met" : "open", reach.answered ? t("{model} answered", { model: reach.answered }) : t("No answer asked for yet"))),
+      reach && !looking && !reach.ok && h("div", { class: "problem" }, h("p", {}, t(reach.message)), reach.hint && h("p", { class: "dim" }, t(reach.hint)),
+        reach.setting && h("button", { class: "button", title: t("Only inside Forge Studio. The settings of this computer stay as they are."), onclick: () => this.goStraight(agent) }, t("Ignore this setting here"))),
+      reach && !looking && reach.notes.map((note) => h("p", { class: "dim" }, t(note))),
+      h("div", { class: "row" },
+        h("button", { class: reach && !reach.ok ? "button main" : "button", disabled: Boolean(looking), onclick: () => this.look(agent) }, reach && !reach.ok ? t("Try again") : t("Check again")),
+        account.ready && reach?.ok && h("button", { class: "button", disabled: Boolean(looking), title: t("Uses a very small part of your plan or key."), onclick: () => this.look(agent, true) }, t("Ask for a test answer"))));
   }
 
   // --- shared ---

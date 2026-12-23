@@ -16,6 +16,7 @@ import openai
 from forge_studio.adapters_nonmcp.schemas import to_openai
 from forge_studio.errors import AccountError
 from forge_studio.logging_setup import get_logger
+from forge_studio.studio.accounts.reach import NO_CONNECTION
 from forge_studio.studio.engines.base import Brief, Thinking
 from forge_studio.studio.limits import windows_in
 from forge_studio.studio.reasoning import PRICES, nearest, openai_levels
@@ -208,7 +209,8 @@ def _from_code(code: str, message: str, plan: bool) -> AccountError:
 
 def explain(exc: openai.OpenAIError, plan: bool) -> AccountError:
     if isinstance(exc, openai.APIConnectionError):
-        return AccountError("OpenAI cannot be reached.", hint="Check the internet connection.")
+        return AccountError("OpenAI cannot be reached.", hint="Check the internet connection.",
+                                code=NO_CONNECTION)  # fmt: skip
     if not isinstance(exc, openai.APIStatusError):
         return AccountError("OpenAI's answer could not be read.", hint="Try again.")
     body = exc.body if isinstance(exc.body, dict) else {}

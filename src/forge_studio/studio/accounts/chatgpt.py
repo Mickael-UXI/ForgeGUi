@@ -24,6 +24,7 @@ import jwt
 from forge_studio.errors import AccountError
 from forge_studio.gateway.files import read_private_json, write_private_json
 from forge_studio.logging_setup import get_logger
+from forge_studio.studio.accounts.reach import NO_CONNECTION
 
 log = get_logger("studio.chatgpt")
 
@@ -335,7 +336,9 @@ class ChatGptPlan:
             answer = await http.post(self.endpoints.token, data=form)
         except httpx2.HTTPError as exc:
             raise AccountError(
-                "ChatGPT's sign-in service cannot be reached.", hint="Check the connection."
+                "ChatGPT's sign-in service cannot be reached.",
+                hint="Check the connection.",
+                code=NO_CONNECTION,
             ) from exc
         try:
             body = answer.json()

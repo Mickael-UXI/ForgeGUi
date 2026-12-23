@@ -134,6 +134,19 @@ class Runs:
         self.go(run, work)
         return message
 
+    async def retry(self, conversation: Conversation, message: str, agent: Agent) -> None:
+        """Ask again after a turn that failed: the same agent, or another one that the user chose.
+        A turn that said nothing is taken away; what was said or built stays."""
+        last = conversation.messages[-1] if conversation.messages else None
+        if last is None or last.id != message or last.status != "failed" or last.role:
+            raise StudioError("This can no longer be tried again.", hint="Write a new message.")
+        run = await self.begin(conversation, agent, "talk")
+        if not last.parts:
+            conversation.messages.pop()
+            self._store.save(conversation)
+            self._hub.publish("message_gone", conversation=conversation.id, message=last.id)
+        self.go(run, self.talk(run))
+
     async def begin(
         self, conversation: Conversation, to: To, mode: Mode, most: int | None = None
     ) -> Run:

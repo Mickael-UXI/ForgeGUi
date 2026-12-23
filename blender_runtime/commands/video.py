@@ -125,15 +125,8 @@ class Cutting:
             "m%d_%d" % (channel, start), path, channel, start, fit_method=fit
         )
         rate = strip.elements[0].orig_fps if strip.elements else None
-        if rate and abs(rate - self.rate) > 0.01 and bpy.app.version < (4, 2, 0):
-            return self._by_pictures(strip, path, rate, channel, start, skip, length, fit)
         if rate and abs(rate - self.rate) > 0.01:
-            # Blender shows one picture after the other at the speed of the film. Give the last one
-            # its real second, or a shot with 12 pictures a second runs away in a film with 30.
-            content = strip.frame_final_duration
-            strip.retiming_keys.add(timeline_frame=start + content)
-            real = max(1, round(content * self.rate / rate))
-            strip.retiming_keys[-1].timeline_frame = start + real
+            return self._by_pictures(strip, path, rate, channel, start, skip, length, fit)
         has = strip.frame_final_duration - skip
         if has < 1:
             raise InvalidParams(
@@ -156,8 +149,9 @@ class Cutting:
         length: int,
         fit: str,
     ) -> Any:
-        """The same without retiming, which ends Blender 4.0 with a crash: take the clip apart and
-        repeat or leave out pictures."""
+        """A clip with another speed: Blender would show one picture of it per picture of the film,
+        and a shot with 12 pictures a second would run away. Take it apart and repeat or leave out
+        pictures. Blender's own retiming keys fail in 4.2 and end 4.0, 4.5 and 5.0 with a crash."""
         count, size = (
             strip.frame_final_duration,
             (strip.elements[0].orig_width, strip.elements[0].orig_height),

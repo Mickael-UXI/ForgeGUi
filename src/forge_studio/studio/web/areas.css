@@ -431,6 +431,13 @@ textarea.code { font: 13px/1.5 var(--mono); }
 .account { display: grid; gap: var(--s4); padding: var(--s4) var(--s4) var(--s5); border: 1px solid var(--edge); border-radius: 14px; background: var(--pane); }
 .account.claude { border-top: 2px solid var(--straw); } .account.chatgpt { border-top: 2px solid var(--blue); }
 .account h3 { font-size: 19px !important; }
+.box.report { font: 13px/1.5 var(--mono, monospace); }
+.connection { display: grid; gap: var(--s3); padding-top: var(--s4); border-top: 1px solid var(--edge); }
+.connection ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.connection li { display: flex; align-items: center; gap: var(--s2); }
+.connection li.met .icon { color: var(--good); } .connection li.failed { color: var(--hot); } .connection li.open { color: var(--ash); }
+.connection .problem { margin-top: 0; }
+.connection p { overflow-wrap: anywhere; }
 .state { display: grid; gap: var(--s3); justify-items: start; }
 .state > .field, .state > .row, .state .command { width: 100%; }
 .choice { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }

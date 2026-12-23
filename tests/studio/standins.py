@@ -413,6 +413,7 @@ async def main():
     from mcp.client.streamable_http import streamable_http_client
     prompt = sys.stdin.read()
     (HERE / "last.json").write_text(json.dumps({{
+        "settings": json.load(open(value("--settings"))) if "--settings" in sys.argv else None,
         "argv": sys.argv[1:], "prompt": prompt, "cwd": os.getcwd(),
         "instructions": Path(value("--system-prompt-file")).read_text()}}))
     script = json.loads((HERE / "script.json").read_text())

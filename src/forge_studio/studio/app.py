@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import os
+import time
 import webbrowser
+from collections.abc import Awaitable, Callable
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -15,15 +18,27 @@ from forge_studio.cli.userconfig import set_value
 from forge_studio.errors import AccountError, ForgeError, NotFound, StudioError
 from forge_studio.logging_setup import get_logger
 from forge_studio.models.media import MediaFile
+from forge_studio.projects.store import now_iso
 from forge_studio.studio.accounts.chatgpt import ChatGptPlan, Endpoints
 from forge_studio.studio.accounts.claude_code import ClaudeCode
 from forge_studio.studio.accounts.keys import ApiKey
+from forge_studio.studio.accounts.reach import (
+    ANTHROPIC,
+    ANTHROPIC_VARIABLE,
+    NO_CONNECTION,
+    Detour,
+    Finding,
+    Way,
+    look,
+    way_of_app,
+    way_of_claude_code,
+)
 from forge_studio.studio.conversations import AGENT_NAMES, VENDORS, Agent, ConversationStore
 from forge_studio.studio.desk import code_tools, skill_tool, vault_tools
 from forge_studio.studio.door import DOOR_PATH, AgentDoor
-from forge_studio.studio.engines.base import Engine
+from forge_studio.studio.engines.base import Brief, Engine, Thinking
 from forge_studio.studio.engines.claude_code import ClaudeCodeEngine
-from forge_studio.studio.enhance import Improved, improve
+from forge_studio.studio.enhance import Improved, improve, say_hello
 from forge_studio.studio.events import EventHub
 from forge_studio.studio.folders import Folder
 from forge_studio.studio.journey import Journey
@@ -35,7 +50,9 @@ from forge_studio.studio.reasoning import estimate
 from forge_studio.studio.runs import Runs
 from forge_studio.studio.skills import SkillShelf
 from forge_studio.studio.stage import Stage
+from forge_studio.studio.support import newer_version
 from forge_studio.studio.toolbox import Toolbox
+from forge_studio.studio.turn import Turn
 from forge_studio.studio.vault import Vault, known_vaults
 from forge_studio.studio.versions import Versions, Which
 from forge_studio.tools.registry import ToolDefinition
@@ -45,6 +62,9 @@ if TYPE_CHECKING:
 
 log = get_logger("studio")
 SHOWN_OBJECTS = 40
+HELLO_S = 60
+FRESH_S = 60  # how long a look at a connection is good for
+Why = Callable[[Agent, AccountError], Awaitable[AccountError]]
 
 
 def _is_blender(path: Path) -> bool:
@@ -57,6 +77,33 @@ def private_folder(home: Path) -> Path:
     folder = home / "studio"
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     return folder
+
+
+class Explained:
+    """An engine whose broken connections are looked into before anyone reads about them."""
+
+    def __init__(self, agent: Agent, engine: Engine, why: Why) -> None:
+        self._agent = agent
+        self._engine = engine
+        self._why = why
+
+    async def run(self, brief: Brief, turn: Turn) -> None:
+        try:
+            await self._engine.run(brief, turn)
+        except AccountError as exc:
+            raise await self._why(self._agent, exc) from exc
+
+    async def models(self) -> list[dict[str, str]]:
+        try:
+            return await self._engine.models()
+        except AccountError as exc:
+            raise await self._why(self._agent, exc) from exc
+
+    async def thinking(self, model: str | None) -> Thinking:
+        try:
+            return await self._engine.thinking(model)
+        except AccountError as exc:
+            raise await self._why(self._agent, exc) from exc
 
 
 class Studio:
@@ -114,31 +161,142 @@ class Studio:
             lambda which: self.vault if which == "vault" else self.code,
         )  # fmt: skip
         self._anthropic_url = anthropic_url
+        self.detour = Detour()
+        self.detour.ignore(self.preferences.value.direct)
+        self._looked: dict[Agent, float] = {}
+        self._reach: dict[Agent, dict[str, Any]] = {}  # what the last look at each way found
         self._open_browser = open_browser
-        self._checking: asyncio.Task[None] | None = None
+        self._checking: list[asyncio.Task[None]] = []
+        self.update: dict[str, str] | None = None  # a newer version of the app
 
     async def start(self) -> None:
         self.stage.start()
-        self._checking = asyncio.create_task(self._check_claude())
+        self._checking = [
+            asyncio.create_task(work) for work in (self._check_vendors(), self.check_updates())
+        ]
 
-    async def _check_claude(self) -> None:
+    async def _check_vendors(self) -> None:
         """In the background, because asking the program takes a second or two."""
         await self.claude_code.check()
         self.tell_accounts()
+        state = self.accounts()
+        await asyncio.gather(*(self.check(a) for a in VENDORS if state[a]["ready"]))
 
     async def stop(self) -> None:
         self.hub.close()
         self.journey.save()
-        if self._checking is not None:
-            self._checking.cancel()
-            await asyncio.gather(self._checking, return_exceptions=True)
+        for task in self._checking:
+            task.cancel()
+        await asyncio.gather(*self._checking, return_exceptions=True)
         await self.runs.stop()
         await self.stage.stop()
+        self.detour.ignore(False)
+
+    async def check_updates(self, *, asked: bool = False) -> None:
+        if asked or self.preferences.value.updates:
+            self.update = await newer_version()
+            if self.update:
+                self.hub.publish("update", update=self.update)
 
     # --- accounts -------------------------------------------------------------------------
 
+    def _ways(self, agent: Agent) -> list[Way]:
+        """The addresses that the connection the user chose needs."""
+        if self.detour.ignored and agent == "claude":
+            return [way_of_app("Claude", self._anthropic_url or ANTHROPIC)]
+        if agent in PROVIDERS:
+            return [way_of_app(PROVIDERS[agent].name, self._address(agent))]
+        by_key = self.preferences.value.of(agent).via == "key"
+        if agent == "chatgpt":
+            places = self.chatgpt.endpoints
+            used = [places.api] if by_key else [places.token, places.api]
+            return [way_of_app("ChatGPT", address) for address in used]
+        if not by_key:
+            way = way_of_claude_code()
+            return [way] if way else []
+        # Anthropic's library reads this variable when it gets no address.
+        own = "" if self._anthropic_url else os.environ.get(ANTHROPIC_VARIABLE, "")
+        return [way_of_app("Claude", self._anthropic_url or own or ANTHROPIC,
+                           ANTHROPIC_VARIABLE if own else "")]  # fmt: skip
+
+    def new_way(self, agent: Agent) -> None:
+        """After a new key or sign-in: what was found before says nothing any more."""
+        self._reach.pop(agent, None)
+        self.tell_accounts()
+
+    async def _look(self, agent: Agent) -> dict[str, Any]:
+        """Only the way there, which takes a moment."""
+        found = await asyncio.gather(*(look(way) for way in self._ways(agent)))
+        first = next((f for f in found if not f.ok), Finding(True))
+        first.notes = list(dict.fromkeys(note for f in found for note in f.notes))
+        shown = {**first.shown(), "at": now_iso(), "answered": None}
+        self._reach[agent] = shown
+        self._looked[agent] = time.monotonic()
+        return shown
+
+    async def check(self, agent: Agent, *, answer: bool = False) -> dict[str, Any]:
+        """Look at a connection from one end to the other. ``answer`` asks the model for one word,
+        which uses a little of the plan or the key."""
+        if agent == "claude" and self.preferences.value.claude.via == "account":
+            await self.claude_code.check()
+        shown = await self._look(agent)
+        if answer and shown["ok"]:
+            try:
+                engine = await self._engine(agent)
+                model = self.preferences.value.model_of(agent)
+                async with asyncio.timeout(HELLO_S):
+                    shown["answered"] = await say_hello(engine, agent, model, self.book)
+                if not shown["answered"]:
+                    shown |= {"ok": False, "message": f"{AGENT_NAMES[agent]} gave no answer.",
+                              "hint": "Try again."}  # fmt: skip
+            except TimeoutError:
+                shown |= {"ok": False, "message": f"{AGENT_NAMES[agent]} gave no answer.",
+                          "hint": "It can be reached, but took too long. Try again."}  # fmt: skip
+            except AccountError as exc:
+                exc = self._blocked_program(agent, exc)
+                shown |= {"ok": False, "message": exc.message, "hint": exc.hint}
+        self.tell_accounts()
+        return shown
+
+    def _blocked_program(self, agent: Agent, exc: AccountError) -> AccountError:
+        """Explain a connection that failed although this app itself gets through."""
+        if exc.code != NO_CONNECTION:
+            return exc
+        by_program = agent == "claude" and self.preferences.value.claude.via == "account"
+        if by_program:
+            hint = ("Forge Studio itself can reach Claude from this computer. Allow the program "
+                    "Claude Code in the firewall or antivirus, then try again.")  # fmt: skip
+        else:
+            hint = "It can be reached again now. Try again."
+        return AccountError(exc.message, hint=hint, code=NO_CONNECTION, action="retry")
+
+    async def why(self, agent: Agent, exc: AccountError) -> AccountError:
+        """The cause of a broken connection instead of its symptom."""
+        if exc.code != NO_CONNECTION:
+            return exc
+        found = await self.check(agent)
+        if found["ok"]:
+            return self._blocked_program(agent, exc)
+        return AccountError(found["message"], hint=found["hint"], code=NO_CONNECTION,
+                            action="retry")  # fmt: skip
+
     async def engine(self, agent: Agent) -> Engine:
         """The engine of the connection the user chose. Never another one: it may cost money."""
+        try:
+            engine = await self._engine(agent)  # says what is missing without any connection
+        except AccountError as exc:
+            raise await self.why(agent, exc) from exc
+        old = self._reach.get(agent)
+        if not (old and old["ok"] and time.monotonic() - self._looked[agent] < FRESH_S):
+            # Claude Code alone would try for minutes before it says that there is no connection.
+            found = await self._look(agent)
+            self.tell_accounts()
+            if not found["ok"]:
+                raise AccountError(found["message"], hint=found["hint"], code=NO_CONNECTION,
+                                   action="retry")  # fmt: skip
+        return Explained(agent, engine, self.why)
+
+    async def _engine(self, agent: Agent) -> Engine:
         if agent in PROVIDERS:
             return self._provider_engine(agent)
         by_key = self.preferences.value.of(agent).via == "key"
@@ -180,6 +338,7 @@ class Studio:
                 turn, brief, f"http://127.0.0.1:{self.port}{DOOR_PATH}"
             ),
             private_folder(self.app.home) / "claude",
+            self.detour.settings_of_claude_code,
         )
 
     def _address(self, agent: Agent) -> str:
@@ -214,7 +373,7 @@ class Studio:
         )  # fmt: skip
         return {
             **provider.shown(), "address": self._address(agent), "source": source,
-            "ready": reachable and bool(chosen.model),
+            "ready": reachable and bool(chosen.model), "reach": self._reach.get(agent),
         }  # fmt: skip
 
     async def thinking(self, agents: list[Agent]) -> list[dict[str, Any]]:
@@ -329,6 +488,7 @@ class Studio:
                 "key": {"source": sources["claude"], "variable": self.keys["claude"].variable},
                 "ready": bool(sources["claude"]) if chosen.claude.via == "key"
                 else bool(code["signed_in"]),
+                "reach": self._reach.get("claude"),
             },
             "chatgpt": {
                 "via": chosen.chatgpt.via,
@@ -336,6 +496,7 @@ class Studio:
                 "key": {"source": sources["chatgpt"], "variable": self.keys["chatgpt"].variable},
                 "ready": bool(sources["chatgpt"]) if chosen.chatgpt.via == "key"
                 else plan["signed_in"] and plan["plan_allowed"],
+                "reach": self._reach.get("chatgpt"),
             },
             "providers": [self._provider_state(id_) for id_ in PROVIDERS],
         }  # fmt: skip
@@ -350,6 +511,14 @@ class Studio:
     def choose(self, value: Preferences) -> None:
         old = self.preferences.value
         self.preferences.replace(value)
+        self.detour.ignore(value.direct)
+        for agent in AGENT_NAMES:  # another way: what was found about the old one is no news
+            changed = (
+                old.of(agent).via != value.of(agent).via if agent in VENDORS
+                else old.provider(agent).address != value.provider(agent).address
+            )  # fmt: skip
+            if changed or old.direct != value.direct:
+                self._reach.pop(agent, None)
         if (old.vault.path, old.code.path) != (value.vault.path, value.code.path):
             self._open_folders()
             self.hub.publish("folders", folders=self.folders())
@@ -391,6 +560,7 @@ class Studio:
         return {
             "seq": self.hub.seq,
             "version": __version__,
+            "update": self.update,
             "accounts": self.accounts(),
             "preferences": self.preferences.value.model_dump(),
             "conversations": self.conversations.heads(),

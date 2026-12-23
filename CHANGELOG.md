@@ -5,6 +5,21 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 
 ## [Unreleased]
 
+### Added
+- The accounts page shows each connection step by step and, when it fails, what is in the way: the proxy or address in use,
+  which variable or file sets it, a firewall, the internet, a certificate. "Try again" looks once more, and a button asks for
+  a one-word test answer. A setting that is in the way can be ignored inside the app alone.
+- A turn that failed can be tried again in the conversation, or be given to another connected account by a click.
+- An error report to copy, without messages, keys, e-mail addresses or your name, and a notice of newer versions (it asks
+  GitHub at each start; Settings, Help and updates turns it off).
+
+### Fixed
+- A broken connection of Claude Code is told in a moment instead of after minutes of silent attempts, and as its cause instead
+  of "ECONNREFUSED".
+- Warnings no longer cover the message box, stay long enough to be read, and can be closed.
+- Films with clips of another frame rate failed or crashed Blender 4.2, 4.5 and 5.0.
+- `forge serve` sometimes did not stop when it was told to while Blender was starting.
+
 ## [0.1.0] - 2026-12-22
 
 ### Added

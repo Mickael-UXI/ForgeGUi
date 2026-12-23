@@ -22,6 +22,7 @@ from forge_studio.logging_setup import get_logger
 from forge_studio.outside import outside_program
 from forge_studio.security.secrets import redact_text
 from forge_studio.studio.accounts.claude_code import SIGN_IN_COMMAND, child_environment, no_window
+from forge_studio.studio.accounts.reach import NO_CONNECTION
 from forge_studio.studio.engines.base import Brief, Thinking
 from forge_studio.studio.limits import window_of_claude_code
 from forge_studio.studio.reasoning import ALL, nearest
@@ -33,6 +34,11 @@ PASS_VARIABLE = "FORGE_STUDIO_TURN"  # noqa: S105 - a variable's name
 MAX_LINE = 32 * 1024 * 1024  # a line can carry a whole picture
 TOOL_CALL_MS = 6 * 60 * 60 * 1000  # a call can wait hours for the user's permission
 STOP_S = 5
+# How the program names a connection that failed: "API Error: Connection refused — … (ECONNREFUSED)".
+_NO_WAY = re.compile(
+    r"\b(ECONN\w+|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|\w*CERT_\w+)\b"
+    r"|connection (error|refused|closed)|unable to connect|fetch failed", re.I
+)  # fmt: skip
 _MODEL = re.compile(r"[\w.:/@][\w.:/@\[\]-]*")
 
 # Opens the Studio's MCP address for one turn: gives (address, password, close).
@@ -40,7 +46,11 @@ OpenDoor = Callable[[Turn, Brief], tuple[str, str, Callable[[], None]]]
 
 
 class ClaudeCodeEngine:
-    def __init__(self, program: str, open_door: OpenDoor, folder: Path) -> None:
+    def __init__(
+        self, program: str, open_door: OpenDoor, folder: Path,
+        settings: Callable[[], dict[str, Any] | None] = lambda: None,
+    ) -> None:  # fmt: skip
+        self._settings = settings  # what wins over the user's settings of the program, if anything
         self._program = program
         self._open_door = open_door
         self._folder = folder  # an empty place to run in: no project files, no CLAUDE.md
@@ -94,6 +104,11 @@ class ClaudeCodeEngine:
         effort = nearest(ALL, brief.level)
         if effort is not None:
             command += ["--effort", effort[1]]
+        settings = self._settings()
+        if settings:
+            file = temporary / "settings.json"
+            file.write_text(json.dumps(settings), encoding="utf-8")
+            command += ["--settings", str(file)]
         if brief.model:
             if not _MODEL.fullmatch(brief.model):  # npm's claude.cmd passes through a shell
                 raise StudioError("No model has such a name.", hint="Choose a model from the list.")
@@ -195,7 +210,9 @@ class _Reader:
             )
         if self._result.get("is_error"):
             text = str(self._result.get("result") or self._result.get("subtype") or "")
-            raise AccountError(f"Claude Code could not finish: {redact_text(text)[:300]}")
+            broken = _NO_WAY.search(text) is not None
+            raise AccountError(f"Claude Code could not finish: {redact_text(text)[:300]}",
+                               code=NO_CONNECTION if broken else None)  # fmt: skip
         if self._door_problem:
             raise AccountError(
                 f"Claude Code could not reach Forge's tools ({self._door_problem}).",

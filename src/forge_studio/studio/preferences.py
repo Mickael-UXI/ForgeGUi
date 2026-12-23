@@ -92,6 +92,8 @@ class Preferences(_Section):
     level: Level = "medium"  # how hard the models think
     skills_off: list[str] = Field(default_factory=list)
     language: Literal["auto", "en", "pt"] = "auto"
+    direct: bool = False  # ignore the proxies and addresses that are set on this computer
+    updates: bool = True  # ask GitHub at each start whether there is a newer version
     tabs: list[str] = Field(default_factory=list, max_length=40)  # the open conversations
 
     def of(self, agent: Agent) -> AgentPreferences:

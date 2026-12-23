@@ -61,7 +61,7 @@ The area **Moderation** appears for people with one of these roles:
 | Mute and ban members | yes | yes |
 | Mute and ban moderators | no | yes |
 | Give and take roles | no | yes |
-| Change the limits | no | yes |
+| Change the limits, end old versions of the app | no | yes |
 
 Nobody can mute or ban an administrator or themselves. The first administrator is made by hand
 ([how](cloud.md#set-it-up-once), step 7).
@@ -91,6 +91,22 @@ Administrators change them in **Moderation, Limits**; they apply to everybody at
 
 The last row is about an AI that the owner of the server pays for. It is off until its secrets are set:
 `AI_BASE_URL`, `AI_API_KEY` and `AI_MODELS` (names with commas between them) for a service that speaks OpenAI's format.
+
+## Old versions
+
+Under the limits, **Old versions** says which version of the app is the oldest that still works. At first every version works.
+
+1. Publish the new version on GitHub, install it yourself, and see that it works.
+2. Choose **Only the newest**, or write a version such as `0.2.0` and choose **Require this version**.
+3. An older app that is open says that it works until it is closed. At its next start it shows only a page that asks for the update, with a
+   button to the download. Projects, conversations and settings stay on the computer.
+
+The app looks at each start and every ten minutes, and remembers the answer, so going offline does not bring an old version back. It
+refuses a version that is newer than your own or that is not published, because then nobody could get in. **Let every version work** takes
+it back. Both stand in **What was decided**.
+
+What it cannot do: stop a version that was built without a sign-in, `forge serve`, or a copy whose code somebody changed. The app is open
+source, and the check stands in the app. What people do online is guarded by the server in any version.
 
 ## What guards it
 

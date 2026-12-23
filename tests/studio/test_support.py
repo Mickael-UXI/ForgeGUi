@@ -91,6 +91,8 @@ async def test_only_a_newer_version_is_told(
 async def test_versions_are_compared_as_numbers() -> None:
     assert support._number("v1.10") > support._number("1.9.3")
     assert support._number("rubbish") == ()
+    assert support.is_older("0.9.9", "0.10") and not support.is_older("0.1.0", "0.1")
+    assert not support.is_older("0.1", "0.1.0") and not support.is_older("0.1.0", "")
 
 
 async def test_no_word_without_internet_or_when_it_is_turned_off(

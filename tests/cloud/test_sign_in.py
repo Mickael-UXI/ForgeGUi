@@ -8,8 +8,9 @@ from pathlib import Path
 import httpx2
 import pytest
 
+from forge_studio import __version__
 from forge_studio.errors import ConfigError
-from forge_studio.studio import cloud
+from forge_studio.studio import cloud, support
 from forge_studio.studio.cloud import DAY_S, Place, place_of
 from tests.cloud.conftest import PNG, come_back, sign_in
 from tests.cloud.platform import PUBLIC, ROLE, SECRET, Platform
@@ -176,3 +177,47 @@ def test_only_a_publishable_key_and_a_safe_address(
     assert place_of("", "") == Place("", "")
     cloud.BUILT_IN.write_text('{"url": "https://a.supabase.co/", "key": "sb_publishable_x"}')
     assert place_of("", "") == Place("https://a.supabase.co", "sb_publishable_x")
+
+
+async def test_an_old_version_asks_for_the_update(
+    locked: Window, platform: Platform, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    one, settle = locked.studio.cloud, "update app_limits set oldest_version = '{}'"
+    platform.db.sql(settle.format("99.1"))
+    answer = await locked.send("POST", "/api/cloud/sign-in")
+    assert answer.json()["error"]["code"] == "UPDATE_FIRST" and locked.opened == []
+    found = (await locked.get("/api/state"))["cloud"]
+    assert found["problem"]["code"] == "outdated"
+    assert found["update"] == {"yours": __version__, "needs": "99.1", "page": support.NEWEST}
+
+    # Whoever is at work finishes; the next start is another one, also without internet.
+    platform.db.sql(settle.format(""))
+    assert (await sign_in(locked))["inside"]
+    platform.db.sql(settle.format("99.1"))
+    found = await locked.post("/api/cloud/retry")
+    assert found["inside"] and found["update"]["needs"] == "99.1" and not found["problem"]
+    assert "conversations" in await locked.get("/api/state")
+    object.__setattr__(one.place, "url", f"http://127.0.0.1:{free_port()}")
+    again = cloud.Cloud(one._person_file.parent, one.place, lambda: None)
+    assert again.person and not again.inside
+    await again.confirm()
+    assert again.state()["problem"]["code"] == "outdated"
+
+    # The same version again, and rubbish in the table is no reason to lock anybody out.
+    again._oldest = __version__
+    assert again.inside
+    again._oldest = "99.1"
+    one._oldest = "rubbish"
+    assert one.inside and not one.outdated
+
+
+async def test_a_service_without_the_newest_tables_locks_nobody_out(
+    locked: Window, platform: Platform
+) -> None:
+    platform.db.sql("alter function public.oldest_version() rename to away")
+    platform.db.sql("notify pgrst, 'reload schema'")
+    try:
+        assert (await sign_in(locked))["inside"]
+    finally:
+        platform.db.sql("alter function public.away() rename to oldest_version")
+        platform.db.sql("notify pgrst, 'reload schema'")

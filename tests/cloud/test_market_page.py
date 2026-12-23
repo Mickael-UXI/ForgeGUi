@@ -9,6 +9,8 @@ from typing import Any
 
 import pytest
 
+from forge_studio import __version__
+from forge_studio.studio import support
 from tests.cloud.conftest import sign_in
 from tests.cloud.platform import Database, Platform
 from tests.cloud.test_market import GLB, offered, picture, promote
@@ -209,3 +211,53 @@ async def test_a_muted_person_only_looks(locked: Window, page: Any, platform: Pl
     await page.locator(".thing-open").click()
     await expect(page.locator(".remarks")).to_contain_text("You are muted in the marketplace.")
     await expect(page.get_by_label("Your comment")).to_have_count(0)
+
+
+async def test_the_owner_ends_an_old_version_and_the_app_asks_for_the_update(
+    locked: Window, page: Any, platform: Platform, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db, expect = platform.db, playwright.expect
+
+    async def newest() -> dict[str, str]:
+        return {"version": __version__, "page": support.PAGES}
+
+    monkeypatch.setattr("forge_studio.studio.market.newest_version", newest)
+    promote(db, db.sql("select id from profiles where name = 'Mika'"), "admin")
+    await locked.post("/api/cloud/retry")
+    await area(page, "Moderation")
+    await page.get_by_role("button", name="Limits").click()
+    await expect(page.get_by_text("Every version works.")).to_be_visible()
+    await page.get_by_label("Oldest version that works").fill("99.0")
+    await page.get_by_role("button", name="Require this version").click()
+    await expect(page.get_by_text("you would lock yourself out")).to_be_visible()
+    await page.get_by_role("button", name="Only the newest").click()
+    await expect(page.get_by_text(f"Works from version {__version__} on.")).to_be_visible()
+    await shot(page, "versions")
+    await page.get_by_role("button", name="What was decided").click()
+    line = page.locator(".record tbody tr").first
+    await expect(line).to_contain_text(f"Mika changed which versions work From {__version__} on")
+
+    # A newer one is out and required: what is open goes on, the next start does not.
+    db.sql("update app_limits set oldest_version = '99.0'")
+    await locked.post("/api/cloud/retry")
+    told = page.get_by_text("This version works until you close it")
+    await expect(told).to_be_visible()
+    await expect(page.locator(".rail")).to_be_visible()
+    await shot(page, "last_time")
+    locked.studio.cloud._at_work = False  # what a new start begins with
+    locked.studio.tell_cloud()
+    update = page.get_by_role("link", name="Get the new version")
+    await expect(update).to_have_attribute("href", support.NEWEST)
+    await expect(page.get_by_text(f"You have version {__version__}. Version 99.0")).to_be_visible()
+    assert await page.locator(".rail").count() == 0 or not await page.locator(".rail").is_visible()
+    await shot(page, "update_first")
+
+    db.sql("update app_limits set oldest_version = ''")
+    await page.get_by_role("button", name="Look again").click()
+    await expect(page.locator("#write")).to_be_visible()
+
+
+async def shot(page: Any, name: str) -> None:
+    """Pictures to look at, only when somebody asks for them."""
+    if folder := os.environ.get("FORGE_TEST_SHOTS"):
+        await page.screenshot(path=f"{folder}/{name}.png")

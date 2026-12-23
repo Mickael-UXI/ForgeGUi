@@ -4,7 +4,7 @@ import { learn, readyOnes } from "./agents.js";
 import { Problem, call, get, post, tool } from "./api.js";
 import { Chat } from "./chat.js";
 import { Composer } from "./composer.js";
-import { profileChip, showGate } from "./cloud.js";
+import { lastTime, profileChip, showGate } from "./cloud.js";
 import { byId, closeMenu, fill, h, icon, outside, toast } from "./dom.js";
 import { setLanguage, t } from "./i18n.js";
 import { achievementName } from "./medals.js";
@@ -244,6 +244,7 @@ class App {
     } else if (event.kind === "cloud") {
       state.cloud = event.cloud;
       if (state.cloud.required && !state.cloud.inside) return location.reload(); // locked out again
+      lastTime(this);
       this.drawRail();
     } else if (event.kind === "limits") state.usage = event.limits;
     else if (event.kind === "blender_setup") state.blender_setup = event.setup;

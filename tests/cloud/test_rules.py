@@ -65,10 +65,10 @@ def test_functions_with_more_rights_are_only_open_to_whom_they_check(db: Databas
         )
         return set(json.loads(found))
 
-    assert may("anon") == set()
+    assert may("anon") == {"oldest_version"}  # an old app asks before anybody signs in
     assert may("authenticated") == {
         "ban", "mute", "set_role", "people", "count_download", "review_item", "review_comment",
-        "my_usage", "withdraw_item", "staff_numbers",
+        "my_usage", "withdraw_item", "staff_numbers", "oldest_version", "require_version",
     }  # fmt: skip
     loose = db.sql(
         "select string_agg(p.proname, ',') from pg_proc p join pg_namespace n on n.oid = "

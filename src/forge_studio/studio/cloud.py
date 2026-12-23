@@ -26,11 +26,13 @@ from urllib.parse import urlencode, urlsplit
 import httpx2
 import jwt
 
+from forge_studio import __version__
 from forge_studio.errors import AccountError, ConfigError, GatewayError, NotFound
 from forge_studio.gateway.files import read_private_json, write_private_json
 from forge_studio.logging_setup import get_logger
 from forge_studio.security.secrets import KEYRING_SERVICE
 from forge_studio.studio.accounts.reach import NO_CONNECTION, look, way_of_app
+from forge_studio.studio.support import NEWEST, is_older
 
 log = get_logger("studio.cloud")
 
@@ -44,6 +46,7 @@ RENEW_BEFORE_S = 120
 LOOK_EVERY_S = 600
 LOOK_AGAIN_S = 60  # while there is no connection
 AVATAR_BYTES = 1_000_000
+VERSION = re.compile(r"\d{1,4}(\.\d{1,4}){1,3}")
 SESSION = "FORGE_STUDIO_SESSION"  # its name in the password store
 # Answers of Supabase after which only a new sign-in helps. Anything else may pass by itself.
 ENDED = frozenset(
@@ -132,6 +135,17 @@ class SignInEnded(AccountError):
         super().__init__("Your sign-in has ended.", hint="Sign in with Discord again.")
 
 
+class TooOld(AccountError):
+    """Whoever runs this Forge Studio ended the support of this version."""
+
+    code = "UPDATE_FIRST"
+
+    def __init__(self) -> None:
+        super().__init__("This version of Forge Studio does not work any more.",
+                         hint="Install the new version. Your projects, conversations and settings "
+                         "stay where they are.")  # fmt: skip
+
+
 class NoAnswer(AccountError):
     """The service cannot be asked now. That says nothing about the person."""
 
@@ -204,6 +218,7 @@ class Cloud:
         self._vault = _Vault(folder / "session.json")
         self._person_file = folder / "person.json"
         self._picture = folder / "person.picture"
+        self._version_file = folder / "version.json"
         self._attempt: _Attempt | None = None
         self._access, self._access_ends = "", 0.0
         self._renewing = asyncio.Lock()  # a refresh token works once
@@ -211,6 +226,10 @@ class Cloud:
         self._problem: dict[str, Any] | None = None  # why the last sign-in is not there
         self._joined: dict[str, Any] | None = None
         self._person: dict[str, Any] | None = None
+        self._oldest = ""  # the oldest version that still works; empty: all of them
+        self._at_work = False  # what is open now is not taken away; the next start is another one
+        with contextlib.suppress(GatewayError):
+            self._oldest = str((read_private_json(self._version_file) or {}).get("oldest") or "")
         with contextlib.suppress(GatewayError):
             self._person = read_private_json(self._person_file)
         if self._person is not None and self._vault.read() is None:
@@ -231,7 +250,18 @@ class Cloud:
 
     @property
     def inside(self) -> bool:
-        return self._person is not None and not self._banned and self._left_s > 0
+        return (
+            self._person is not None and not self._banned and self._left_s > 0
+            and not self.outdated
+        )  # fmt: skip
+
+    @property
+    def outdated(self) -> bool:
+        return self._must_update and not self._at_work
+
+    @property
+    def _must_update(self) -> bool:
+        return self.configured and is_older(__version__, self._oldest)
 
     @property
     def _banned(self) -> bool:
@@ -251,6 +281,9 @@ class Cloud:
                 "hint": "It works for five days without internet. Connect once, and it opens again.",
                 **{k: v for k, v in (self._offline or {}).items() if k == "setting"},
             }  # fmt: skip
+        if self.outdated:
+            why = TooOld()
+            problem = {"code": "outdated", "message": why.message, "hint": why.hint}
         muted = who is not None and _ends(who.get("muted_until")) > time.time()
         return {
             "inside": self.inside,
@@ -267,6 +300,8 @@ class Cloud:
             if who is not None and self._offline and self._left_s > 0 else None,
             "problem": problem,
             "server": self._joined,
+            "update": {"yours": __version__, "needs": self._oldest, "page": NEWEST}
+            if self._must_update else None,
         }  # fmt: skip
 
     def picture(self) -> tuple[bytes, str] | None:
@@ -298,6 +333,10 @@ class Cloud:
         except AccountError as exc:
             self._fail(exc)
             raise
+        await self._look_at_version()
+        if self.outdated:
+            self._changed()
+            raise TooOld
         verifier = secrets.token_urlsafe(64)
         self._attempt = _Attempt(secrets.token_urlsafe(24), verifier, time.monotonic())
         digest = hashlib.sha256(verifier.encode()).digest()
@@ -366,6 +405,7 @@ class Cloud:
             raise _strange("no user") from exc
         if not self._banned:
             self._joined = await self._join(tokens.get("provider_token"))
+        self._at_work = self.inside
 
     def _keep_tokens(self, tokens: dict[str, Any]) -> None:
         try:
@@ -431,20 +471,37 @@ class Cloud:
 
     async def confirm(self) -> None:
         """Ask the service about the person. Without an answer nothing changes for some days."""
-        if self._person is None:
-            return
         before = self.state()
-        try:
-            await self._look_up(self._person["id"])
-        except SignInEnded as exc:
-            self._forget()
-            self._fail(exc, "ended")
-            return
-        except AccountError as exc:
-            self._offline = {"message": exc.message, "hint": exc.hint,
-                             "setting": getattr(exc, "setting", False)}  # fmt: skip
+        if self._person is not None:
+            try:
+                await self._look_up(self._person["id"])
+            except SignInEnded as exc:
+                self._forget()
+                self._fail(exc, "ended")
+                return
+            except AccountError as exc:
+                self._offline = {"message": exc.message, "hint": exc.hint,
+                                 "setting": getattr(exc, "setting", False)}  # fmt: skip
+        if not self._offline:
+            await self._look_at_version()
+        self._at_work = self._at_work or self.inside
         if self.state() != before:
             self._changed()
+
+    async def _look_at_version(self) -> None:
+        """Which versions still work. It is kept, so that being offline does not bring an old one
+        back. Without an answer, what was known stays."""
+        try:
+            said = await self._ask("GET", "/rest/v1/rpc/oldest_version", signed=False)
+        except AccountError as exc:
+            log.info("no word of the versions that still work: %s", exc.code)
+            return
+        oldest = said.get("rows")
+        if not isinstance(oldest, str) or (oldest and not VERSION.fullmatch(oldest)):
+            log.warning("the oldest version that works cannot be read")
+        elif oldest != self._oldest:
+            self._oldest = oldest
+            write_private_json(self._version_file, {"oldest": oldest})
 
     async def _token(self) -> str:
         async with self._renewing:
@@ -475,6 +532,7 @@ class Cloud:
         self._vault.clear()
         self._access, self._access_ends = "", 0.0
         self._person, self._offline, self._joined, self._attempt = None, None, None, None
+        self._at_work = False
         self._person_file.unlink(missing_ok=True)
         self._picture.unlink(missing_ok=True)
 

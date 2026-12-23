@@ -199,11 +199,11 @@ export class Area {
     const { lines, more } = await get(`/api/staff/log?skip=${skip}`);
     if (!lines.length && !skip) return h("p", { class: "dim" }, t("Nothing was decided yet."));
     const words = { ban: t("banned"), unban: t("ended the ban of"), mute: t("muted"), unmute: t("ended the mute of"), role: t("gave a role to"), publish: t("published an offer of"), hide: t("hid an offer of"),
-      return: t("gave back an offer of"), keep: t("closed the reports about an offer of"), "hide comment": t("hid a comment of"), "show comment": t("showed a comment of") };
+      "require version": t("changed which versions work"), return: t("gave back an offer of"), keep: t("closed the reports about an offer of"), "hide comment": t("hid a comment of"), "show comment": t("showed a comment of") };
     const roles = { member: t("Member"), moderator: t("Moderator"), admin: t("Administrator") };
-    const reason = (line) => (line.reason === "reports" ? t("Reported by several people") : line.action === "role" ? roles[line.reason] : line.reason);
+    const reason = (line) => (line.reason === "reports" ? t("Reported by several people") : line.action === "role" ? roles[line.reason] : line.action === "require version" ? (line.reason ? t("From {v} on", { v: line.reason }) : t("All of them")) : line.reason);
     const row = (line) => h("tr", {}, h("td", {}, h("time", { datetime: line.at }, moment(line.at))),
-      h("td", {}, h("b", {}, line.actor || t("The app")), ` ${words[line.action] ?? line.action} `, h("b", {}, line.subject || t("somebody who left")), line.until && line.until !== "infinity" && ["ban", "mute"].includes(line.action) && ` ${t("until {when}", { when: moment(line.until) })}`),
+      h("td", {}, h("b", {}, line.actor || t("The app")), ` ${words[line.action] ?? line.action} `, line.action !== "require version" && h("b", {}, line.subject || t("somebody who left")), line.until && line.until !== "infinity" && ["ban", "mute"].includes(line.action) && ` ${t("until {when}", { when: moment(line.until) })}`),
       h("td", {}, reason(line)), h("td", {}, line.item && h("button", { class: "quiet small-square", title: t("Look at it"), "aria-label": t("Look at it"), onclick: () => this.app.go("market", line.item) }, icon("right"))));
     const body = h("tbody", {}, lines.map(row));
     const button = more && h("button", { class: "button further", onclick: () => this.app.attempt(async () => {
@@ -217,7 +217,7 @@ export class Area {
   // --- limits ---
 
   async drawLimits() {
-    const limits = await get("/api/market/limits");
+    const [limits, versions] = await Promise.all([get("/api/market/limits"), get("/api/staff/version")]);
     const rows = {
       file_bytes: [t("Largest file"), "MB", MB, 1, 50], item_files: [t("Files of one offer"), "", 1, 1, 40], person_bytes: [t("Space of one person"), "MB", MB, 0, 1_000_000],
       reports_to_hide: [t("Reports that hide an offer"), "", 1, 1, 50], day_tokens: [t("Tokens of one person a day"), "", 1, 0, 1e12], day_tokens_all: [t("Tokens of all together a day"), "", 1, 0, 1e12],
@@ -231,6 +231,26 @@ export class Area {
     return [h("p", { class: "dim" }, t("They hold for everybody from now on. The token limits are for the AI that your server pays for.")),
       h("form", { class: "limits-form", onsubmit: save }, Object.entries(rows).map(([id, [name, unit, size, min, max]]) => h("label", { class: "field" }, h("span", {}, name, unit && ` (${unit})`),
         h("input", { type: "number", name: id, value: String(Math.round(limits[id] / size)), min: String(min), max: String(max), step: "1", required: true }))),
-      h("div", {}, h("button", { class: "button main" }, t("Save"))))];
+      h("div", {}, h("button", { class: "button main" }, t("Save")))), this.drawVersions(versions)];
+  }
+
+  /** Which versions of the app still work. */
+  drawVersions({ oldest, newest }) {
+    const require = (version) => this.act(() => call("PUT", "/api/staff/version", { version }),
+      version ? t("Versions before {v} ask for the update now", { v: version }) : t("Every version works again"));
+    const write = (event) => {
+      event.preventDefault();
+      require(new FormData(event.target).get("version").trim());
+    };
+    return h("section", { class: "folder" }, h("h3", {}, t("Old versions")),
+      h("p", { class: "dim" }, t("An older version than this one opens only a page that asks for the update. Whoever is working finishes first: it holds from the next start.")),
+      h("p", {}, oldest ? t("Works from version {v} on.", { v: oldest }) : t("Every version works."), " ",
+        newest ? t("The newest published version is {v}.", { v: newest }) : t("No published version was found on GitHub.")),
+      h("form", { class: "versions-form", onsubmit: write },
+        h("label", { class: "field" }, h("span", {}, t("Oldest version that works")),
+          h("input", { type: "text", name: "version", value: oldest, placeholder: newest ?? "", pattern: "\\d+(\\.\\d+){1,3}", required: true, autocomplete: "off", spellcheck: "false" })),
+        h("button", { class: "button main" }, t("Require this version")),
+        newest && oldest !== newest && h("button", { class: "button", type: "button", onclick: () => require(newest) }, t("Only the newest")),
+        oldest && h("button", { class: "button", type: "button", onclick: () => require("") }, t("Let every version work"))));
   }
 }

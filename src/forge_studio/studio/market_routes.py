@@ -20,6 +20,7 @@ from forge_studio.studio.market import (
     Judgement,
     Kind,
     Limits,
+    OldestVersion,
     Order,
     Report,
     Tag,
@@ -245,3 +246,11 @@ def _add_staff(route: Register, studio: Studio) -> None:
     @route("/api/staff/limits", "PUT")
     async def set_limits(request: Request) -> None:
         await staff.set_limits(await read(request, Limits))
+
+    @route("/api/staff/version")
+    async def versions(_: Request) -> dict[str, Any]:
+        return await staff.versions()
+
+    @route("/api/staff/version", "PUT")
+    async def require_version(request: Request) -> None:
+        await staff.require_version((await read(request, OldestVersion)).version)

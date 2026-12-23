@@ -99,7 +99,7 @@ A área **Moderação** aparece para moderadores e administradores.
 | Decidir sobre denúncias, publicações em espera ou escondidas e comentários | sim | sim |
 | Silenciar e banir membros | sim | sim |
 | Silenciar e banir moderadores | não | sim |
-| Dar e tirar cargos, mudar os limites | não | sim |
+| Dar e tirar cargos, mudar os limites, encerrar versões antigas | não | sim |
 
 - **Silenciado**: olha, baixa, curte e denuncia, mas não publica nem comenta.
 - **Banido**: sai da conta e não usa o app; o que publicou deixa de aparecer.
@@ -108,6 +108,21 @@ A área **Moderação** aparece para moderadores e administradores.
 - **O que foi decidido** mostra quem fez o quê e por quê.
 
 O servidor aplica a decisão na hora. O app da pessoa fica sabendo quando abre de novo ou em até dez minutos.
+
+### Obrigar a atualizar
+
+Em **Moderação, Limites, Versões antigas** o administrador diz qual é a versão mais antiga que ainda funciona. No começo, todas funcionam.
+
+1. Publique a versão nova no GitHub, instale no seu computador e veja se está tudo certo.
+2. Clique em **Só a mais nova**, ou escreva uma versão, como `0.2.0`, e clique em **Exigir esta versão**.
+3. Quem está com um app mais antigo aberto recebe um aviso e termina o que está fazendo. Na próxima vez que abrir, aparece só uma tela que
+   pede a atualização, com o botão para baixar. Projetos, conversas e configurações continuam no computador.
+
+O app olha isso quando abre e a cada dez minutos, e guarda a resposta: ficar sem internet não faz a versão antiga voltar. Ele não aceita
+uma versão mais nova que a sua nem uma que ainda não foi publicada, para ninguém ficar de fora por engano. **Deixar todas funcionarem**
+desfaz.
+
+O que isto não faz: parar uma versão feita sem login, o `forge serve`, ou uma cópia com o código alterado, porque o código é aberto.
 
 ## Ligar a parte online
 
@@ -137,8 +152,8 @@ supabase db push
 supabase functions deploy forge
 ```
 
-Rode os dois últimos de novo sempre que uma atualização mudar algo em `supabase/`. **Se você configurou isto antes de 23 de dezembro de
-2026, faça agora**: o marketplace precisa da parte mais nova.
+Rode os dois últimos de novo sempre que uma atualização mudar algo em `supabase/`. **Se você configurou isto antes de 24 de dezembro de
+2026, faça agora**: o marketplace e o fim das versões antigas precisam da parte mais nova.
 
 **5. Supabase, os segredos da função.** Em *Edge Functions, Secrets*:
 

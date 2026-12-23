@@ -11,9 +11,10 @@ import pytest
 from PIL import Image
 
 from forge_studio.errors import AccountError, NotFound
+from forge_studio.studio import support
 from forge_studio.studio.market import FILES, PREVIEWS, Draft
 from tests.cloud.conftest import PNG, sign_in
-from tests.cloud.platform import SUPABASE, Database, Platform
+from tests.cloud.platform import SUPABASE, Database, Platform, Refused
 from tests.studio.conftest import Window
 
 GLB = b"glTF" + (2).to_bytes(4, "little") + b"\0" * 60
@@ -327,6 +328,41 @@ async def test_the_panel_is_for_staff(locked: Window, platform: Platform) -> Non
     changed = await locked.send("PUT", "/api/staff/limits", **{**limits, "item_files": 3})
     assert changed.status_code == 200
     assert (await locked.get("/api/market/limits"))["item_files"] == 3
+
+
+async def test_only_administrators_end_old_versions(
+    locked: Window, platform: Platform, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db, published = platform.db, {"version": "0.1.0", "page": support.PAGES}
+
+    async def newest() -> dict[str, str] | None:
+        return published or None
+
+    monkeypatch.setattr("forge_studio.studio.market.newest_version", newest)
+    monkeypatch.setattr("forge_studio.studio.market.__version__", "0.3.0")
+    me = (await sign_in(locked))["person"]["id"]
+    at = "/api/staff/version"
+    promote(db, me, "moderator")
+    assert await locked.get(at) == {"oldest": "", "newest": "0.1.0"}
+    await refused(locked, "PUT", at, "Only admins", version="0.1.0")
+    promote(db, me, "admin")
+    # A plain change of the limits, past the function that writes the log, is refused.
+    with pytest.raises(Refused, match="permission denied"):
+        db.as_person(me, "update app_limits set oldest_version = '0.1.0'")
+
+    await refused(locked, "PUT", at, "lock yourself out", version="0.4.0")
+    await refused(locked, "PUT", at, "not published yet", version="0.2.0")
+    for wrong in ("newest", "1", "1.2.3.4.5", "0.1.0; x"):
+        assert (await locked.send("PUT", at, version=wrong)).status_code >= 400
+    assert (await locked.send("PUT", at, version=" 0.1.0 ")).status_code == 200
+    assert (await locked.get(at))["oldest"] == "0.1.0"
+    (line,) = (await locked.get("/api/staff/log"))["lines"]
+    assert (line["action"], line["actor"], line["reason"]) == ("require version", "Mika", "0.1.0")
+
+    published.clear()  # nothing to update to
+    await refused(locked, "PUT", at, "nobody could update", version="0.1.0")
+    assert (await locked.send("PUT", at, version="")).status_code == 200
+    assert (await locked.get(at))["oldest"] == ""
 
 
 async def test_an_offer_of_an_api_waits_for_staff(locked: Window, platform: Platform) -> None:

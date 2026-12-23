@@ -89,7 +89,21 @@ class Gate {
     ];
   }
 
-  asking({ problem, person, offline }) {
+  /** An old version that whoever runs this Forge Studio does not support any more. */
+  updating({ problem, update }) {
+    return [
+      h("div", { role: "alert" }, h("p", {}, h("b", {}, t(problem.message))), h("p", {}, t(problem.hint))),
+      h("p", { class: "fine" }, t("You have version {v}. Version {n} or newer works.", { v: update.yours, n: update.needs })),
+      outside(update.page, t("Get the new version"), "button main big-button"),
+      h("div", { class: "links" },
+        h("button", { class: "link", disabled: this.busy, onclick: () => this.again() }, t("Look again")),
+        h("button", { class: "link", onclick: () => showReport(this) }, t("Error report"))),
+    ];
+  }
+
+  asking(cloud) {
+    const { problem, person, offline } = cloud;
+    if (problem?.code === "outdated") return this.updating(cloud);
     const banned = problem?.code === "banned";
     const away = problem?.code === "too_long"; // signed in, but not seen for too long
     const why = away && offline ? offline : problem;
@@ -129,11 +143,20 @@ export function profileChip(app, named) {
   return h("div", { class: "profile-place" }, button);
 }
 
-function about({ person, offline, days_left: days, server }) {
+/** Said while the app is open: it goes on, and the next start asks for the update. */
+export function lastTime(app) {
+  const { update } = app.state.cloud ?? {};
+  if (!update || app.warned === update.needs) return;
+  app.warned = update.needs;
+  toast(t("This version works until you close it"), { hint: t("Then Forge Studio asks for version {v} or newer.", { v: update.needs }), action: outside(update.page, t("Get the new version"), "button") });
+}
+
+function about({ person, offline, days_left: days, server, update }) {
   const role = { admin: t("Administrator"), moderator: t("Moderator") }[person.role];
   return [
     h("div", { class: "profile-head" }, face(person, true), h("b", {}, person.name), role && h("small", {}, role),
       person.muted && h("small", { class: "bad" }, t("You are muted in the marketplace.")),
+      update && h("small", { class: "bad" }, t("This version works until you close it"), ". ", outside(update.page, t("Get the new version"))),
       offline && h("small", {}, t("No connection to your account. The app keeps working for {n} more days.", { n: days })),
       server && !server.joined && h("small", {}, t(server.message), " ", t(server.hint))),
     h("hr"),

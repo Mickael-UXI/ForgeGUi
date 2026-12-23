@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 log = get_logger("studio.support")
 LATEST = "https://api.github.com/repos/Mickael-UXI/ForgeGUi/releases/latest"
 PAGES = "https://github.com/Mickael-UXI/ForgeGUi/releases/"
+NEWEST = PAGES + "latest"
 LOG_LINES = 40
 LINE_LENGTH = 600
 # Keys as the providers write them, in case one ever stands alone in a message.
@@ -104,9 +105,16 @@ def _number(version: str) -> tuple[int, ...]:
     return tuple(int(part) for part in found[1].split(".")) if found else ()
 
 
-async def newer_version() -> dict[str, str] | None:
-    """The newest published version when it is newer than this one. Asks GitHub and sends nothing
-    about the user; drafts and trial versions are never named there."""
+def is_older(version: str, than: str) -> bool:
+    """1.2 and 1.2.0 are the same."""
+    one, other = _number(version), _number(than)
+    size = max(len(one), len(other))
+    return one + (0,) * (size - len(one)) < other + (0,) * (size - len(other))
+
+
+async def newest_version() -> dict[str, str] | None:
+    """The newest published version. Asks GitHub and sends nothing about the user; drafts and trial
+    versions are never named there."""
     try:
         async with httpx2.AsyncClient(timeout=10, headers={"User-Agent": "forge-studio"}) as http:
             answer = await http.get(LATEST)
@@ -116,6 +124,12 @@ async def newer_version() -> dict[str, str] | None:
         return None
     version = str(found.get("tag_name") or "") if isinstance(found, dict) else ""
     page = str(found.get("html_url") or "") if isinstance(found, dict) else ""
-    if _number(version) <= _number(__version__) or not page.startswith(PAGES):
+    if not _number(version) or not page.startswith(PAGES):
         return None
     return {"version": version.removeprefix("v")[:40], "page": page}
+
+
+async def newer_version() -> dict[str, str] | None:
+    """The newest published version when it is newer than this one."""
+    found = await newest_version()
+    return found if found and is_older(__version__, found["version"]) else None

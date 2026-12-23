@@ -21,10 +21,12 @@ from PIL import Image as Picture
 from PIL import ImageOps
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from forge_studio import __version__
 from forge_studio.errors import NotFound, StudioError
 from forge_studio.logging_setup import get_logger
 from forge_studio.studio.attachments import MOST_PIXELS, tidy
 from forge_studio.studio.cloud import Cloud
+from forge_studio.studio.support import is_older, newest_version
 
 log = get_logger("studio.market")
 
@@ -134,6 +136,12 @@ class Limits(_Strict):
     item_files: int = Field(ge=1, le=40)
     person_bytes: int = Field(ge=0)
     reports_to_hide: int = Field(ge=1, le=50)
+
+
+class OldestVersion(_Strict):
+    version: Annotated[
+        str, StringConstraints(strip_whitespace=True, pattern=r"^(\d{1,4}(\.\d{1,4}){1,3})?$")
+    ]
 
 
 def _query(table: str, **filters: str | int) -> str:
@@ -540,6 +548,36 @@ class Staff:
                                      body=limits.model_dump(), back=True)  # fmt: skip
         if not made.get("rows"):
             raise StudioError("Only admins can do this.")
+
+    async def versions(self) -> dict[str, str | None]:
+        """The oldest version that still works ("" is every one), and the ones to choose from."""
+        said = await self._cloud.ask("GET", "/rest/v1/rpc/oldest_version")
+        newest = await newest_version()
+        return {
+            "oldest": str(said.get("rows") or ""),
+            "newest": newest["version"] if newest else None,
+        }
+
+    async def require_version(self, version: str) -> None:
+        """Older versions stop working. Never the own one, and never when nobody could update."""
+        if is_older(__version__, version):
+            raise StudioError(
+                "This is newer than your own version, so you would lock yourself out.",
+                hint="Update your own Forge Studio first.",
+            )
+        if version:
+            newest = await newest_version()
+            if newest is None:
+                raise StudioError(
+                    "GitHub names no published version, so nobody could update.",
+                    hint="Publish the new version first, or try again in a few minutes.",
+                )
+            if is_older(newest["version"], version):
+                raise StudioError(
+                    "This version is not published yet, so nobody could update.",
+                    hint="Publish it on GitHub first.",
+                )
+        await self._cloud.ask("POST", "/rest/v1/rpc/require_version", body={"version": version})
 
 
 def _lasting(until: Any, reason: Any, now: datetime) -> dict[str, Any] | None:

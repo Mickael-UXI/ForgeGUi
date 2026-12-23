@@ -49,7 +49,7 @@ from forge_studio.studio.engines.base import Brief, Engine, Thinking
 from forge_studio.studio.engines.claude_code import ClaudeCodeEngine
 from forge_studio.studio.enhance import Improved, improve, say_hello
 from forge_studio.studio.events import EventHub
-from forge_studio.studio.folders import Folder
+from forge_studio.studio.folders import Folder, remove_folder
 from forge_studio.studio.journey import Journey
 from forge_studio.studio.limits import LimitBook
 from forge_studio.studio.painting import PaintInput, paint, paint_tool
@@ -247,12 +247,14 @@ class Studio:
 
     async def _look(self, agent: Agent) -> dict[str, Any]:
         """Only the way there, which takes a moment."""
-        found = await asyncio.gather(*(look(way) for way in self._ways(agent)))
+        ways = self._ways(agent)
+        found = await asyncio.gather(*(look(way) for way in ways))
         first = next((f for f in found if not f.ok), Finding(True))
         first.notes = list(dict.fromkeys(note for f in found for note in f.notes))
         shown = {**first.shown(), "at": now_iso(), "answered": None}
-        self._reach[agent] = shown
-        self._looked[agent] = time.monotonic()
+        if self._ways(agent) == ways:  # else the user chose another way meanwhile
+            self._reach[agent] = shown
+            self._looked[agent] = time.monotonic()
         return shown
 
     async def check(self, agent: Agent, *, answer: bool = False) -> dict[str, Any]:
@@ -620,12 +622,13 @@ class Studio:
             "home": str(self.app.home),
         }
 
-    def delete_conversation(self, id_: str) -> None:
+    async def delete_conversation(self, id_: str) -> None:
         run = self.runs.current
         if run is not None and run.conversation.id == id_:
             raise StudioError("The agents are still working here.", hint="Stop them first.")
         self.toolbox.forget_images(self.conversations.get(id_))
         self.conversations.delete(id_)
-        self.files.forget(id_)
         self.versions.forget(id_)
         self.hub.publish("conversation_deleted", id=id_)
+        await asyncio.to_thread(self.files.forget, id_)
+        await asyncio.to_thread(remove_folder, self.versions.folder(id_))

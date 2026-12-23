@@ -13,7 +13,6 @@ import io
 import os
 import re
 import secrets
-import shutil
 import wave
 from collections.abc import AsyncIterator, Iterable
 from dataclasses import dataclass, field
@@ -30,7 +29,7 @@ from forge_studio.ids import new_ulid
 from forge_studio.media import draw
 from forge_studio.services import film_making
 from forge_studio.studio.conversations import Conversation, FilePart, Message, Sort, visible
-from forge_studio.studio.folders import Folder
+from forge_studio.studio.folders import Folder, remove_folder
 from forge_studio.studio.turn import Image
 
 MOST_BYTES = 200 * 2**20
@@ -218,8 +217,9 @@ class Attachments:
         return [described(self.path(conversation, name), name) for name in wanted]
 
     def forget(self, conversation: str) -> None:
+        """In a thread: it waits for files that are still open."""
         for folder in (self.folder(conversation), self._root / ".seen" / conversation):
-            shutil.rmtree(folder, ignore_errors=True)
+            remove_folder(folder)
 
     # --- what they look like ---------------------------------------------------------------------
 

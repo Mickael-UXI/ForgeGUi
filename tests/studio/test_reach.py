@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import socket
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
 
 import pytest
@@ -19,6 +20,7 @@ from forge_studio.studio.accounts.reach import (
     way_of_app,
     way_of_claude_code,
 )
+from tests.protocol.test_transports import free_port
 from tests.studio.conftest import Window
 from tests.studio.standins import ClaudeProgram, Vendor
 
@@ -26,11 +28,10 @@ REFUSED = "API Error: Connection refused — a firewall or proxy may be blocking
 
 
 @pytest.fixture
-def nobody() -> Iterator[str]:
-    """An address of this computer where no program listens, and none can begin to meanwhile."""
-    with socket.socket() as taken:
-        taken.bind(("127.0.0.1", 0))
-        yield f"http://127.0.0.1:{taken.getsockname()[1]}"
+def nobody() -> str:
+    """An address of this computer where no program listens. The port must be free, not taken without
+    listening: macOS does not refuse such a connection, it says nothing at all."""
+    return f"http://127.0.0.1:{free_port()}"
 
 
 def settings(**values: str) -> Path:
@@ -155,8 +156,6 @@ Speaking = Callable[[bytes], Awaitable[str]]
 @pytest.fixture
 async def speaking() -> AsyncIterator[Speaking]:
     """A program that says the same to everyone."""
-    import asyncio
-
     servers = []
 
     async def start(words: bytes) -> str:
@@ -196,6 +195,7 @@ async def test_a_door_that_opens_and_closes(speaking: Speaking) -> None:
 async def test_each_account_is_tried_on_its_own(
     window: Window, monkeypatch: pytest.MonkeyPatch, nobody: str
 ) -> None:
+    await window.settled()
     await window.sign_in_chatgpt()
     monkeypatch.setenv("ANTHROPIC_BASE_URL", nobody)
     claude = await window.post("/api/accounts/claude/check")
@@ -220,6 +220,7 @@ async def test_a_broken_chat_says_the_cause_and_can_try_again(
     window: Window, program: ClaudeProgram, monkeypatch: pytest.MonkeyPatch, nobody: str,
     vendor: Vendor,
 ) -> None:  # fmt: skip
+    await window.settled()
     program.steps(error="server_error", text=REFUSED)
     await window.post("/api/accounts/claude/check")
     monkeypatch.setenv("ANTHROPIC_BASE_URL", nobody)  # it breaks after the last look
@@ -250,6 +251,7 @@ async def test_a_firewall_against_the_program_alone_is_told_apart(
 async def test_chatgpt_that_cannot_be_reached(
     window: Window, monkeypatch: pytest.MonkeyPatch, nobody: str
 ) -> None:
+    await window.settled()
     monkeypatch.setenv("HTTP_PROXY", nobody)
     await window.post("/api/accounts/chatgpt/sign-in")
     found = await window.post("/api/accounts/chatgpt/check")
@@ -268,9 +270,30 @@ async def test_a_new_choice_forgets_what_was_found(window: Window) -> None:
     assert window.studio.accounts()["claude"]["reach"] is None
 
 
+async def test_a_late_look_at_the_old_way_says_nothing_about_the_new_one(
+    window: Window, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await window.settled()
+    looking, go_on = asyncio.Event(), asyncio.Event()
+
+    async def slowly(way: Way) -> reach.Finding:
+        looking.set()
+        await go_on.wait()
+        return reach.Finding(False, "The old way is closed.")
+
+    monkeypatch.setattr("forge_studio.studio.app.look", slowly)
+    late = asyncio.create_task(window.studio.check("claude"))
+    await looking.wait()
+    await window.prefer(claude={"via": "key"})
+    go_on.set()
+    await late
+    assert window.studio.accounts()["claude"]["reach"] is None
+
+
 async def test_a_setting_that_is_in_the_way_can_be_ignored(
     window: Window, program: ClaudeProgram, monkeypatch: pytest.MonkeyPatch, nobody: str
 ) -> None:
+    await window.settled()
     monkeypatch.setenv("https_proxy", nobody)
     monkeypatch.setenv("HTTP_PROXY", nobody)
     settings(ANTHROPIC_BASE_URL=nobody, ANTHROPIC_AUTH_TOKEN="for that address")

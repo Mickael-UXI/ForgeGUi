@@ -475,7 +475,7 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     @route("/api/conversations/{id}", "DELETE")
     async def delete(request: Request) -> None:
-        studio.delete_conversation(request.path_params["id"])
+        await studio.delete_conversation(request.path_params["id"])
 
     @route("/api/conversations/{id}/messages", "POST")
     async def send(request: Request) -> dict[str, Any]:

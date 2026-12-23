@@ -71,8 +71,11 @@ class Versions:
 
     # --- what is on the disk --------------------------------------------------------------
 
+    def folder(self, conversation: str) -> Path:
+        return self._place / conversation
+
     def _of(self, conversation: Conversation, root: str) -> Path:
-        return self._place / conversation.id / root
+        return self.folder(conversation.id) / root
 
     def _open(self, place: Path) -> Kept:
         if self._live != place or self._kept is None:
@@ -87,7 +90,7 @@ class Versions:
 
     def forget(self, conversation: str) -> None:
         """The user went on with what they have, or threw the conversation away."""
-        place = self._place / conversation
+        place = self.folder(conversation)
         if self._live is not None and self._live.parent == place:
             self._live = self._kept = None
         if place.is_dir():

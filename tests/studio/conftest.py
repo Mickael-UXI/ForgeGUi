@@ -73,6 +73,11 @@ class Window:
             value[name] = {**value[name], **change} if isinstance(change, dict) else change
         self.studio.choose(Preferences.model_validate(value))
 
+    async def settled(self) -> None:
+        """The app looks at the accounts by itself when it starts. Wait for that before you change
+        what it can find."""
+        await self.studio._checking[0]
+
     async def sign_in_chatgpt(self) -> None:
         await self.post("/api/accounts/chatgpt/sign-in")
         async with httpx2.AsyncClient(follow_redirects=True) as browser:

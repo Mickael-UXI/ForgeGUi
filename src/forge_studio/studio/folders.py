@@ -19,8 +19,11 @@ from typing import Any
 
 from forge_studio.errors import NotFound, PathNotAllowed, StudioError
 from forge_studio.ids import new_ulid
+from forge_studio.logging_setup import get_logger
+from forge_studio.patience import patiently
 from forge_studio.security.paths import PathPolicy, atomic_write_bytes
 
+log = get_logger("studio.folders")
 MAX_FILE_BYTES = 2_000_000
 MAX_ENTRIES = 5_000
 MAX_FOUND = 200
@@ -251,3 +254,15 @@ def places(path: Path | None) -> dict[str, Any]:
         "path": str(path), "parent": None if path == path.parent else str(path.parent),
         "folders": [{"name": e.name, "path": e.path} for e in inside[:1000]],
     }  # fmt: skip
+
+
+def remove_folder(folder: Path) -> None:
+    """Remove a folder of the app itself, never one of the user. This can wait, so call it in a
+    thread: the program that has a file open may be this one, which closes it on the event loop.
+    What cannot go is logged."""
+    try:
+        patiently(lambda: shutil.rmtree(folder))
+    except FileNotFoundError:
+        pass
+    except OSError as exc:
+        log.warning("%s could not be removed: %s", folder, exc)

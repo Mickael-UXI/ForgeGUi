@@ -3,9 +3,9 @@
 A window with your 3D scene on the left and a conversation with Claude and ChatGPT on the right. They build with
 the same tools every other client uses; you see each step in the scene and decide about the risky ones.
 
-![A stool built by two agents, with the conversation beside it](images/studio.jpg)
+![A village built by two agents, with the conversation beside it](images/studio.jpg)
 
-*Real app, real Blender. The replies in this picture were scripted, so that it can be reproduced.*
+*Real app, real Blender. The agents' replies in this picture were scripted.*
 
 ## Start
 

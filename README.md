@@ -1,102 +1,115 @@
-# Forge Studio MCP
+# Forge Studio
 
-An open-source [Model Context Protocol](https://modelcontextprotocol.io) server that lets an AI
-**model, texture, check, render and export 3D assets with Blender**, plus a desktop app and a `forge`
-command for your own terminal. The AI calls validated, tested tools; the tools drive a real headless Blender and
-report real results: triangle counts, quality findings, file hashes, a re-import check of every export.
+A desktop app where AI agents build your game with you: 3D scenes, animated characters, sounds, music, interfaces, covers and
+videos. Connect Claude, ChatGPT or another provider, say what you want, and watch it being built in a live 3D view.
 
-> **Status: alpha.** [`docs/SUPPORT_MATRIX.md`](docs/SUPPORT_MATRIX.md) states, row by row, what is
-> verified, what is only implemented, and what is planned. Nothing planned appears in the tool list.
+![Forge Studio: a village in the 3D view, and beside it the conversation in which two agents built and reviewed it](docs/images/studio.jpg)
 
-![Forge Studio: a stool built by two agents, with the conversation beside it](docs/images/studio.jpg)
+The same 81 tools are also an open-source [Model Context Protocol](https://modelcontextprotocol.io) server, so Claude Code,
+Gemini CLI and other AI programs can use them without the app. The tools drive a real headless Blender and report what they
+measured: triangle counts, quality findings, file hashes, a re-import check of every GLB, glTF, FBX, OBJ and STL.
 
-[**Forge Studio**](docs/studio.md) is the app: your 3D scene beside a conversation with Claude and ChatGPT. Connect one
-account or both, let one plan and the other build and review, and decide yourself about risky edits.
-(Real app and scene; the replies in the picture were scripted.)
+> **Status: alpha.** The [support matrix](docs/SUPPORT_MATRIX.md) states what is verified and what is only implemented. The app
+> was tested against stand-ins of the AI services, never with real accounts. The pictures show the real app and real results;
+> the agents' replies in them were scripted.
 
-## What you can do today
+[Install](#install) | [What you can make](#what-you-can-make) | [What is verified](#what-is-verified) |
+[Use it from another AI program](#use-it-from-another-ai-program) | [Safety](#safety) | [Develop](#develop)
 
-| Capability | Status |
+## What you can make
+
+| | |
 |---|---|
-| Create primitives with exact sizes; move, duplicate, join, separate, delete | Verified |
-| Model: nine modifiers, booleans, bevel, subdivide, face edits, cleanup, pivots, shading | Verified |
-| UV maps: five generation methods, measurement, map management | Verified |
-| PBR and 13 procedural materials, textures, previews, a material library, texture baking | Verified |
-| Quality control: 44 rules, five profiles, safe auto-fix, JSON and Markdown reports | Verified |
-| Snapshots and undo for every edit that rewrites geometry | Verified |
-| Render a PNG preview (Cycles CPU; scene left untouched) | Verified |
-| Export GLB / glTF / FBX / OBJ / STL / .blend, each re-imported and compared | Verified (STL needs Blender 4.2+) |
-| Projects, versioned saves, backups, asset registry, persistent job history | Verified |
-| stdio and local HTTP (bearer token) transports | Verified |
-| Forge Studio, the desktop app, with Claude and ChatGPT | Works against stand-ins of both services; **not verified** with real accounts ([matrix](docs/SUPPORT_MATRIX.md#forge-studio)) |
-| The `forge` command: setup, doctor, config, run any tool, themes, `--json` | Verified on Linux ([docs](docs/cli.md)) |
-| `forge connect` for Claude Code and Gemini CLI | Verified with the real programs on Linux |
-| `forge connect` for Claude Desktop, Codex CLI, VS Code | Format verified; not used from inside those applications |
-| `forge connect` for Cursor, Windsurf | Implemented, **unverified** format; asks for an extra flag |
-| Tool definitions for the OpenAI, Gemini and Anthropic APIs, and OpenAPI ([docs](docs/schemas.md)) | Fit the vendors' own SDK types; never sent to a vendor |
-| `forge gateway`: MCP and REST over HTTP with tokens, limits and an audit log ([docs](docs/gateway.md)) | Verified on this machine; real tunnels **not verified** |
-| ChatGPT, skill pack, executables | Planned ([roadmap](docs/ROADMAP.md)) |
-| LODs, game-engine export profiles, animation, AI 3D generation providers | Planned. Everything today is **procedural**, deterministic geometry; no AI generation is involved |
-| Blender 4.0, 4.2, 4.5, 5.0 (Ubuntu package, no FBX) and `bpy` 5.3 on Linux | Verified |
-| macOS / Windows | Everything that does not need Blender is tested in CI; with a real Blender **not verified** |
-| Real Claude Desktop, official Blender 5.x binaries | Written for, **not verified** |
+| ![A dancing character in the 3D studio](docs/images/animation.jpg) | ![An inventory screen in fantasy style](docs/images/screens.jpg) |
+| **Characters and animation.** People and animals with a skeleton, nine ready-made clips, and your own keyframes. | **Game screens.** Ten templates in seven styles, checked for touch size, contrast and cut text. They come out as a Roblox module and a web page. |
+| ![A game cover with a character cut out of the scene](docs/images/covers.jpg) | ![A portal effect](docs/images/effects.jpg) |
+| **Covers and icons.** Your characters cut out by themselves, in six sizes, checked at the size of a list. | **Sprites and effects.** Pixel art, and 12 animated effects as sheets for particle systems. |
+| ![A tune for an adventure](docs/images/music.jpg) | ![A map of linked notes](docs/images/notes.jpg) |
+| **Sounds and music.** 65 sounds, 13 ambiences, and tunes in 15 moods with separate tracks and a MIDI file. | **Notes.** Your Obsidian vault as a map. The agents can read it and write in it, if you let them. |
+| ![The agents at work in their workshop](docs/images/workshop.jpg) | ![The start of the app](docs/images/start.jpg) |
+| **A team of agents.** One plans, one builds, one reviews. Watch them in the workshop. | **One message box.** Choose who answers, how they work and how hard they think. |
 
-Every tool description says whether the engine is procedural or AI.
+There are also whole maps (island, forest, village, mountains, canyon), 22 props, videos with nine camera moves, a code editor,
+and 29 skills that teach the agents how to do a job well. The tools make all of it by rules on your
+computer, not with an AI model; only **Draw with AI** in the covers area asks OpenAI for a picture, with your own API key.
 
-## Quick start
+## Install
 
-Requirements: Python 3.11+ and **either** Blender 4.2+ **or** the `bpy` Python module.
+You need Python 3.11 or newer and [Blender](https://www.blender.org/download/) 4.2 or newer, which is free.
 
 ```bash
 git clone https://github.com/Mickael-UXI/ForgeGUi.git
 cd ForgeGUi
 python -m venv .venv && source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e ".[bpy]"        # bpy wheels exist for Python 3.11 and 3.13; otherwise use: pip install -e .
-forge init                     # data folder, Blender, theme (shows the plan first)
-forge doctor                   # checks Python, SDK, storage, Blender and starts a real worker
-python scripts/smoke_test.py   # the end-to-end scenario over real stdio
+pip install -e ".[studio]"
+forge studio
 ```
 
-Connect your AI client. The server is tested first, the difference is shown, a backup is made and only Forge's
-own entry changes:
+Then open **Settings, Accounts** and connect one:
+
+- **Claude**: your plan through the installed Claude Code, or an API key
+- **ChatGPT**: your plan through "Sign in with ChatGPT", or an API key
+- **17 other connections**: free plans such as Groq, Gemini and OpenRouter, models on your own computer with Ollama or
+  LM Studio, or any server that speaks OpenAI's format
+
+The app speaks English and Portuguese. [The guide of the app](docs/studio.md) explains accounts, teams, limits and what to do
+when something does not connect. Notes for each system: [Windows](docs/installation/windows.md),
+[macOS](docs/installation/macos.md), [Linux](docs/installation/linux.md).
+
+An installer and a portable version for Windows are built and tried on every change, but not published yet
+([how a release is made](docs/release.md)).
+
+## What is verified
+
+| | Status |
+|---|---|
+| Modelling, UV maps, materials, texture baking, 44 quality rules, snapshots and undo | Verified |
+| Characters, clips, props and maps, also after a GLB re-import | Verified; not opened in Unity, Unreal or Roblox Studio |
+| Sounds, music, sprites, effects, screens, covers and videos | Verified as files; how they look and sound is for you to judge |
+| Export to GLB, glTF, FBX, OBJ, STL and .blend | Verified (STL needs Blender 4.2 or newer) |
+| The app with Claude, ChatGPT and the other providers | Tested against stand-ins; **not verified** with real accounts |
+| Linux with Blender 4.0, 4.2, 4.5 and 5.0 | Verified (the Ubuntu package of 5.0 has no FBX) |
+| Windows with Blender 4.5, the installer and the app's window | Verified on GitHub's machines |
+| macOS | Everything without Blender is verified; with Blender **not verified** |
+| LODs, export profiles for game engines, 3D models made by AI | Planned ([roadmap](docs/ROADMAP.md)) |
+
+Each row has its tests in the [support matrix](docs/SUPPORT_MATRIX.md).
+
+## Use it from another AI program
 
 ```bash
-forge clients                  # what is installed here, and what is connected
-forge connect claude-desktop   # or claude-code, gemini-cli, codex-cli, vscode
+pip install -e .               # or ".[bpy]" with Python 3.11 or 3.13, to do without a Blender program
+forge init                     # data folder, Blender, theme; shows the plan first
+forge doctor                   # checks everything and starts a real worker
+forge clients                  # which AI programs are installed here, and which are connected
+forge connect claude-code      # or claude-desktop, gemini-cli, codex-cli, vscode
 ```
 
-Or open the app: `pip install -e ".[studio]"`, then `forge studio`.
+`forge connect` tests the server first, shows the difference, makes a backup and changes only its own entry. Claude Code and
+Gemini CLI were tried with the real programs on Linux; the [other clients](docs/clients/README.md) are described one by one.
 
-Details per client: [`docs/clients/`](docs/clients/README.md). HTTP mode and manual setup:
-[`docs/mcp-connection.md`](docs/mcp-connection.md). Problems: [`docs/troubleshooting.md`](docs/troubleshooting.md).
-Per-OS install notes:
-[Linux](docs/installation/linux.md), [macOS](docs/installation/macos.md),
-[Windows](docs/installation/windows.md).
+Then ask, for example: *"Create a red cube and a blue sphere next to it, render a preview, then export the scene as GLB."*
+More prompts are in [`examples/`](examples/README.md).
 
-Then ask your AI, for example: *"Create a red cube and a blue sphere next to it, render a preview,
-then export the scene as GLB."* More prompts in [`examples/`](examples/README.md).
-
-## Tools
-
-81 tools in fourteen categories: discovery, system, project, modeling, uv, materials, animation, world, media, qc,
-inspection, rendering, export and jobs. Browse them with `forge tools list` or `forge tools search "cut a hole"`, run one with
-`forge call`, or read the generated reference in [`docs/tools/`](docs/tools/README.md).
-
-Every call returns one envelope: `{ok, summary, data, warnings, artifacts, next_steps, job_id,
-timing_ms, correlation_id, error}`. Failures set `isError` and carry a stable error code and a hint;
-stack traces are never returned.
+| To | Read |
+|---|---|
+| Browse the 81 tools | `forge tools list`, `forge tools search "cut a hole"`, or the [reference](docs/tools/README.md) |
+| Run a tool without an AI | [The `forge` command](docs/cli.md) |
+| Connect over HTTP, with tokens, limits and an audit log | [The gateway](docs/gateway.md) |
+| Use the tools with the OpenAI, Gemini or Anthropic API | [Tool definitions](docs/schemas.md) |
+| Solve a problem | [Troubleshooting](docs/troubleshooting.md) |
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    C[AI / MCP client] -- stdio or local HTTP --> S[MCP adapter]
-    S --> T[Tools: validated input, envelope output]
-    T --> V[Services: scene, project, render, export]
+    A[Forge Studio, the app] --> T[Tools: validated input, one kind of answer]
+    C[Another AI program] -- MCP: stdio or local HTTP --> T
+    T --> V[Services: scene, media, project, render, export]
     V --> J[(SQLite: projects, assets, jobs, audit)]
     V -- length-prefixed JSON-RPC, 127.0.0.1 + token --> W[Blender worker process]
-    W --> B[bpy: 38 fixed commands]
-    V --> F[(Project files: .blend, renders, exports)]
+    W --> B[bpy: a fixed set of commands]
+    V --> F[(Project files: .blend, media, exports)]
 ```
 
 The server never imports `bpy`. A separate Blender process (a real `blender --background` or a
@@ -108,10 +121,12 @@ so a Blender crash or a cancelled render cannot take the MCP session down. See
 
 No tool runs shell commands, arbitrary Python or arbitrary `bpy` code. Every path is validated
 against an allow-list (`..`, symlink escapes and UNC/device paths are rejected) and files are never
-overwritten unless you pass `overwrite=true` (the default is a new `name_v002.ext`). The core makes
-no outbound network calls. HTTP binds to `127.0.0.1` and refuses to listen on other interfaces
-without an explicit opt-in and a token. Details and limits: [`docs/security.md`](docs/security.md),
-[`SECURITY.md`](SECURITY.md).
+overwritten unless you pass `overwrite=true` (the default is a new `name_v002.ext`). HTTP binds to
+`127.0.0.1` and refuses to listen on other interfaces without an explicit opt-in and a token.
+
+The tools make no outbound network calls. The app talks to the accounts you connect, and asks GitHub
+for newer versions unless you turn that off ([what leaves your computer](docs/studio.md#what-leaves-your-computer)).
+Details and limits: [`docs/security.md`](docs/security.md), [`SECURITY.md`](SECURITY.md).
 
 ## Develop
 

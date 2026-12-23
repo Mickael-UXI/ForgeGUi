@@ -35,6 +35,12 @@ from forge_studio.models.creation import (
     SetKeyframesInput,
     TerrainData,
 )
+from forge_studio.models.creatures import (
+    BuildCreatureInput,
+    CreateBlockPropInput,
+    CreateCreatureInput,
+    CreatureData,
+)
 from forge_studio.models.objects import ObjectInfo
 from forge_studio.security.limits import Limits
 from forge_studio.services.character_roles import (
@@ -205,6 +211,38 @@ class CreationService:
         data, _, warnings = await self._run(
             "forge_create_prop", "props.create", {**payload, "max_tris": self._limits.s.max_tris}
         )
+        return PropData(object=ObjectInfo.model_validate(data["object"])), warnings
+
+    # --- in studs -----------------------------------------------------------------------------
+
+    async def creature(self, params: CreateCreatureInput) -> tuple[CreatureData, list[str]]:
+        data, _, warnings = await self._run(
+            "forge_create_creature", "creature.ready",
+            {**params.model_dump(mode="json"), "max_tris": self._limits.s.max_tris},
+        )  # fmt: skip
+        return CreatureData.model_validate(data), warnings
+
+    async def own_creature(self, params: BuildCreatureInput) -> tuple[CreatureData, list[str]]:
+        payload = params.model_dump(mode="json")
+        in_blocks = all(s.shape.startswith("block") for p in params.pieces for s in p.shapes)
+        payload["stud"] = params.stud or (params.cell if in_blocks else params.height / 40)
+        for shape in (s for p in payload["pieces"] for s in p["shapes"]):
+            for key in ("colors", "cover_colors"):
+                shape[key] = [parse_color(c) for c in shape[key]]
+        data, _, warnings = await self._run(
+            "forge_build_creature",
+            "creature.build",
+            {**payload, "max_tris": self._limits.s.max_tris},
+        )
+        return CreatureData.model_validate(data), warnings
+
+    async def block_prop(self, params: CreateBlockPropInput) -> tuple[PropData, list[str]]:
+        payload = params.model_dump(mode="json")
+        payload["name"] = params.name or params.kind.replace("_", " ").title().replace(" ", "")
+        data, _, warnings = await self._run(
+            "forge_create_block_prop", "props.blocks",
+            {**payload, "max_tris": self._limits.s.max_tris},
+        )  # fmt: skip
         return PropData(object=ObjectInfo.model_validate(data["object"])), warnings
 
     async def model(self, params: BuildModelInput) -> tuple[ModelData, list[str]]:

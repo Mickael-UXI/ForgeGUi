@@ -3,7 +3,7 @@ name: forge-scenes-and-maps
 description: Turns a paragraph into a landscape or level with ground, plants, buildings, a path and a point to look at. Use when someone asks for a map, island, village, forest, level, diorama, or wants many things spread over a surface. Do not use for a single prop, for the inside of a building made of grid pieces, or only to set up a render.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   area: scenes
 ---
 
@@ -20,6 +20,8 @@ A map works when the eye knows where to go: one large thing, a way to it, and ca
 5. Make two or three kinds of plants and rocks away from the map, then `forge_scatter_objects` over the ground. `lowest` keeps
    trees out of the water, `max_slope_deg` keeps them off cliffs.
 6. Add something of known size, such as a door, a fence or a figure of 1.7 m. Without it nobody can read the scale.
+   For a world of studded blocks take `forge_create_block_prop` for all of it, ground included: the skill
+   `forge-creatures-and-blocks` has the rules. The two looks do not mix.
 7. Look from above for the layout and from `iso` for the mood. Take away before you add.
 
 ## Numbers
@@ -74,4 +76,5 @@ These calls run in this order in a new project. Change names and numbers, keep t
 
 ## Changes
 
+- 1.1.0: names the props for block worlds.
 - 1.0.0: first version.

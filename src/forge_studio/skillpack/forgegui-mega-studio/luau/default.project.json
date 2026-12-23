@@ -1,0 +1,12 @@
+{
+  "name": "ForgeStudio",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Forge": { "$path": "shared" },
+      "ForgeAssets": { "$className": "Folder", "Creatures": { "$className": "Folder" }, "Vfx": { "$className": "Folder" }, "Map": { "$className": "Folder" } }
+    },
+    "ServerScriptService": { "Forge": { "$path": "server" } },
+    "StarterPlayer": { "StarterPlayerScripts": { "Forge": { "$path": "client" } } }
+  }
+}

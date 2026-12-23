@@ -8,6 +8,7 @@ Forge Studio MCP is MIT licensed. These files in the package come from others an
 | CodeMirror 6 and its languages | `src/forge_studio/studio/web/vendor/codemirror/` | MIT, `LICENSE` in that folder. Bundled into one file by `scripts/editor/`, which pins every version |
 | Archivo, variable font | `src/forge_studio/studio/web/fonts/` | SIL Open Font License 1.1, `OFL-Archivo.txt` |
 | Bungee, Cinzel, Creepster, Fredoka, Inter, Lilita One, Press Start 2P and Russo One, fonts for interfaces and pictures | `src/forge_studio/media/fonts/` | SIL Open Font License 1.1, one `-OFL.txt` beside each font. Interface files made with Forge carry a copy of both |
+| Bangers, Fredoka One, Luckiest Guy and Montserrat, fonts that a skill hands out | `src/forge_studio/skillpack/forgegui-mega-studio/assets/fonts/` | One `LICENSE-*.txt` for each font in that folder |
 | The OpenAI mark on the "Continue with ChatGPT" button | `src/forge_studio/studio/web/index.html` | OpenAI's trademark, drawn from the Simple Icons outline (CC0) and used only where OpenAI's sign-in requires it |
 
 Claude, Claude Code and Anthropic are trademarks of Anthropic; ChatGPT and OpenAI are trademarks of OpenAI; Blender is a

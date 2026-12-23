@@ -214,6 +214,13 @@ async def test_the_code_of_a_skill_is_copied_but_replaces_nothing(
     assert kit.read_text() == "mine"
     with pytest.raises(ForgeError, match="nothing at"):
         await run(files="secrets")
+    mega = {"skill": "forgegui-mega-studio", "files": "assets/fonts", "into": "fonts"}
+    assert (await run(**mega)).startswith("Copied 10")
+    assert (root / "fonts/bangers.ttf").read_bytes()[:4] == b"\0\1\0\0"
+    assert (await run(**mega)).startswith("Copied 0")
+    (root / "fonts/bangers.ttf").write_bytes(b"mine")
+    with pytest.raises(ForgeError, match="another content"):
+        await run(**mega)
     with pytest.raises(ForgeError, match="not inside"):
         await run(files="assets/luau", into="../out")
 

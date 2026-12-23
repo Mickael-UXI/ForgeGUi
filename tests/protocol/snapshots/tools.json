@@ -1655,6 +1655,329 @@
     },
     "output_schema_sha256": "ca1f619a8b858d4e19f30c9f8834d1035154ce3f6244cba7ee7b2f6fbef00d95"
   },
+  "forge_build_creature": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Build your own creature"
+    },
+    "description": "Builds a creature from pieces that you describe: blocks on a grid, tubes with leaves, feathers or scales, horns, crystals, eyes. Every piece gets a bone at its joint, one side can be mirrored, shapes can melt into one skin, and ready motions for two or four legs move it at once.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For a pet, monster or boss that nobody has. Write its one idea in a sentence first, then the big shapes, then layers, then small things. Render it, change the pieces, delete the old one and call it again.\nReturns: The mesh, its skeleton, and the clips with their marks in seconds.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "$defs": {
+        "CreaturePiece": {
+          "additionalProperties": false,
+          "properties": {
+            "fuse": {
+              "default": 0,
+              "description": "More than 0 melts boxes, balls and tubes into one skin of about this many triangles: 400 for a body, 500 for a head. Leaves, horns, crystals and eyes stay sharp on it.",
+              "maximum": 4000,
+              "minimum": 0,
+              "title": "Fuse",
+              "type": "integer"
+            },
+            "mirror": {
+              "default": false,
+              "description": "Also make the other side: Right becomes Left.",
+              "title": "Mirror",
+              "type": "boolean"
+            },
+            "name": {
+              "description": "Its bone gets the same name. The motions know Torso, Head, Jaw, Tail, Tail2, Tail3; quadruped: RightFrontLeg, RightBackLeg, RightWing; biped: RightUpperArm, RightLowerArm, RightHand, RightUpperLeg, RightLowerLeg; and the Left ones.",
+              "maxLength": 40,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9_]*$",
+              "title": "Name",
+              "type": "string"
+            },
+            "parent": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Empty only for the Torso.",
+              "title": "Parent"
+            },
+            "pivot": {
+              "description": "The joint it turns around, in metres.",
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "title": "Pivot",
+              "type": "array"
+            },
+            "shapes": {
+              "items": {
+                "$ref": "#/$defs/CreatureShape"
+              },
+              "maxItems": 60,
+              "minItems": 1,
+              "title": "Shapes",
+              "type": "array"
+            }
+          },
+          "required": [
+            "name",
+            "pivot",
+            "shapes"
+          ],
+          "title": "CreaturePiece",
+          "type": "object"
+        },
+        "CreatureShape": {
+          "additionalProperties": false,
+          "description": "X is the creature's left (right in a front view), -Y its front, Z up.",
+          "properties": {
+            "at": {
+              "description": "blocks: the lowest cell on each axis. Others: the middle.",
+              "items": {
+                "maximum": 500,
+                "minimum": -500,
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "title": "At",
+              "type": "array"
+            },
+            "colors": {
+              "description": "blocks: one is drawn per cell, so give near tones. tube: the second is the belly. horn, crystal, leaf: the second is the tip. eye: the second is the bright spot.",
+              "items": {
+                "maxLength": 20,
+                "minLength": 3,
+                "type": "string"
+              },
+              "maxItems": 8,
+              "minItems": 1,
+              "title": "Colors",
+              "type": "array"
+            },
+            "cover": {
+              "default": "none",
+              "description": "tube: overlapping rows along its upper side.",
+              "enum": [
+                "none",
+                "leaves",
+                "feathers",
+                "scales"
+              ],
+              "title": "Cover",
+              "type": "string"
+            },
+            "cover_colors": {
+              "description": "Two or three near tones.",
+              "items": {
+                "maxLength": 20,
+                "minLength": 3,
+                "type": "string"
+              },
+              "maxItems": 8,
+              "title": "Cover Colors",
+              "type": "array"
+            },
+            "path": {
+              "description": "From the base to the tip.",
+              "items": {
+                "description": "Three numbers [x, y, z] in metres (Blender Z-up).",
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              },
+              "maxItems": 16,
+              "title": "Path",
+              "type": "array"
+            },
+            "radii": {
+              "description": "One for all points, or one per point.",
+              "items": {
+                "exclusiveMinimum": 0,
+                "maximum": 100,
+                "type": "number"
+              },
+              "maxItems": 16,
+              "title": "Radii",
+              "type": "array"
+            },
+            "shape": {
+              "description": "blocks and block_ball fill cells of a grid and count in cells, all others in metres. box and ball need at and size; tube, horn, crystal, leaf and eye need path and radii. An eye sits on the first point and looks towards the second.",
+              "enum": [
+                "blocks",
+                "block_ball",
+                "box",
+                "ball",
+                "tube",
+                "horn",
+                "crystal",
+                "leaf",
+                "eye"
+              ],
+              "title": "Shape",
+              "type": "string"
+            },
+            "size": {
+              "description": "Width, depth and height.",
+              "items": {
+                "maximum": 500,
+                "minimum": -500,
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "title": "Size",
+              "type": "array"
+            },
+            "square": {
+              "default": 2.0,
+              "description": "block_ball: 2 is round, 4 is a pillow.",
+              "maximum": 8,
+              "minimum": 2,
+              "title": "Square",
+              "type": "number"
+            },
+            "surface": {
+              "default": "stud",
+              "description": "glow is neon. Keep it to one colour and few places.",
+              "enum": [
+                "stud",
+                "plain",
+                "metal",
+                "glow"
+              ],
+              "title": "Surface",
+              "type": "string"
+            },
+            "taper": {
+              "default": 1.0,
+              "description": "box: how wide the upper side is.",
+              "maximum": 3,
+              "minimum": 0.05,
+              "title": "Taper",
+              "type": "number"
+            }
+          },
+          "required": [
+            "shape",
+            "colors"
+          ],
+          "title": "CreatureShape",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "cell": {
+          "default": 0.08,
+          "description": "Side of a block in metres.",
+          "maximum": 20,
+          "minimum": 0.001,
+          "title": "Cell",
+          "type": "number"
+        },
+        "height": {
+          "default": 1.7,
+          "description": "How tall your pieces are together, in metres. The motions are fitted to it; it does not scale the shapes.",
+          "maximum": 200,
+          "minimum": 0.05,
+          "title": "Height",
+          "type": "number"
+        },
+        "location": {
+          "description": "Where it stands.",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Location",
+          "type": "array"
+        },
+        "motion": {
+          "default": "none",
+          "description": "Ready clips. quadruped: Idle, Walk, Happy, Strike, and Fly with wings. biped: Idle, Walk, Slam, Roar, Hurt, Defeat.",
+          "enum": [
+            "none",
+            "quadruped",
+            "biped"
+          ],
+          "title": "Motion",
+          "type": "string"
+        },
+        "name": {
+          "description": "Name of the mesh.",
+          "maxLength": 50,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "pieces": {
+          "description": "Rigid pieces on joints, all placed where they are at rest, feet at Z = 0.",
+          "items": {
+            "$ref": "#/$defs/CreaturePiece"
+          },
+          "maxItems": 60,
+          "minItems": 1,
+          "title": "Pieces",
+          "type": "array"
+        },
+        "seed": {
+          "default": 1,
+          "description": "Another draw of the tones.",
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "shade": {
+          "default": true,
+          "description": "Paints soft light from above into the colours.",
+          "title": "Shade",
+          "type": "boolean"
+        },
+        "stud": {
+          "anyOf": [
+            {
+              "maximum": 20,
+              "minimum": 0.001,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Size of a stud on the skin. Default: height / 40, or the cell.",
+          "title": "Stud"
+        },
+        "weight": {
+          "default": 1.0,
+          "description": "Above 1 moves slower and heavier.",
+          "maximum": 3,
+          "minimum": 0.4,
+          "title": "Weight",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "pieces"
+      ],
+      "title": "BuildCreatureInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "06c4d34246d03c2f2b0c7cbbc1aa2a5a0d060dc31d628e9f2321ed4a9888570e"
+  },
   "forge_build_model": {
     "annotations": {
       "destructive_hint": false,
@@ -2839,6 +3162,189 @@
     },
     "output_schema_sha256": "b802ab62baae7a37016287abaa795886586a91a380a23c54931bd342346d4a7d"
   },
+  "forge_create_block_prop": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Create a block prop"
+    },
+    "description": "Builds one of 83 map props made of studded blocks: trees, cacti, flowers, houses, a windmill, fences, gates, clouds, and floors, banks, peaks and rivers of six biomes. All blocks have one size, so everything fits together.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For Roblox maps in the look of toy bricks. For smooth low-poly props use forge_create_prop; do not mix the two in one map.\nReturns: The object with its size, triangles and materials.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "brightness": {
+          "default": 1.0,
+          "description": "1 leaves it as it is.",
+          "maximum": 2,
+          "minimum": 0.3,
+          "title": "Brightness",
+          "type": "number"
+        },
+        "height": {
+          "anyOf": [
+            {
+              "maximum": 500,
+              "minimum": 0.05,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Height in metres. Default: one block is one stud, 0.28 m, so that the studs of all props have one size.",
+          "title": "Height"
+        },
+        "hue": {
+          "default": 0.0,
+          "description": "Turns all colours, in degrees.",
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Hue",
+          "type": "number"
+        },
+        "kind": {
+          "description": "What to build. floor, bank, peaks and river tile.",
+          "enum": [
+            "umbrella_tree",
+            "embauba_tree",
+            "ipe_yellow",
+            "ipe_pink",
+            "ipe_purple",
+            "mango_tree",
+            "buriti_palm",
+            "cactus",
+            "araucaria",
+            "kapok_tree",
+            "giant_mushroom",
+            "giant_mushroom_pink",
+            "grass",
+            "grass_dry",
+            "grass_night",
+            "flower_red",
+            "flower_blue",
+            "flower_pink",
+            "flower_white",
+            "flower_glow",
+            "sunflower",
+            "mushroom",
+            "bush",
+            "bush_dry",
+            "bush_night",
+            "lily_pad",
+            "reeds",
+            "rock",
+            "rock_red",
+            "stump",
+            "fence",
+            "striped_pole",
+            "bunting",
+            "gate",
+            "gate_pink",
+            "gate_green",
+            "house_blue",
+            "house_tiled",
+            "stilt_house",
+            "chapel",
+            "windmill",
+            "windmill_blades",
+            "balloon",
+            "well",
+            "stall",
+            "stall_blue",
+            "hay",
+            "canoe",
+            "street_lamp",
+            "trophy",
+            "cloud",
+            "cloud_large",
+            "path",
+            "floor_meadow",
+            "bank_meadow",
+            "high_bank_meadow",
+            "peaks_meadow",
+            "river_meadow",
+            "floor_ipe_grove",
+            "bank_ipe_grove",
+            "high_bank_ipe_grove",
+            "peaks_ipe_grove",
+            "river_ipe_grove",
+            "floor_dryland",
+            "bank_dryland",
+            "high_bank_dryland",
+            "peaks_dryland",
+            "river_dryland",
+            "floor_wetland",
+            "bank_wetland",
+            "high_bank_wetland",
+            "peaks_wetland",
+            "river_wetland",
+            "floor_mesa",
+            "bank_mesa",
+            "high_bank_mesa",
+            "peaks_mesa",
+            "river_mesa",
+            "floor_night",
+            "bank_night",
+            "high_bank_night",
+            "peaks_night",
+            "river_night"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "location": {
+          "description": "Where it stands.",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Location",
+          "type": "array"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 50,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name of the object.",
+          "title": "Name"
+        },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Turn around the vertical axis. Keep to steps of 90.",
+          "maximum": 360,
+          "minimum": -360,
+          "title": "Rotation Deg",
+          "type": "number"
+        },
+        "saturation": {
+          "default": 1.0,
+          "description": "0 is grey.",
+          "maximum": 2,
+          "minimum": 0,
+          "title": "Saturation",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "CreateBlockPropInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "bef340a06c86ce2ba025af259298ac113ea2288a913fc0c268f5c1a806b7749c"
+  },
   "forge_create_character": {
     "annotations": {
       "destructive_hint": false,
@@ -3406,6 +3912,105 @@
       "type": "object"
     },
     "output_schema_sha256": "28d5c36d5e1c3aaacbefa5ef28b539496b86e4c6fcf6ecee761f06d260710d91"
+  },
+  "forge_create_creature": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Create a creature"
+    },
+    "description": "Builds one of 14 finished creatures in studs for Roblox: guardians, bosses, block pets, a hero and an R6 outfit. Each is one coloured mesh on a skeleton with its own clips (Idle, Walk, attacks, roars) and marks such as Windup and Hit.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For a boss, a guardian or a pet with a finished look, or to see how a good one is built before you make your own with forge_build_creature. Another hue is the same creature in another colour, not a new one.\nReturns: The mesh, its skeleton, and the clips with their marks in seconds.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "brightness": {
+          "default": 1.0,
+          "description": "1 leaves it as it is.",
+          "maximum": 2,
+          "minimum": 0.3,
+          "title": "Brightness",
+          "type": "number"
+        },
+        "height": {
+          "anyOf": [
+            {
+              "maximum": 200,
+              "minimum": 0.05,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Height in metres. Default: its size in studs x 0.28.",
+          "title": "Height"
+        },
+        "hue": {
+          "default": 0.0,
+          "description": "Turns all colours, in degrees.",
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Hue",
+          "type": "number"
+        },
+        "kind": {
+          "description": "teju_jagua: lizard with seven dog heads. boi_bumba: festival bull. root_beast: stump on eight roots. eclipse_jaguar: gold guardian on two legs. mapinguari: leaf giant with a mouth in its belly. boitata: snake of bricks. lily_dragon: cute dragon. maned_wolf, armadillo, macaw: pets made of blocks. capybara: pet with an orange. cordel_hero: hero drawn in flat tones. cowboy_outfit: six shells for an R6 body. island_caiman: a caiman that carries a village.",
+          "enum": [
+            "teju_jagua",
+            "boi_bumba",
+            "root_beast",
+            "eclipse_jaguar",
+            "mapinguari",
+            "boitata",
+            "cowboy_outfit",
+            "lily_dragon",
+            "maned_wolf",
+            "armadillo",
+            "macaw",
+            "capybara",
+            "cordel_hero",
+            "island_caiman"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "location": {
+          "description": "Where it stands.",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Location",
+          "type": "array"
+        },
+        "name": {
+          "default": "Creature",
+          "description": "Name of the mesh.",
+          "maxLength": 50,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "saturation": {
+          "default": 1.0,
+          "description": "0 is grey.",
+          "maximum": 2,
+          "minimum": 0,
+          "title": "Saturation",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "CreateCreatureInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "06c4d34246d03c2f2b0c7cbbc1aa2a5a0d060dc31d628e9f2321ed4a9888570e"
   },
   "forge_create_map": {
     "annotations": {

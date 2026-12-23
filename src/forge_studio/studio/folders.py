@@ -155,6 +155,17 @@ class Folder:
         path.chmod(mode)
         return self.read(name)
 
+    def add_bytes(self, name: str, data: bytes) -> bool:
+        """A picture, font or model beside the texts. False when exactly this file is there."""
+        path = self.at(name)
+        if path.exists():
+            if path.is_file() and path.stat().st_size == len(data) and path.read_bytes() == data:
+                return False
+            raise StudioError(f"{name} exists already.", code="FILE_EXISTS")
+        self._tell(name)
+        atomic_write_bytes(path, data)
+        return True
+
     def make_folder(self, name: str) -> None:
         self.at(name).mkdir(parents=True, exist_ok=True)
 

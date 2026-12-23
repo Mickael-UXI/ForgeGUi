@@ -26,7 +26,7 @@ log = get_logger("studio.skills")
 SHIPPED = Path(__file__).parents[1] / "skillpack"
 MAX_CHARS = 60_000
 MAX_DESCRIPTION = 1024
-MAX_FILES = 60
+MAX_FILES = 300
 MAX_PACK_BYTES = 8 * 1024 * 1024
 READABLE = frozenset(
     [
@@ -51,6 +51,7 @@ READABLE = frozenset(
         ".css",
         ".svg",
         ".xml",
+        ".sh",
     ]
 )
 _SAFE_PATH = re.compile(r"[\w][\w .()\-]*(?:/[\w][\w .()\-]*)*")
@@ -67,11 +68,18 @@ class Skill:
     own: bool  # the user's, not one that came with Forge
     files: dict[str, Path] = field(default_factory=dict)  # beside SKILL.md, by their path in it
 
-    def read(self, name: str) -> str:
+    def path(self, name: str) -> Path:
         path = self.files.get(name)
         if path is None:
-            listed = ", ".join(self.files) or "none"
+            listed = ", ".join(list(self.files)[:40]) or "none"
             raise StudioError(f"The skill has no file {name!r}.", hint=f"Its files: {listed}.")
+        return path
+
+    def is_text(self, name: str) -> bool:
+        return self.path(name).suffix.lower() in READABLE
+
+    def read(self, name: str) -> str:
+        path = self.path(name)
         if path.suffix.lower() not in READABLE or path.stat().st_size > MAX_CHARS:
             raise StudioError(f"{name} is not a text that can be read here.")
         return path.read_text(encoding="utf-8", errors="replace")

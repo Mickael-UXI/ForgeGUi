@@ -36,6 +36,9 @@ INDEX_CAP = 25  # capped lists of offending face indices
 OVERLAP_TRI_CAP = 400_000  # beyond this the overlap test is skipped (reported as unchecked)
 OVERLAP_RESOLUTION = 1024  # raster size of the overlap test (pixels per side)
 RASTER_CHUNK = 2_000_000  # pixel cells evaluated per numpy batch
+TILED_UV = "forge_tiled_uv"  # on a mesh: the map on which one tile repeats on purpose
+RASTER_PIXELS = 16_000_000  # looked at in one measurement, all triangles together
+PAIR_CAP = 5_000
 GAP_ISLAND_CAP = 400  # beyond this island count the gap test is skipped (reported as null)
 UV_EPSILON = 1e-5  # two UVs closer than this are "the same point"
 RANGE_EPSILON = 1e-4  # tolerance for the 0..1 range test
@@ -314,6 +317,15 @@ def _rasterize(
     return np.concatenate(pixels), np.concatenate(triangles)
 
 
+def _affordable(arrays: _MeshArrays, sel: Any, resolution: int, span: float) -> int:
+    """Faces that all repeat one tile cover the whole map each: then a coarser grid has to do."""
+    tri_uv = arrays.uv[arrays.tri_loops[sel]]
+    sides = (tri_uv.max(axis=1) - tri_uv.min(axis=1)).max(axis=1) / span
+    while resolution > 32 and float(((sides * resolution + 1) ** 2).sum()) > RASTER_PIXELS:
+        resolution //= 2
+    return resolution
+
+
 def _overlap(arrays: _MeshArrays, island: Any, island_count: int, usable: Any) -> dict[str, Any]:
     """Faces of *different* islands that cover the same part of the map.
 
@@ -331,7 +343,7 @@ def _overlap(arrays: _MeshArrays, island: Any, island_count: int, usable: Any) -
     pts = arrays.uv[arrays.tri_loops[sel]].reshape(-1, 2)
     lo = np.minimum(pts.min(axis=0), 0.0)
     span = float(max((np.maximum(pts.max(axis=0), 1.0) - lo).max(), 1e-9))
-    resolution = OVERLAP_RESOLUTION
+    resolution = _affordable(arrays, sel, OVERLAP_RESOLUTION, span)
     pixels, tris = _rasterize(arrays, sel, resolution, lo, span)
     hit_island = island[arrays.tri_poly[sel[tris]]]
     keys = np.unique(pixels * island_count + hit_island)
@@ -354,11 +366,11 @@ def _overlap(arrays: _MeshArrays, island: Any, island_count: int, usable: Any) -
             strict=True,
         )
     }
-    for start, size in zip(
-        starts[sizes > 2][:1000].tolist(), sizes[sizes > 2][:1000].tolist(), strict=True
-    ):
-        members = key_island[start : start + size].tolist()
-        pairs.update((a, b) for i, a in enumerate(members) for b in members[i + 1 :])
+    piles = zip(starts[sizes > 2][:1000].tolist(), sizes[sizes > 2][:1000].tolist(), strict=True)
+    for members in {tuple(key_island[start : start + size].tolist()) for start, size in piles}:
+        if len(pairs) >= PAIR_CAP:
+            break
+        pairs.update((a, b) for i, a in enumerate(members[:200]) for b in members[i + 1 : 200])
     return {
         "checked": True,
         "overlapping_faces": len(faces),
@@ -996,6 +1008,8 @@ def _generate_one(
         mesh.uv_layers.active = layer
         layer.active_render = True
 
+    if mesh.get(TILED_UV) == name:
+        del mesh[TILED_UV]
     metrics = analyze_layer(obj, name, params["texture_size"], params["margin_px"])
     _judge(ctx, obj, params, metrics, notes)
     return {"object": obj.name, "method": method, **notes, "metrics": metrics}

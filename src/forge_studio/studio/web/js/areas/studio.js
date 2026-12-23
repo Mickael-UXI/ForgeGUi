@@ -14,7 +14,9 @@ const GROUPS = { modeling: "Modelling", materials: "Materials", uv: "UV maps", a
   qc: "Quality", inspection: "Looking closely", export: "Export", project: "Project", jobs: "Long tasks", system: "System", meta: "Help for agents" };
 const MAKE = [
   ["Characters", "forge_create_character", "kind", ["name", "style", "height", "build", "head_scale", "hair", "horns", "colors", "location"]],
+  ["Creatures", "forge_create_creature", "kind", ["name", "height", "hue", "saturation", "brightness", "location"]],
   ["Ready-made things", "forge_create_prop", "kind", ["color", "height", "seed", "rotation_deg", "location"]],
+  ["Block props", "forge_create_block_prop", "kind", ["height", "hue", "saturation", "brightness", "rotation_deg", "location"]],
   ["Whole maps", "forge_create_map", "kind", ["size", "density", "seed", "name"]],
   ["Land", "forge_create_terrain", "kind", ["size", "height", "detail", "water", "seed", "name"]],
   ["Shapes", "forge_create_3d_object", "primitive", ["name", "color", "dimensions", "text", "segments", "roughness", "metallic", "smooth", "location"]],

@@ -209,19 +209,29 @@ def skill_copy_tool(shelf: SkillShelf, folder: Folder) -> ToolDefinition:
             raise NotFound(f"{skill.name} has nothing at {p.files!r}.",
                            hint=f"Its files: {', '.join(skill.files) or 'none'}.")  # fmt: skip
         into = p.into.strip("/")
-        texts = {f"{into}/{to}" if into else to: skill.read(name) for name, to in chosen.items()}
+        places = {f"{into}/{to}" if into else to: name for name, to in chosen.items()}
+        texts = {to: skill.read(name) for to, name in places.items() if skill.is_text(name)}
+        others = {
+            to: skill.path(name).read_bytes() for to, name in places.items() if to not in texts
+        }
         there = {n: folder.read(n).text for n in texts if folder.at(n).exists()}
         changed = [n for n, text in there.items() if text != texts[n]]
+        changed += [
+            n
+            for n, data in others.items()
+            if folder.at(n).exists() and folder.at(n).read_bytes() != data
+        ]
         if changed:
             raise StudioError(f"{len(changed)} file(s) exist with another content; nothing was copied.",
                               code="FILE_EXISTS", hint=", ".join(changed[:20]))  # fmt: skip
         new = [n for n in texts if n not in there]
         for name in new:
             folder.write(name, texts[name], None)
+        new += [name for name, data in others.items() if folder.add_bytes(name, data)]
         return f"Copied {len(new)} file(s) of {skill.name}.", Told(names=new)
 
     return _tool("skill_copy_files", "Copy files of a skill", "Copies ready code of a skill, such "
-                 "as a Luau kit, into the user's code folder. It never replaces a file. Use it "
+                 "as a Luau kit with its pictures, into the user's code folder. It never replaces a file. Use it "
                  "instead of writing the same text again.", SkillCopy, ADDS, copy)  # fmt: skip
 
 

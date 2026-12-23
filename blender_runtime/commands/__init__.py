@@ -6,6 +6,7 @@ from blender_runtime.commands import (  # noqa: F401
     animation,
     bake,
     characters,
+    creatures,
     export,
     inspection,
     materials,

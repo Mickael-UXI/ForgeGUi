@@ -19,6 +19,7 @@ from tests.helpers import run_of  # noqa: E402
 PACK = Path(__file__).parents[2] / "src/forge_studio/skillpack"
 # Written elsewhere, kept in their author's own form.
 GIVEN = {
+    "forgegui-mega-studio": "models",
     "animar-roblox-r6": "animation",
     "roblox-animacao-pro": "animation",
     "roblox-gui-pro": "2d",
@@ -70,7 +71,7 @@ def test_a_given_skill_is_complete(name: str) -> None:
     named = set(re.findall(r"`((?:references|scripts|assets)/[^`*]+\.\w+)`", skill.body))
     assert named and named <= set(skill.files)
     for file in skill.files:  # nothing is cut off, and an agent can read all texts
-        assert file.endswith((".jpg", ".fbx", ".rbxm")) or skill.read(file)
+        assert file.endswith((".jpg", ".png", ".ttf", ".fbx", ".rbxm")) or skill.read(file)
     texts = [skill.body, *(skill.read(f) for f in skill.files if f.endswith(".md"))]
     tools = set(re.findall(r"`(forge_[a-z0-9_]+)`", "\n".join(texts)))
     assert not tools - {t.name for t in discover_tools()}

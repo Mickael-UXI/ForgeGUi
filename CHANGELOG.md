@@ -26,6 +26,11 @@ while the version is 0.x the tool contract may still change (breaking changes ar
   from the sheath into the hand and back. `forge_export_roblox_clips` writes them for R15 characters in Roblox, with a Luau kit.
 - People from 30 ready looks (knight, ninja, pirate, robot and more) with faces, hair, clothes and gear that can be mixed, and
   12 animals with their own shape.
+- `forge_create_creature`: 14 ready creatures, guardians and pets with a skeleton, colours and their own motions;
+  `forge_build_creature`: your own from described pieces, in blocks or smooth; `forge_create_block_prop`: 83 trees, houses, floors
+  and other things of studded blocks for a whole map of six landscapes.
+- Two more skills: "Roblox: mega studio" and "Creatures and blocks".
+- The quality check no longer uses gigabytes of memory on meshes that repeat one tile over every face.
 - Four large skills for Roblox: interfaces, models, combat animation and effects, with ready Luau code, previews and references.
   Four more skills: models from parts, game screens, covers and trailers, and dividing work between several agents.
 - An agent can copy the ready code of a skill into the open folder, piece by piece as you allow it. It never replaces a file.

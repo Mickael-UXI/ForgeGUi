@@ -1,17 +1,17 @@
 # Tool profiles
 
-Forge has 83 tools. Many AI clients read the whole list on every message and choose worse from a long one, so a
+Forge has 86 tools. Many AI clients read the whole list on every message and choose worse from a long one, so a
 **profile** decides which tools a client is shown. Nothing is lost: hidden tools can still be found and run.
 
 | Profile | Tools shown | Size of the list | For |
 |---|---|---|---|
-| `core` | 25 | 43 KB | create, place, colour, check and export simple objects |
-| `scene` | 49 | 88 KB | core plus materials, props, terrain, maps, characters and arranging many objects |
-| `modeling` | 41 | 85 KB | core plus mesh editing, modifiers, booleans, UVs and snapshots |
-| `game` | 70 | 188 KB | modeling plus textures, baking, characters, animation, sound, 2D, interfaces, covers and videos |
-| `full` | 80 | 203 KB | everything (`forge_call_tool` is left out because nothing is hidden) |
+| `core` | 25 | 42 KB | create, place, colour, check and export simple objects |
+| `scene` | 50 | 95 KB | core plus materials, props, block props, terrain, maps, characters and arranging many objects |
+| `modeling` | 42 | 90 KB | core plus mesh editing, modifiers, booleans, UVs and snapshots |
+| `game` | 75 | 207 KB | modeling plus textures, baking, characters, creatures, animation, sound, 2D, interfaces, covers and videos |
+| `full` | 85 | 221 KB | everything (`forge_call_tool` is left out because nothing is hidden) |
 
-The size is the JSON of names, descriptions and input schemas, measured on 2026-12-22. How many tokens that is
+The size is the JSON of names, descriptions and input schemas, measured on 2026-12-23. How many tokens that is
 depends on the model. Output schemas, which some clients also send, add about twice as much again.
 
 ## Choosing one

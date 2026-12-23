@@ -59,6 +59,12 @@ RULES: tuple[Rule, ...] = (
     _rule("forge_create_prop", "Take a finished tree, rock, chest, house or weapon where one fits.",
           "tree trees pine palm bush rock mushroom crystal crate barrel chest fence lamp house tower "
           "bridge sword shield potion coin campfire table chair prop props village"),
+    _rule("forge_create_creature", "Take a finished guardian, boss or block pet with its own clips.",
+          "creature monster boss guardian pet dragon beast mascot"),
+    _rule("forge_build_creature", "Build your own creature from described pieces.",
+          "creature monster boss guardian pet beast mascot", optional=True),
+    _rule("forge_create_block_prop", "Take trees, houses and floors made of studded blocks.",
+          "block blocks brick bricks stud studs toy biome", optional=True),
     _rule("forge_create_3d_object", "Make each basic shape, with sizes in metres."),
     _rule("forge_transform_object", "Move, rotate and size the shapes until they fit together."),
     _rule("forge_duplicate_object", "Repeat a finished part instead of modelling it again.",

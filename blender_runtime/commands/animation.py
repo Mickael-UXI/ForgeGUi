@@ -148,6 +148,11 @@ def _lowest_foot(rig: bpy.types.Object) -> float:
 def animate_character(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
     rig = _owner(params["target"])
     kind = rig.get(KIND)
+    if kind == "creature":
+        raise InvalidParams(
+            "'%s' is a creature and brings its own clips" % params["target"],
+            {"hint": "list them with forge_list_animations, or add one with forge_set_keyframes"},
+        )
     if rig.type != "ARMATURE" or kind not in _skeletons.CLIPS:
         raise InvalidParams(
             "'%s' has no skeleton from Forge" % params["target"],

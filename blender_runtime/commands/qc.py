@@ -20,7 +20,7 @@ from blender_runtime.commands._common import round_list, update_depsgraph, world
 from blender_runtime.commands._matutil import describe_material
 from blender_runtime.commands._meshutil import mesh_objects
 from blender_runtime.commands.materials import slot_report
-from blender_runtime.commands.uv import analyze_layer, map_list
+from blender_runtime.commands.uv import TILED_UV, analyze_layer, map_list
 from blender_runtime.registry import CommandContext, CommandError, InvalidParams, S, command
 
 MAX_OBJECTS = 200  # UV analysis is the slow part; beyond this the caller should pick objects
@@ -105,7 +105,8 @@ def _uv_facts(obj: bpy.types.Object, texture_size: int, margin_px: float) -> dic
         "metrics": None,
         "error": None,
     }
-    if active is not None:
+    # A tile that repeats over all faces has no islands to keep apart.
+    if active is not None and mesh.get(TILED_UV) != active.name:
         try:
             block["metrics"] = analyze_layer(obj, active.name, texture_size, margin_px)
         except CommandError as exc:

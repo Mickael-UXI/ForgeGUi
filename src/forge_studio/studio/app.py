@@ -33,10 +33,17 @@ from forge_studio.studio.accounts.reach import (
     way_of_app,
     way_of_claude_code,
 )
+from forge_studio.studio.attachments import Attachments, files_of
 from forge_studio.studio.blender_setup import SOURCE, BlenderSetup
 from forge_studio.studio.cloud import Cloud, Place, place_of
 from forge_studio.studio.conversations import AGENT_NAMES, VENDORS, Agent, ConversationStore
-from forge_studio.studio.desk import code_tools, skill_copy_tool, skill_tool, vault_tools
+from forge_studio.studio.desk import (
+    attachment_tools,
+    code_tools,
+    skill_copy_tool,
+    skill_tool,
+    vault_tools,
+)
 from forge_studio.studio.door import DOOR_PATH, AgentDoor
 from forge_studio.studio.engines.base import Brief, Engine, Thinking
 from forge_studio.studio.engines.claude_code import ClaudeCodeEngine
@@ -130,6 +137,7 @@ class Studio:
         self.door = AgentDoor()
         self.preferences = PreferenceFile(folder / "preferences.json")
         self.conversations = ConversationStore(folder / "conversations")
+        self.files = Attachments(folder / "files")
         self.stage = Stage(app, self.hub)
         self.toolbox = Toolbox(app, settings.profile)
         self.toolbox.on_change = self.stage.changed
@@ -157,7 +165,7 @@ class Studio:
         self.runs = Runs(
             self.conversations, self.hub, self.toolbox, self.engine, lambda: self.preferences.value,
             self._scene_in_words, self.book, self._extras_in_words,
-            lambda: self.code.root if self.code else None, max_steps=settings.max_steps,
+            lambda: self.code.root if self.code else None, self.files, max_steps=settings.max_steps,
             max_tokens=settings.max_tokens_per_run,
         )  # fmt: skip
         self.versions = Versions(
@@ -468,6 +476,9 @@ class Studio:
     def _own_tools(self) -> list[ToolDefinition]:
         chosen = self.preferences.value
         tools = [skill_tool(self.skills)] if self.skills.active() else []
+        run = self.runs.current
+        if run is not None and any(files_of(m) for m in run.conversation.messages):
+            tools += attachment_tools(self.app, self.files, run.conversation.id)
         if self.keys["chatgpt"].source():
             tools.append(paint_tool(self.keys["chatgpt"], self.chatgpt.endpoints.api))
         if self.vault is not None and chosen.vault.agents:
@@ -615,5 +626,6 @@ class Studio:
             raise StudioError("The agents are still working here.", hint="Stop them first.")
         self.toolbox.forget_images(self.conversations.get(id_))
         self.conversations.delete(id_)
+        self.files.forget(id_)
         self.versions.forget(id_)
         self.hub.publish("conversation_deleted", id=id_)

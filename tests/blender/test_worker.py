@@ -79,7 +79,7 @@ REVIEWED_COMMANDS = {
     "modeling.separate", "modeling.set_pivot", "modeling.shading",
     "modeling.transform_objects",
     "qc.collect",
-    "render.preview", "video.edit", "video.shot",
+    "import.model", "render.preview", "video.edit", "video.look", "video.shot",
     "scene.info", "scene.open_blend", "scene.reset", "scene.save_blend",
     "uv.generate", "uv.inspect", "uv.manage",
 }  # fmt: skip

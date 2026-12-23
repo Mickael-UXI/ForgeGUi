@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
 from forge_studio.studio.reasoning import Level, Levels, Price
-from forge_studio.studio.turn import Turn
+from forge_studio.studio.turn import Image, Turn
 from forge_studio.tools.registry import ToolDefinition
 
 
@@ -19,6 +19,7 @@ class Brief:
     tools: list[ToolDefinition]
     model: str | None = None  # None: the account's default
     level: Level = "medium"  # how hard to think, for models that can be told
+    pictures: list[Image] = field(default_factory=list)  # that the user attached
 
 
 @dataclass(frozen=True)

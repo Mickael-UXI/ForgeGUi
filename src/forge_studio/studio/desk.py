@@ -7,20 +7,32 @@ Adding asks nothing; rewriting something that exists asks the user first, like e
 from __future__ import annotations
 
 import asyncio
+import tempfile
 from collections.abc import Awaitable, Callable
-from typing import Annotated, Any, TypeVar
+from pathlib import Path
+from typing import TYPE_CHECKING, Annotated, Any, TypeVar
 
 from pydantic import BaseModel, Field, StringConstraints
 
 from forge_studio.errors import NotFound, StudioError
-from forge_studio.models.common import ToolInput, ToolOutput
+from forge_studio.media import draw
+from forge_studio.models.common import Artifact, ToolInput, ToolOutput
+from forge_studio.models.media import Kind
+from forge_studio.roblox_files import scripts
+from forge_studio.security.paths import sha256_file
+from forge_studio.services import film_making
+from forge_studio.studio.attachments import Attachments, loudness, whole_png
 from forge_studio.studio.folders import Folder
 from forge_studio.studio.skills import Skill, SkillShelf
 from forge_studio.studio.vault import NOTE, Vault
 from forge_studio.tools.registry import ToolCallContext, ToolDefinition, ToolHints
 
+if TYPE_CHECKING:
+    from forge_studio.context import AppContext
+
 MAX_SHOWN_CHARS = 40_000
 MAX_LISTED = 400
+MOMENTS = 12  # of a video, for an agent
 READS = ToolHints(read_only=True, idempotent=True)
 ADDS = ToolHints()
 CHANGES = ToolHints(destructive=True)
@@ -95,6 +107,113 @@ def _tool(
     return ToolDefinition(
         name=name, title=title, group="studio", description=about, input_model=model,
         data_model=Told, handler=typed, hints=hints,
+    )  # fmt: skip
+
+
+class AttachedFile(ToolInput):
+    file: str = Field(max_length=700, description="Its name, as the conversation says it.")
+
+
+class LookAttached(AttachedFile):
+    inside: str = Field("", max_length=1000, description="Of a Roblox file: the path of a script, "
+                        "to read its code.")  # fmt: skip
+    start: float = Field(0, ge=0, description="Where to begin: a character of a text, a second of "
+                         "a video.")  # fmt: skip
+    end: float | None = Field(None, gt=0, description="Of a video: the last second to look at, to "
+                              "see a short moment in more steps.")  # fmt: skip
+
+
+class UseAttached(AttachedFile):
+    name: str | None = Field(None, max_length=60, description="Its name in the project.")
+
+
+def attachment_tools(
+    app: AppContext, files: Attachments, conversation: str
+) -> list[ToolDefinition]:
+    """For the files that the user put into this conversation."""
+
+    async def look(_app: Any, p: LookAttached, _ctx: ToolCallContext) -> ToolOutput[Told]:
+        part = (await asyncio.to_thread(files.parts, conversation, [p.file]))[0]
+        path, start = files.path(conversation, p.file), int(p.start)
+        if part.sort == "picture":
+            seen = await asyncio.to_thread(files.view, conversation, p.file)
+            size = f"{part.facts['width']:g} x {part.facts['height']:g} pixels"
+            return ToolOutput(summary=f"{p.file}, {size}.", data=Told(), artifacts=[_shown(seen)])
+        if part.sort == "video":
+            seen = files.view_path(conversation, p.file, f"{p.start} {p.end}")
+            with tempfile.TemporaryDirectory(prefix=".film-", dir=seen.parent) as folder:
+                film, stills = await app.video.look(path, Path(folder), MOMENTS, p.start, p.end)
+                await asyncio.to_thread(
+                    lambda: seen.write_bytes(draw.png(film_making.sheet(stills)))
+                )
+            return ToolOutput(
+                summary=f"{len(stills)} moments of {p.file}, from left to right with their seconds. It lasts "
+                f"{film['seconds']:g} s, {film['width']} x {film['height']}, {film['fps']:g} pictures a second.",
+                data=Told(), artifacts=[_shown(seen)],
+            )  # fmt: skip
+        if part.sort == "sound":
+            return ToolOutput(summary=f"{p.file} cannot be heard here, only measured.",
+                              data=Told(text=" ".join(await asyncio.to_thread(loudness, path))))  # fmt: skip
+        if part.sort == "model":
+            return ToolOutput(summary=f"{p.file} is a 3D model. forge_import_model with path "
+                              f"{str(path)!r} brings it into the scene.", data=Told())  # fmt: skip
+        if part.sort == "other":
+            raise StudioError(f"{p.file} is not a kind of file that can be read here.",
+                              hint=f"Only its size is known: {part.size:,} bytes.")  # fmt: skip
+        names: list[str] = []
+        if part.sort == "roblox":
+            codes = scripts(await asyncio.to_thread(files.roblox, conversation, p.file))
+            names = list(codes)[:MAX_LISTED]
+            if p.inside and p.inside not in codes:
+                raise NotFound(f"There is no script {p.inside!r}.",
+                               hint=f"Its scripts: {', '.join(names[:40]) or 'none'}.")  # fmt: skip
+        text = codes[p.inside] if p.inside and part.sort == "roblox" else (
+            await asyncio.to_thread(files.text, conversation, p.file))  # fmt: skip
+        return ToolOutput(summary=f"Read {p.inside or p.file}.",
+                          data=Told(text=_cut(text[start:]), names=names))  # fmt: skip
+
+    async def use(_app: Any, p: UseAttached, _ctx: ToolCallContext) -> ToolOutput[Told]:
+        part = (await asyncio.to_thread(files.parts, conversation, [p.file]))[0]
+        path = files.path(conversation, p.file)
+        kinds: dict[str, Kind] = {".wav": "sound", ".mp4": "video"}
+        kind = "picture" if part.sort == "picture" else kinds.get(path.suffix.lower())
+        if kind is None or part.sort not in ("picture", "sound", "video"):
+            raise StudioError("Only pictures, WAV sounds and MP4 videos go into the project's media.",
+                              hint="A model comes in with forge_import_model.")  # fmt: skip
+        if kind == "picture":
+            data = await asyncio.to_thread(whole_png, path)
+        else:
+            data = await asyncio.to_thread(path.read_bytes)
+        info = {"from": p.file, **part.facts}
+        made, _, warnings = await app.media.keep(kind, p.name or Path(p.file).stem, data, info)
+        return ToolOutput(summary=f"{p.file} is now the {kind} '{made.name}' of the project, at {made.path}.",
+                          data=Told(names=[made.name]), warnings=warnings)  # fmt: skip
+
+    return [
+        _asked("attached_look", "Look at an attached file", "Shows a file that the user attached: a "
+               "picture, moments of a video, the text of a file, the tree and the scripts of a "
+               "Roblox file. The newest files are shown to you already; use this for older ones, "
+               "for longer texts and for videos.", LookAttached, READS, look),
+        _asked("attached_use", "Take an attached file into the project", "Copies an attached "
+               "picture, WAV sound or MP4 video into the project's media, where the tools for "
+               "materials, thumbnails, screens and films find it by its name.", UseAttached, ADDS,
+               use, group="media"),
+    ]  # fmt: skip
+
+
+def _shown(path: Path) -> Artifact:
+    return Artifact(path=str(path), kind="attached_png", size_bytes=path.stat().st_size,
+                    sha256=sha256_file(path))  # fmt: skip
+
+
+def _asked(
+    name: str, title: str, about: str, model: type[ToolInput], hints: ToolHints,
+    handler: Callable[[Any, Any, ToolCallContext], Awaitable[ToolOutput[Any]]],
+    group: str = "studio",
+) -> ToolDefinition:  # fmt: skip
+    return ToolDefinition(
+        name=name, title=title, group=group, description=about, input_model=model,
+        data_model=Told, handler=handler, hints=hints,
     )  # fmt: skip
 
 

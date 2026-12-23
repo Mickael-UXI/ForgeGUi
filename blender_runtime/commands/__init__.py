@@ -8,6 +8,7 @@ from blender_runtime.commands import (  # noqa: F401
     characters,
     creatures,
     export,
+    importing,
     inspection,
     materials,
     matgraph,

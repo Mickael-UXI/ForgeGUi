@@ -45,7 +45,7 @@ not appear in the server's output.
 
 ## Untrusted input
 
-Object names, text, asset metadata and (later) imported files and AI output are treated as data,
+Object names, text, asset metadata, imported and attached files and AI output are treated as data,
 never as instructions or code. File formats are checked by magic bytes before being accepted or
 registered (`export/magic.py`), and by default (`verify=true`) every export is re-imported and compared before it is reported
 as verified.
@@ -53,7 +53,7 @@ as verified.
 ## Known limits and non-goals
 
 - **No sandbox for Blender itself.** A malicious `.blend` could exploit a Blender vulnerability;
-  there is no importer for external files yet, and `--disable-autoexec` blocks embedded scripts, but
+  `forge_import_model` reads files from outside, and `--disable-autoexec` blocks embedded scripts, but
   Blender is a large native program. Run the server as an unprivileged user, ideally in a container.
 - The worker's `fsguard` is a software check, not an OS sandbox (no seccomp/AppArmor).
 - Anyone who can reach an exposed HTTP endpoint or gateway **with a token** can use every tool. For other

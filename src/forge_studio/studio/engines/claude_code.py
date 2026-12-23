@@ -8,6 +8,7 @@ Flags and messages: code.claude.com/docs/en/headless and version 2.1.355 of the 
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import json
 import re
@@ -79,7 +80,7 @@ class ClaudeCodeEngine:
                     "CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS": "0",
                     "CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT": "0",
                 }
-                await self._talk(command, environment, brief.prompt, turn)
+                await self._talk(command, environment, _asked(brief), turn)
         finally:
             close()
 
@@ -101,6 +102,8 @@ class ClaudeCodeEngine:
             "--mcp-config", str(servers), "--strict-mcp-config",
             "--tools", "", "--allowedTools", f"mcp__{SERVER}",
         ]  # fmt: skip
+        if brief.pictures:
+            command += ["--input-format", "stream-json"]
         effort = nearest(ALL, brief.level)
         if effort is not None:
             command += ["--effort", effort[1]]
@@ -116,7 +119,7 @@ class ClaudeCodeEngine:
         return command
 
     async def _talk(
-        self, command: list[str], environment: dict[str, str], prompt: str, turn: Turn
+        self, command: list[str], environment: dict[str, str], asked: bytes, turn: Turn
     ) -> None:
         try:
             with outside_program():
@@ -135,7 +138,7 @@ class ClaudeCodeEngine:
         reader = _Reader(turn)
         try:
             with contextlib.suppress(BrokenPipeError, ConnectionResetError):
-                process.stdin.write(prompt.encode())
+                process.stdin.write(asked)
                 await process.stdin.drain()
             process.stdin.close()
             async for line in process.stdout:
@@ -145,6 +148,20 @@ class ClaudeCodeEngine:
             await _stop(process)
             said = await errors
         reader.finish(process.returncode, said)
+
+
+def _asked(brief: Brief) -> bytes:
+    """The prompt as it is, or one line of JSON when pictures go with it."""
+    if not brief.pictures:
+        return brief.prompt.encode()
+    content: list[dict[str, Any]] = [
+        {"type": "image", "source": {"type": "base64", "media_type": picture.mime,
+                                     "data": base64.b64encode(picture.data).decode()}}
+        for picture in brief.pictures
+    ]  # fmt: skip
+    content.append({"type": "text", "text": brief.prompt})
+    line = {"type": "user", "message": {"role": "user", "content": content}}
+    return json.dumps(line).encode() + b"\n"
 
 
 class _Reader:

@@ -7,6 +7,7 @@ its own eyes, and when the user's own check command, if there is one, has passed
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from forge_studio.errors import StudioError
@@ -142,7 +143,9 @@ async def confirm(
     await go_on(runs, conversation, None)
 
 
-async def go_on(runs: Runs, conversation: Conversation, answer: str | None) -> None:
+async def go_on(
+    runs: Runs, conversation: Conversation, answer: str | None, files: Sequence[str] = ()
+) -> None:
     """Begin, or go on where it stopped, also after the app was closed."""
     goal = _goal_of(runs, conversation)
     if not goal.criteria:
@@ -151,11 +154,12 @@ async def go_on(runs: Runs, conversation: Conversation, answer: str | None) -> N
         raise StudioError("This goal is reached.", hint="Write a new message for the next one.")
     if goal.used >= goal.max_tokens or len(goal.rounds) >= goal.max_rounds:
         raise StudioError("The limit of this goal is used up.", hint="Raise it first.")
-    if goal.status == "question" and not (answer or "").strip():
+    if goal.status == "question" and not (answer or "").strip() and not files:
         raise StudioError("Answer the question first.")
+    parts = await runs.said(conversation, answer or "", files)
     run = await runs.begin(conversation, goal.to, "goal", goal.max_tokens - goal.used)
-    if answer and answer.strip():
-        message = Message(author="you", to=goal.to, parts=[TextPart(text=answer.strip())])
+    if parts:
+        message = Message(author="you", to=goal.to, parts=parts)
         conversation.messages.append(message)
         runs.publish(run, message)
     goal.status, goal.question, goal.reason = "working", None, None

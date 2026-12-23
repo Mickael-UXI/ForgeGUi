@@ -9020,6 +9020,90 @@
     },
     "output_schema_sha256": "d594b2479ab8212a1ccc0a18b478056c277078750b8e3166141754dc3d42c4aa"
   },
+  "forge_import_model": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Import a model"
+    },
+    "description": "Brings a glb, gltf, fbx, obj, stl, ply or blend file into the scene, with its materials, pictures, skeletons and clips. Cameras and lights stay out, scripts in the file never run, and the pictures are packed into the project.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: When the user attached a model or names a file, to change it, check it, take it as a measure or export it in another format. Look at size_m first: many files are in centimetres; then import again with height.\nReturns: Meshes, skeletons, clips, triangles, materials and the size in metres.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.001,
+              "maximum": 10000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Make the whole model this tall, in metres. Leave it out to keep the size of the file.",
+          "title": "Height"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where the middle of its underside stands. Leave it out to keep the place that the file says.",
+          "title": "Location"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 50,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name for the whole model. Several loose objects get an empty of this name as their parent.",
+          "title": "Name"
+        },
+        "path": {
+          "description": "Full path of a glb, gltf, fbx, obj, stl, ply or blend file. Files that the user attached say theirs.",
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "ImportModelInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "3c6a0a103daffb7b33ba3ce4e5556c20d29cc69b450c92bdbc914d139f2c9974"
+  },
   "forge_inspect_asset": {
     "annotations": {
       "idempotent_hint": true,

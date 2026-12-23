@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable, Coroutine
+from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -14,6 +14,7 @@ from forge_studio.errors import ForgeError, StudioError
 from forge_studio.ids import new_ulid
 from forge_studio.logging_setup import get_logger
 from forge_studio.studio import crew, goals, ultra
+from forge_studio.studio.attachments import Attachments
 from forge_studio.studio.conversations import (
     AGENT_NAMES,
     VENDORS,
@@ -21,6 +22,7 @@ from forge_studio.studio.conversations import (
     Conversation,
     ConversationStore,
     Message,
+    Part,
     Problem,
     Role,
     Task,
@@ -83,6 +85,7 @@ class Runs:
         book: LimitBook,
         extras: Callable[[], tuple[str, str]],
         code_folder: Callable[[], Path | None],
+        files: Attachments,
         *,
         max_steps: int,
         max_tokens: int,
@@ -96,6 +99,7 @@ class Runs:
         self._book = book
         self._extras = extras  # the skills, and what is open beside the scene
         self.code_folder = code_folder
+        self._files = files
         self._max_steps = max_steps
         self._max_tokens = max_tokens
         self.current: Run | None = None
@@ -110,18 +114,17 @@ class Runs:
         }  # fmt: skip
 
     async def start(
-        self, conversation: Conversation, text: str, to: To, mode: Mode = "talk"
-    ) -> Message:
-        text = text.strip()
-        if not text:
+        self, conversation: Conversation, text: str, to: To, mode: Mode = "talk",
+        files: Sequence[str] = (),
+    ) -> Message:  # fmt: skip
+        parts = await self.said(conversation, text, files)
+        if not parts:
             raise StudioError("Write a message first.")
-        if len(text) > MAX_MESSAGE_CHARS:
-            raise StudioError(f"A message can have {MAX_MESSAGE_CHARS:,} characters at most.")
         run = await self.begin(conversation, to, mode)
-        message = Message(author="you", to=to, parts=[TextPart(text=text)])
+        message = Message(author="you", to=to, parts=parts)
         conversation.messages.append(message)
         if not conversation.title:
-            conversation.title = title_from(text)
+            conversation.title = title_from(text.strip() or files[0])
         self._store.save(conversation)
         self.publish(run, message)
         self._hub.publish("conversation", **conversation.head())
@@ -133,6 +136,14 @@ class Runs:
             work = self.talk(run)
         self.go(run, work)
         return message
+
+    async def said(self, conversation: Conversation, text: str, files: Sequence[str]) -> list[Part]:
+        """What the user wrote and attached, as the parts of a message."""
+        text = text.strip()
+        if len(text) > MAX_MESSAGE_CHARS:
+            raise StudioError(f"A message can have {MAX_MESSAGE_CHARS:,} characters at most.")
+        attached = await asyncio.to_thread(self._files.parts, conversation.id, files)
+        return [*([TextPart(text=text)] if text else []), *attached]
 
     async def retry(self, conversation: Conversation, message: str, agent: Agent) -> None:
         """Ask again after a turn that failed: the same agent, or another one that the user chose.
@@ -251,12 +262,14 @@ class Runs:
         other = next((a for a in AGENT_NAMES if a in others), None)
         amount = "all" if agent in VENDORS else run.preferences.provider(agent).tools
         tools = self._toolbox.tools_for(role, amount)
+        given = await asyncio.to_thread(self._files.given, run.conversation)
         brief = Brief(
             instructions=crew.instructions(agent, role, other, *self._extras()),
-            prompt=crew.prompt(run.conversation, agent, role, self._scene(), order),
+            prompt=crew.prompt(run.conversation, agent, role, self._scene(), order, given.text),
             tools=tools,
             model=run.preferences.model_of(agent),
             level=run.preferences.level,
+            pictures=given.pictures,
         )
         message = Message(
             author=agent, role=role, round=number, status="working", task=task and task.title

@@ -69,6 +69,7 @@ class Vendor:
         self.fails_with: tuple[int, dict[str, Any]] | None = None
         self.stream_failure: str | None = None
         self.strict = False  # refuses fields that it does not know
+        self.blind = False  # refuses every picture
         self.revoked: list[str] = []
         self.valid_access: set[str] = set()
         self._codes: dict[str, dict[str, str]] = {}
@@ -255,6 +256,8 @@ class Vendor:
         self.requests.append(("chat", body, dict(request.headers)))
         if self.fails_with:
             return JSONResponse(self.fails_with[1], self.fails_with[0])
+        if self.blind and "image_url" in json.dumps(body["messages"]):
+            return JSONResponse({"error": {"message": "image input is not supported"}}, 400)
         if self.strict and "stream_options" in body:
             return JSONResponse({"error": {"message": "stream_options: unknown field"}}, 400)
         done = sum(1 for m in body["messages"] if m["role"] == "tool")

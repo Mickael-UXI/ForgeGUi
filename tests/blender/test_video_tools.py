@@ -12,6 +12,7 @@ import pytest
 import pytest_asyncio
 
 from forge_studio.context import AppContext
+from forge_studio.errors import ForgeError
 from forge_studio.media import draw
 from forge_studio.models.video import RenderVideoInput
 from tests.conftest import LAUNCHERS, make_settings
@@ -133,3 +134,33 @@ async def test_a_shot_can_be_cancelled(app: AppContext) -> None:
         await asyncio.sleep(0.05)
     assert app.jobs.get(record.id).state.value == "cancelled" and left_over(app) == []
     assert (await call(app, "forge_render_video", name="after", **SMALL)).ok
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_moments_of_a_film_from_outside(app: AppContext) -> None:
+    colors = ["#FF0000", "#00FF00", "#0000FF"]
+    cards = [{"card": {"title": ".", "color": c, "second_color": c}, "seconds": 1} for c in colors]
+    made = await call(app, "forge_edit_video", name="colours", scenes=cards, quality="draft")
+    assert made.ok, made.error
+    before = await call(app, "forge_inspect_scene")
+    folder = app.home / "looks"
+    folder.mkdir(exist_ok=True)
+    facts, stills = await app.video.look(Path(made.data.file.path), folder, 7)
+    assert facts["seconds"] == pytest.approx(3, abs=0.1)
+    assert [s for s, _ in stills] == pytest.approx([i / 2 for i in range(7)], abs=0.06)
+    seen = [int(np.argmax(pixels[..., :3].mean(axis=(0, 1)))) for _, pixels in stills]
+    assert (seen[0], seen[-1]) == (0, 2)
+    assert seen == sorted(seen)
+    assert set(seen) == {0, 1, 2}
+    _, close = await app.video.look(Path(made.data.file.path), folder, 3, start=1.2, end=1.8)
+    assert [s for s, _ in close] == pytest.approx([1.2, 1.5, 1.8], abs=0.06)
+    assert {int(np.argmax(p[..., :3].mean(axis=(0, 1)))) for _, p in close} == {1}
+    assert (await call(app, "forge_inspect_scene")).data == before.data  # the scene is as it was
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_a_broken_film_is_refused(app: AppContext) -> None:
+    broken = app.home / "broken.mp4"
+    broken.write_bytes(b"\0\0\0\x18ftypmp42" + b"\0" * 400)
+    with pytest.raises(ForgeError):
+        await app.video.look(broken, app.home, 3)

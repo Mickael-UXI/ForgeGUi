@@ -68,7 +68,7 @@ class AppContext:
         self.snapshots = SnapshotService(settings.projects, self.backend, self.projects, self.store)
         self.modeling = ModelingService(self.backend, self.projects, self.snapshots, self.limits)
         self.uv = UVService(self.backend, self.modeling)
-        self.creation = CreationService(self.modeling, self.limits)
+        self.creation = CreationService(self.modeling, self.limits, self.policy)
         self.media = MediaService(self.projects)
         self.materials = MaterialService(
             self.backend,

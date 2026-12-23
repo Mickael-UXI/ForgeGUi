@@ -192,6 +192,19 @@ kbd { padding: 1px 5px; border: 1px solid var(--edge-up); border-radius: 4px; fo
 .message.you { width: fit-content; max-width: min(600px, 86%); margin-right: max(0px, calc((100% - 760px) / 2)); padding: 9px 14px; border: 1px solid var(--edge);
   border-radius: 14px 14px 4px 14px; background: var(--lift); overflow-wrap: anywhere; white-space: pre-wrap; }
 .message.you + .message { margin-top: var(--s4); }
+.tiles { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; white-space: normal; }
+.message.you > .tiles:not(:first-child) { margin-top: 9px; }
+.message.you:has(.tiles) { padding-bottom: 12px; }
+.tile { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 260px; min-height: 52px; padding: 6px 14px 6px 12px; border: 1px solid var(--edge); border-radius: 10px; background: var(--pane); text-align: left; }
+.tile:hover { border-color: var(--edge-up); background: var(--lift-up); }
+.tile .icon { width: 20px; height: 20px; flex: none; }
+.tile span { min-width: 0; }
+.tile b, .tile small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile b { font-weight: 540; }
+.tile small { font-size: 12.5px; color: var(--ash); }
+.tile.shot { width: 172px; height: 129px; padding: 0; overflow: hidden; }
+.tile.shot img { width: 100%; height: 100%; object-fit: cover; }
+.tile.shot:only-child { width: 260px; height: 195px; }
 .who { display: flex; align-items: center; gap: var(--s2); margin-bottom: 4px; }
 .who canvas { width: 20px; height: 22px; image-rendering: pixelated; }
 .who b { font-weight: 640; font-stretch: 106%; color: var(--other); }
@@ -364,6 +377,19 @@ kbd { padding: 1px 5px; border: 1px solid var(--edge-up); border-radius: 4px; fo
 .box textarea { position: relative; display: block; width: 100%; height: 26px; max-height: 240px; margin: 0; padding: 14px 16px 0; box-sizing: content-box; width: calc(100% - 32px);
   border: 0; outline: 0; resize: none; background: none; line-height: 24px; }
 .talk.empty .box textarea { min-height: 44px; }
+.attached { position: relative; display: flex; flex-wrap: wrap; gap: 6px; max-height: 146px; margin: 0; padding: 10px 10px 0; list-style: none; overflow-y: auto; }
+.attached:empty { display: none; }
+.attached li { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 250px; height: 40px; padding: 0 6px; border: 1px solid var(--edge); border-radius: 10px; background: var(--lift); font-size: 13.5px; }
+.attached :is(img, .icon) { flex: none; }
+.attached img { width: 28px; height: 28px; border-radius: 6px; object-fit: cover; }
+.attached span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attached small { flex: none; color: var(--ash); font-variant-numeric: tabular-nums; }
+.dropzone { position: absolute; inset: 12px; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 6px; border: 2px dashed var(--accent); border-radius: 18px;
+  background: color-mix(in srgb, var(--pane) 90%, transparent); pointer-events: none; }
+.dropzone[hidden] { display: none; }
+.dropzone .icon { width: 30px; height: 30px; }
+.dropzone b { font-size: 18px; font-weight: 640; }
+.dropzone span { color: var(--ash); }
 .bar-row { position: relative; display: flex; align-items: center; gap: 2px; padding: 8px; min-width: 0; }
 .bar-row > * { flex-shrink: 0; }
 .bar-row > .push { flex: 1; }
@@ -477,6 +503,15 @@ dialog { width: min(880px, calc(100vw - 32px)); max-height: calc(100vh - 32px); 
 dialog.small { width: min(460px, calc(100vw - 32px)); }
 dialog.picture-view { width: min(86vh, calc(100vw - 32px)); }
 dialog.picture-view img { display: block; width: 100%; }
+dialog.file-dialog { width: min(860px, calc(100vw - 32px)); }
+.file-view { display: grid; place-items: center; min-height: 120px; padding: var(--s3); background: var(--void); }
+.file-view :is(img, video) { display: block; max-width: 100%; max-height: 62vh; border-radius: 8px; }
+.file-view audio { width: 100%; }
+.file-view > p { max-width: 56ch; text-align: center; color: var(--ash); }
+.file-view pre { justify-self: stretch; max-height: 62vh; margin: 0; overflow: auto; font: 12.5px/1.55 var(--mono); }
+.file-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border-top: 1px solid var(--edge); }
+.file-foot p { flex: 1 1 260px; min-width: 0; font-size: 13.5px; }
+.file-foot .where { overflow-wrap: anywhere; font-size: 12.5px; }
 dialog::backdrop { background: rgb(var(--shade) / .6); }
 .dialog-top { display: flex; align-items: center; justify-content: space-between; padding: var(--s4) var(--s4) 0 var(--s5); }
 .dialog-top h2 { font-size: 21px; line-height: 1.2; font-weight: 660; font-stretch: 108%; }

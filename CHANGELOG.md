@@ -6,6 +6,12 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 ## [Unreleased]
 
 ### Added
+- Files in a conversation: choose, drop or paste pictures, videos, sounds, texts, 3D and Roblox files or a whole folder. The agents see
+  the pictures and moments of a video, read texts and the scripts inside Roblox files, and take files into the project. A click shows
+  a file, its folder, or opens it with its own program ([what is read](docs/studio.md#give-them-files)).
+- `forge_import_model` brings GLB, glTF, FBX, OBJ, STL, PLY and `.blend` files into the scene, with a height in metres if you want one.
+- A skill for files that the user gives: "Attached files".
+- Models from other providers see the previews too, when they take pictures.
 - Sign-in with Discord for apps that are built with a Supabase project ([how](docs/cloud.md)): the app opens only after it,
   shows name and picture, joins the Discord server with a role, and works for five days without internet.
 - The accounts page shows each connection step by step and, when it fails, what is in the way: the proxy or address in use,

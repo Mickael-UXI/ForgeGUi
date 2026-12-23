@@ -54,7 +54,20 @@ class ActionPart(BaseModel):
     ms: int | None = None  # how long it took, without the wait for the user
 
 
-Part = Annotated[TextPart | ActionPart, Field(discriminator="kind")]
+Sort = Literal["picture", "video", "sound", "text", "model", "roblox", "other"]
+
+
+class FilePart(BaseModel):
+    """A file that the user attached. The conversation has a copy of it."""
+
+    kind: Literal["file"] = "file"
+    name: str  # its path in the conversation's folder, with / between the parts
+    sort: Sort
+    size: int
+    facts: dict[str, float] = Field(default_factory=dict)  # width, height, seconds, lines
+
+
+Part = Annotated[TextPart | ActionPart | FilePart, Field(discriminator="kind")]
 
 
 class Usage(BaseModel):

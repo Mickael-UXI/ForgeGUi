@@ -15,7 +15,7 @@
 # ---
 # name: test_text_layout_snapshot[tools list -c modeling]
   '''
-  15 tools
+  16 tools
   +------------------------------------------------------------------------------------------------+
   | Tool                    | Category | Risk        | Blender | What it does                      |
   |-------------------------+----------+-------------+---------+-----------------------------------|
@@ -28,6 +28,7 @@
   | forge_delete_object     | modeling | destructive | yes     | Delete objects                    |
   | forge_duplicate_object  | modeling | write       | yes     | Duplicate objects                 |
   | forge_edit_mesh         | modeling | destructive | yes     | Edit mesh faces                   |
+  | forge_import_model      | modeling | write       | yes     | Import a model                    |
   | forge_join_objects      | modeling | destructive | yes     | Join objects                      |
   | forge_separate_objects  | modeling | destructive | yes     | Separate objects                  |
   | forge_set_pivot         | modeling | destructive | yes     | Set pivot (origin)                |

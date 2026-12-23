@@ -8,6 +8,7 @@ import functools
 import hmac
 import html
 import json
+import os
 import re
 import secrets
 import subprocess
@@ -59,6 +60,7 @@ from forge_studio.studio import goals
 from forge_studio.studio.accounts.chatgpt import CALLBACK_PATH
 from forge_studio.studio.accounts.keys import ApiKey
 from forge_studio.studio.app import Studio
+from forge_studio.studio.attachments import OPENABLE
 from forge_studio.studio.cloud import CALLBACK_PATH as DISCORD_CALLBACK
 from forge_studio.studio.conversations import AGENT_NAMES, Agent, Conversation, FixReason
 from forge_studio.studio.door import DOOR_PATH
@@ -88,6 +90,14 @@ CONTENT_POLICY = (
 )
 
 
+MOST_SHOWN_TEXT = 200_000
+PLAYED = {
+    ".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/mp4", ".webm": "video/webm",
+    ".mkv": "video/webm", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".ogg": "audio/ogg",
+    ".flac": "audio/flac", ".m4a": "audio/mp4",
+}  # fmt: skip
+
+
 # --- what the page may send ---------------------------------------------------------------------
 
 
@@ -99,6 +109,12 @@ class SendBody(_Body):
     text: str
     to: To
     mode: Mode = "talk"
+    files: list[str] = Field(default_factory=list, max_length=200)
+
+
+class ShowFileBody(_Body):
+    name: str = Field(max_length=700)
+    how: Literal["folder", "program"]
 
 
 class FixBody(_Body):
@@ -126,6 +142,7 @@ class ConfirmBody(_Body):
 
 class AnswerBody(_Body):
     answer: str | None = Field(None, max_length=20_000)
+    files: list[str] = Field(default_factory=list, max_length=200)
 
 
 class TitleBody(_Body):
@@ -464,9 +481,57 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
     async def send(request: Request) -> dict[str, Any]:
         body = await _read(request, SendBody)
         conversation = studio.conversations.get(request.path_params["id"])
-        sent = await studio.runs.start(conversation, body.text, body.to, body.mode)
+        sent = await studio.runs.start(conversation, body.text, body.to, body.mode, body.files)
         studio.versions.forget(conversation.id)  # what was corrected is settled now
         return sent.model_dump()
+
+    # files that the user attached
+
+    @route("/api/conversations/{id}/files", "POST")
+    async def attach(request: Request) -> dict[str, Any]:
+        conversation = studio.conversations.get(request.path_params["id"])
+        name = request.query_params.get("name", "")
+        return (await studio.files.add(conversation.id, name, request.stream())).model_dump()
+
+    @route("/api/conversations/{id}/files/picture/{name:path}")
+    async def attached_picture(request: Request) -> Response:
+        at = request.path_params
+        path = await asyncio.to_thread(studio.files.view, at["id"], at["name"])
+        return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+    @route("/api/conversations/{id}/files/play/{name:path}")
+    async def attached_film(request: Request) -> Response:
+        at = request.path_params
+        path = studio.files.path(at["id"], at["name"])
+        type_ = PLAYED.get(path.suffix.lower())
+        if type_ is None:
+            raise NotFound("This is neither a video nor a sound.")
+        return FileResponse(path, media_type=type_, headers={"Cache-Control": "no-store"})
+
+    @route("/api/conversations/{id}/files/about/{name:path}")
+    async def about_attached(request: Request) -> dict[str, Any]:
+        """Where it is, whether a program may open it, and what it says if it is a text."""
+        at = request.path_params
+        (part,) = await asyncio.to_thread(studio.files.parts, at["id"], [at["name"]])
+        path, text = studio.files.path(at["id"], at["name"]), None
+        if part.sort in ("text", "roblox"):
+            text = await asyncio.to_thread(studio.files.text, at["id"], at["name"])
+        return {
+            "path": str(path), "opens": path.suffix.lower() in OPENABLE,
+            "text": text and text[:MOST_SHOWN_TEXT], "cut": len(text or "") > MOST_SHOWN_TEXT,
+        }  # fmt: skip
+
+    @route("/api/conversations/{id}/files/show", "POST")
+    async def show_attached(request: Request) -> None:
+        body = await _read(request, ShowFileBody)
+        path = studio.files.path(request.path_params["id"], body.name)
+        if body.how == "folder":
+            _reveal(path)
+        elif path.suffix.lower() in OPENABLE:
+            _open(path)
+        else:
+            raise StudioError("This kind of file is not opened from here.",
+                              hint="Look at it in its folder.")  # fmt: skip
 
     @route("/api/conversations/{id}/retry", "POST")
     async def retry(request: Request) -> None:
@@ -518,7 +583,7 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
     @route("/api/conversations/{id}/goal/go-on", "POST")
     async def go_on(request: Request) -> None:
         body = await _read(request, AnswerBody)
-        await goals.go_on(studio.runs, conversation_of(request), body.answer)
+        await goals.go_on(studio.runs, conversation_of(request), body.answer, body.files)
 
     @route("/api/conversations/{id}/goal/approve", "POST")
     async def approve_goal(request: Request) -> None:
@@ -955,11 +1020,27 @@ def _reveal(path: Path) -> None:
         command = ["open", "-R", str(path)]
     else:
         command = ["xdg-open", str(path if path.is_dir() else path.parent)]
+    _started(command, "The file manager could not be opened.", path)
+
+
+def _open(path: Path) -> None:
+    """Open a file with the program that the user has for it. Only for kinds that hold no program."""
+    if sys.platform == "win32":
+        try:
+            os.startfile(path)  # noqa: S606 - a kind of file that holds no program
+        except OSError as exc:
+            raise StudioError("No program is set for this kind of file.", hint=str(path)) from exc
+        return
+    command = ["open" if sys.platform == "darwin" else "xdg-open", str(path)]
+    _started(command, "No program is set for this kind of file.", path)
+
+
+def _started(command: list[str], sorry: str, path: Path) -> None:
     try:
         with outside_program():
             subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: S603
     except OSError as exc:
-        raise StudioError("The file manager could not be opened.", hint=str(path)) from exc
+        raise StudioError(sorry, hint=str(path)) from exc
 
 
 # --- running it ---------------------------------------------------------------------------------

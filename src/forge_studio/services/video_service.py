@@ -65,6 +65,21 @@ class VideoService:
         file, artifacts, _ = await self.media.keep("video", name, data, {**result.data["video"], **info}, beside)  # fmt: skip
         return file, artifacts
 
+    # --- a film from outside -------------------------------------------------------------------
+
+    async def look(
+        self, path: Path, folder: Path, count: int, start: float = 0, end: float | None = None
+    ) -> tuple[dict[str, Any], list[tuple[float, draw.Pixels]]]:
+        """Its facts, and ``count`` moments of it with their seconds. ``folder`` is empty."""
+        stills = [folder / f"still{i}.png" for i in range(count)]
+        result = await self.backend.execute(
+            "video.look",
+            {"path": str(path), "stills": [str(p) for p in stills], "start": start, "end": end},
+            timeout_s=180,
+        )
+        seen = [(at, draw.opened(p)) for at, p in zip(result.data["seconds"], stills, strict=True)]
+        return result.data["video"], seen
+
     # --- a shot ----------------------------------------------------------------------------------
 
     async def shot(self, params: RenderVideoInput, report: ReportFn | None) -> Answer:

@@ -3,6 +3,7 @@
 import { billed, nameOf, readyOnes, tint } from "./agents.js";
 import { get, post } from "./api.js";
 import { byId, dialog, fill, h, icon, toast } from "./dom.js";
+import { tiles } from "./files.js";
 import { number, t } from "./i18n.js";
 import { markdown } from "./markdown.js";
 import { showReport } from "./report.js";
@@ -207,8 +208,9 @@ export class Chat {
 
   view(message) {
     if (message.author === "you") {
-      const words = message.parts.map((p) => p.text).join("\n");
-      return { el: h("article", { class: "message you", "aria-label": t("You") }, message.fix_of && h("b", { class: "wrong" }, icon("pen"), reasonInWords(message.reason)), words), parts: [] };
+      const words = message.parts.filter((p) => p.kind === "text").map((p) => p.text).join("\n");
+      const files = tiles(this.app, this.id, message.parts.filter((p) => p.kind === "file"));
+      return { el: h("article", { class: "message you", "aria-label": t("You") }, message.fix_of && h("b", { class: "wrong" }, icon("pen"), reasonInWords(message.reason)), words && h("span", {}, words), files), parts: [] };
     }
     const parts = message.parts.map((part) => this.part(part));
     const holder = h("div", { class: "parts" }, parts);

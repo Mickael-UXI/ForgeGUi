@@ -1,0 +1,1440 @@
+<roblox version="4">
+  <Item class="Model" referent="0">
+    <Properties>
+      <string name="Name">Castelo É</string>
+    </Properties>
+    <Item class="Part" referent="1">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>1</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="2">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>2</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="3">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>3</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="4">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>4</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="5">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>5</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="6">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>6</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="7">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>7</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="8">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>8</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="9">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>9</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="10">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>10</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="11">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>11</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="12">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>12</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="13">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>13</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="14">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>14</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="15">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>15</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="16">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>16</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="17">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>17</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="18">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>18</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="19">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>19</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="20">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>20</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="21">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>21</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="22">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>22</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="23">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>23</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="24">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>24</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="25">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>25</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="26">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>26</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="27">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>27</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="28">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>28</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="29">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>29</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="30">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>30</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="31">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>31</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="32">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>32</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="33">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>33</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="34">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>34</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="35">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>35</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="36">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>36</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="37">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>37</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="38">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>38</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="39">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>39</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="40">
+      <Properties>
+        <string name="Name">Wall</string>
+        <Vector3 name="size">
+          <X>4</X>
+          <Y>40</Y>
+          <Z>2</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+    <Item class="Folder" referent="41">
+      <Properties>
+        <string name="Name">Code</string>
+      </Properties>
+      <Item class="ModuleScript" referent="42">
+        <Properties>
+          <string name="Name">Main</string>
+          <string name="Source">-- 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+local x = 1
+return {}</string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="43">
+        <Properties>
+          <string name="Name">Main</string>
+          <string name="Source">-- 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+local x = 2
+return {}</string>
+        </Properties>
+      </Item>
+      <Item class="StringValue" referent="44">
+        <Properties>
+          <string name="Name">Note</string>
+          <string name="Value">olá</string>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="SpecialMesh" referent="45">
+      <Properties>
+        <string name="Name">SpecialMesh</string>
+        <ContentId name="MeshId">
+          <url>rbxassetid://123</url>
+        </ContentId>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>

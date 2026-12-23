@@ -31,7 +31,7 @@ CORE = (
 )  # fmt: skip
 MODELING = (
     *CORE,
-    "forge_build_model",
+    "forge_build_model", "forge_import_model",
     "forge_apply_modifier", "forge_boolean_operation", "forge_bevel_edges", "forge_subdivide",
     "forge_edit_mesh", "forge_cleanup_mesh", "forge_set_shading", "forge_set_pivot",
     "forge_apply_transforms", "forge_join_objects", "forge_separate_objects",
@@ -60,7 +60,7 @@ SCENE = (
     "forge_list_assets", "forge_inspect_asset", "forge_validate_scale",
     "forge_snapshot", "forge_list_snapshots", "forge_restore_snapshot",
     "forge_create_map", "forge_create_terrain", "forge_scatter_objects", "forge_create_prop",
-    "forge_create_block_prop",
+    "forge_create_block_prop", "forge_import_model",
     "forge_create_character", "forge_animate_character", "forge_animate_object",
     "forge_list_animations", "forge_render_video",
 )  # fmt: skip

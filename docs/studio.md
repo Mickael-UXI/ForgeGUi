@@ -77,16 +77,37 @@ in `~/.claude/settings.json` under `env`, then in the variables of the computer 
 The strip between the scene and the conversation shows the turns: straw for Claude, blue for ChatGPT, violet while it waits
 for you.
 
+## Give them files
+
+Use the **+** at the message box, drop files or a folder on the window, or paste a picture. Up to 60 files go with a message, each
+up to 200 MB, up to 2 GB in a conversation. What is in a file decides what it is, not its name.
+
+| File | What the agents get |
+|---|---|
+| Pictures (PNG, JPEG, WebP, GIF, BMP, TIFF) | The picture itself, at most 1568 pixels wide or high. A moving GIF becomes a sheet of nine moments |
+| Videos (MP4, MOV, WebM, MKV, AVI) | Length and size; nine moments on one sheet, or closer ones between two seconds |
+| Sounds (WAV, MP3, OGG, FLAC) | Length and, for WAV, how loud it is. **No agent hears it** |
+| Text and code | The text, long ones piece by piece |
+| Roblox (`.rbxm`, `.rbxl`, `.rbxmx`, `.rbxlx`) | The tree of what is inside, and every script |
+| 3D (GLB, glTF, FBX, OBJ, STL, PLY, `.blend`) | Its path; `forge_import_model` brings it into the scene |
+| Anything else, PDF included | Only its name and size |
+
+A picture goes along with the three newest messages; after that an agent asks for it again when it needs it. A model that takes no
+pictures is told so and works with the words. An agent can also take an attached picture, sound or video into the project.
+
+Choose a file in the conversation to see it, to show it in its folder, to open it with its own program (never programs and scripts)
+or to put a 3D model into the scene. The files lie in `FORGE_HOME/studio/files` and go away with the conversation.
+
 ## What agents may do
 
-- They have Forge's tools and nothing else: no shell, no files outside Forge's folders, no web.
+- They have Forge's tools and nothing else: no shell, no files outside Forge's folders and the files you attach, no web.
 - Edits that delete or rewrite something ask first. **Allow all edits** lasts for that one message.
 - A turn has a limit of tool calls and a run has a limit of tokens; **Stop** ends it at once.
 - **Undo** goes back one edit.
 
 ## What leaves your computer
 
-Your messages, the scene's details and the previews go to the accounts you chose, and only while an agent works. There is no
+Your messages, the files you attach to them, the scene's details and the previews go to the accounts you chose, and only while an agent works. There is no
 telemetry. The app also opens a connection to the services of your accounts to see whether they can be reached, and asks GitHub
 at each start whether there is a newer version (Settings, Help and updates turns that off). Keys and the ChatGPT sign-in are kept in the system's password store (Windows Credential Manager, macOS
 Keychain, Secret Service), never in a file. Conversations are stored in `FORGE_HOME/studio`.

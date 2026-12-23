@@ -9,7 +9,13 @@ from pathlib import Path
 from forge_studio.media.sounds import SOUNDS
 from forge_studio.media.uikit import LOOKS, readability
 from forge_studio.studio import server
-from forge_studio.studio.desk import code_tools, skill_copy_tool, skill_tool, vault_tools
+from forge_studio.studio.desk import (
+    attachment_tools,
+    code_tools,
+    skill_copy_tool,
+    skill_tool,
+    vault_tools,
+)
 from forge_studio.studio.providers import PROVIDERS
 
 STUDIO = Path(__file__).parents[2] / "src/forge_studio/studio"
@@ -50,6 +56,7 @@ def test_every_word_of_a_tool_form_has_a_translation() -> None:
     titles = {
         t.title
         for t in [
+            *attachment_tools(None, None, ""),
             *code_tools(None),
             *vault_tools(None),
             skill_tool(None),

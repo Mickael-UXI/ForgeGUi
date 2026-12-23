@@ -6,6 +6,7 @@ odd extras of an answer along, and gives those back when the provider wants to s
 
 from __future__ import annotations
 
+import base64
 import json
 from typing import Any
 
@@ -19,12 +20,23 @@ from forge_studio.studio.engines.base import Brief, Thinking
 from forge_studio.studio.limits import windows_in
 from forge_studio.studio.providers import Provider
 from forge_studio.studio.reasoning import Level, Price, from_efforts, nearest, other_levels
-from forge_studio.studio.turn import ToolOutcome, Turn
+from forge_studio.studio.turn import Image, ToolOutcome, Turn
 
 log = get_logger("studio.chat")
 # Thinking that some providers (DeepSeek, Kimi, OpenRouter) want back with the tool results.
 KEPT_THINKING = ("reasoning_content", "reasoning_details")
 UNSEEN_PICTURE = "\n[The user sees the picture; you cannot. Use the inspection tools instead.]"
+SHOWN_PICTURE = "\n[The picture comes in the next message.]"
+OLD_PICTURE = "\n[The picture was shown to you then.]"
+LAST_SHOWN = "What the last tools showed."
+MOST_PICTURES = 4  # in one request; Groq takes five
+# A model that cannot see refuses the whole request, each provider in its own way.
+_REFUSALS = (400, 404, 413, 415, 422, 500, 501)
+EVERYTHING, ATTACHED, NOTHING = 2, 1, 0
+# What a model takes in, by address and name, until the app is closed. Some see what the user
+# attached but no message of the user right after a tool (Mistral), and that is where pictures of
+# tools have to go, because the answer of a tool can only hold text.
+_SEES: dict[tuple[str, str], int] = {}
 
 _OPENROUTER: dict[str, Thinking] = {}  # its list of models is long and changes slowly
 
@@ -110,16 +122,30 @@ class ChatEngine:
             {"role": "system", "content": brief.instructions},
             {"role": "user", "content": brief.prompt},
         ]
+        this = (self._address, brief.model)
+        if brief.pictures and _SEES.get(this, EVERYTHING) == NOTHING:
+            history[1]["content"] += UNSEEN_PICTURE
+        elif brief.pictures:
+            history[1]["content"] = _with_pictures(brief.prompt, brief.pictures[-MOST_PICTURES:])
         async with self._client() as client:
             while True:
                 answer = await self._answer(client, request, history, turn)
                 history.append(answer)
                 if not answer.get("tool_calls"):
                     return
+                answers, shown = [], []
+                sees = _SEES.get(this, EVERYTHING) == EVERYTHING
                 for call in answer["tool_calls"]:
                     outcome = await _call(call["function"], turn)
-                    text = outcome.text + (UNSEEN_PICTURE if outcome.images else "")
-                    history.append({"role": "tool", "tool_call_id": call["id"], "content": text})
+                    note = SHOWN_PICTURE if sees else UNSEEN_PICTURE
+                    text = outcome.text + (note if outcome.images else "")
+                    answers.append({"role": "tool", "tool_call_id": call["id"], "content": text})
+                    shown += outcome.images if sees else []
+                if shown:  # the older ones have done their work
+                    _hide_pictures_of_tools(history, OLD_PICTURE)
+                    newest = _with_pictures(LAST_SHOWN, shown[-MOST_PICTURES:])
+                    answers.append({"role": "user", "content": newest})
+                history += answers
                 turn.break_text()
 
     async def _answer(
@@ -136,9 +162,31 @@ class ChatEngine:
             if self._counts and "stream_options" in str(exc):
                 self._counts = False
                 return await self._answer(client, request, history, turn)
-            raise self._explain(exc) from exc
+            return await self._without_pictures(exc, client, request, history, turn)
+        except openai.APIStatusError as exc:
+            return await self._without_pictures(exc, client, request, history, turn)
         except openai.OpenAIError as exc:
             raise self._explain(exc) from exc
+
+    async def _without_pictures(
+        self, exc: openai.APIStatusError, client: openai.AsyncOpenAI, request: dict[str, Any],
+        history: list[Any], turn: Turn,
+    ) -> dict[str, Any]:  # fmt: skip
+        """Ask once more, if pictures may be why the provider refused."""
+        if exc.status_code not in _REFUSALS:
+            raise self._explain(exc) from exc
+        if _hide_pictures_of_tools(history, UNSEEN_PICTURE):
+            sees = ATTACHED
+        elif isinstance(history[1]["content"], list):
+            history[1]["content"] = history[1]["content"][0]["text"] + UNSEEN_PICTURE
+            sees = NOTHING
+        else:
+            raise self._explain(exc) from exc
+        answer = await self._answer(client, request, history, turn)
+        if exc.status_code < 500:  # it was the pictures, and no trouble of the server
+            this = (self._address, request["model"])
+            _SEES[this] = min(sees, _SEES.get(this, EVERYTHING))
+        return answer
 
     async def _read(self, stream: Any, turn: Turn) -> dict[str, Any]:
         text = ""
@@ -207,6 +255,26 @@ class ChatEngine:
             hint="Not every model can use tools or read this much. Try another model, or give it "
             "fewer tools under Accounts.",
         )
+
+
+def _with_pictures(text: str, pictures: list[Image]) -> list[dict[str, Any]]:
+    shown = [
+        {"type": "image_url", "image_url": {
+            "url": f"data:{p.mime};base64,{base64.b64encode(p.data).decode()}"}}
+        for p in pictures
+    ]  # fmt: skip
+    return [{"type": "text", "text": text}, *shown]
+
+
+def _hide_pictures_of_tools(history: list[dict[str, Any]], note: str) -> bool:
+    """Take their messages out and say so in the answers of the tools. Whether there were any."""
+    found = [m for m in history[2:] if m["role"] == "user"]
+    for message in found:
+        history.remove(message)
+    for message in history:
+        if found and message["role"] == "tool":
+            message["content"] = message["content"].replace(SHOWN_PICTURE, note)
+    return bool(found)
 
 
 def _collect(calls: dict[int, dict[str, Any]], piece: Any) -> None:

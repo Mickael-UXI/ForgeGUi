@@ -2,7 +2,7 @@
 
 # Tool reference
 
-86 tools. Names follow `forge_<verb>_<noun>`. Click a tool for parameters, an example and the result shape.
+87 tools. Names follow `forge_<verb>_<noun>`. Click a tool for parameters, an example and the result shape.
 
 ## Discovery
 
@@ -50,6 +50,7 @@
 | [`forge_delete_object`](forge_delete_object.md) | Deletes objects (and mesh data nobody else uses) from the scene. A backup of the whole live scene is written to the project's backups/ folder first, and the action is audit-logged. | procedural | no |
 | [`forge_duplicate_object`](forge_duplicate_object.md) | Copies mesh objects, optionally several times with a world offset between copies (rows of bolts, fence posts). Copies get their own mesh data unless linked=true, and the final names are returned. | procedural | no |
 | [`forge_edit_mesh`](forge_edit_mesh.md) | Direct geometry edits on chosen faces: extrude_faces, inset_faces, delete_faces, move_faces, flip_normals, and bisect_plane (cut along a plane, optionally discarding one side and capping it). Faces are chosen by exactly one rule: all, a world direction ('normal', e.g. [0,0,1] = top faces), explicit indices, or a world-space box. Distances are metres. Not supported yet: loop cuts, bridge, freehand knife. | procedural | no |
+| [`forge_import_model`](forge_import_model.md) | Brings a glb, gltf, fbx, obj, stl, ply or blend file into the scene, with its materials, pictures, skeletons and clips. Cameras and lights stay out, scripts in the file never run, and the pictures are packed into the project. | procedural | no |
 | [`forge_join_objects`](forge_join_objects.md) | Merges several mesh objects into one (materials and UV maps are combined). The target keeps its name and origin; the others disappear. | procedural | no |
 | [`forge_separate_objects`](forge_separate_objects.md) | Splits one mesh into several objects, one per disconnected piece (loose parts) or one per material slot. The biggest part keeps the original name; others are named '<name>.partNNN'. At most 64 parts per call. | procedural | no |
 | [`forge_set_pivot`](forge_set_pivot.md) | Moves an object's origin without moving its geometry: to the bottom-centre (default; ideal for props that stand on the ground), top-centre, centre of the bounds, the vertex centroid, the world origin or an explicit world location. Children keep their world position. | procedural | no |

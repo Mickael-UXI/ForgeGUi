@@ -52,6 +52,7 @@ EXPECTED_CREATION_TOOLS = {
     "forge_create_thumbnail", "forge_render_video", "forge_edit_video", "forge_list_media",
     "forge_build_model", "forge_export_roblox_clips",
     "forge_create_creature", "forge_build_creature", "forge_create_block_prop",
+    "forge_import_model",
 }  # fmt: skip
 EXPECTED_META_TOOLS = {
     "forge_describe_capabilities", "forge_search_tools", "forge_explain_tool",

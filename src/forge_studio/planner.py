@@ -51,6 +51,8 @@ CHARACTER = "character characters person people hero villager enemy npc knight p
 
 RULES: tuple[Rule, ...] = (
     _rule("forge_create_project", "Keep the files of this work together (or open an existing one)."),
+    _rule("forge_import_model", "Bring in the file that you already have, then look at its size.",
+          "import imported file files convert glb gltf fbx obj stl ply blend downloaded existing"),
     _rule("forge_create_map", "Build ground, plants and buildings of a whole place in one step.",
           "map maps level world village island forest canyon landscape scene environment"),
     _rule("forge_create_terrain", "Make only the ground, to fill it yourself.",

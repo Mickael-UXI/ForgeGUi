@@ -197,11 +197,10 @@ class Cutting:
             setattr(strip, prop, value)
             strip.keyframe_insert(prop, frame=frame)
 
-    def write(
-        self, ctx: CommandContext, path: str, last: int, stills: list[tuple[int, str]]
-    ) -> None:
+    def stills(self, wanted: list[tuple[int, str]]) -> None:
+        """What an agent looks at, since it cannot watch a film."""
         scene = self.scene
-        for frame, still in stills:  # what an agent looks at, since it cannot watch a film
+        for frame, still in wanted:
             image = scene.render.image_settings
             if hasattr(image, "media_type"):
                 image.media_type = "IMAGE"
@@ -212,6 +211,12 @@ class Cutting:
             scene.frame_start = scene.frame_end = frame
             bpy.ops.render.render(animation=True, scene=scene.name)
             os.replace(still + ".%06d" % frame, still)
+
+    def write(
+        self, ctx: CommandContext, path: str, last: int, stills: list[tuple[int, str]]
+    ) -> None:
+        scene = self.scene
+        self.stills(stills)
         scene.frame_start, scene.frame_end = 1, last
         ctx.check_cancelled()
         ctx.progress(0.85, "writing the video")
@@ -238,6 +243,44 @@ def _measured(path: str) -> dict[str, Any]:
         }  # fmt: skip
     finally:
         bpy.data.movieclips.remove(clip)
+
+
+@command(
+    "video.look",
+    {
+        "path": S.str(required=True),
+        "stills": S.list_of(S.str(), required=True, max_items=24),
+        "start": S.num(default=0.0, minimum=0.0, maximum=86_400.0),
+        "end": S.num(default=None, minimum=0.0, maximum=86_400.0),
+        "longest": S.int(default=512, minimum=64, maximum=2048),
+    },
+)
+def look(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
+    """Moments of a film that came from outside, evenly spread over it or over a part of it."""
+    path = check_path(params["path"])
+    if not os.path.isfile(path):
+        raise InvalidParams("there is no file %s" % os.path.basename(path))
+    try:
+        film = _measured(path)
+    except (RuntimeError, ZeroDivisionError) as exc:
+        raise CommandError("Blender could not read this video") from exc
+    wide, high, count, rate = film["width"], film["height"], film["frames"], film["fps"]
+    if wide < 1 or high < 1 or count < 1 or rate <= 0:
+        raise CommandError("Blender could not read this video")
+    first = min(count - 1, int(params["start"] * rate))
+    last = count - 1 if params["end"] is None else min(count - 1, int(params["end"] * rate))
+    names = [check_path(p) for p in params["stills"]]
+    step = max(0, last - first) / max(1, len(names) - 1)
+    frames = [first + round(i * step) for i in range(len(names))]
+    small = min(1.0, params["longest"] / max(wide, high))
+    size = max(16, round(wide * small)), max(16, round(high * small))
+    with Cutting(*size, max(1, round(rate)), os.path.dirname(names[0])) as cut:
+        cut.strips.new_movie("film", path, 1, 1, fit_method="FIT")
+        for i, (at, still) in enumerate(zip(frames, names, strict=True)):
+            ctx.check_cancelled()
+            ctx.progress(i / len(names), "looking at the video")
+            cut.stills([(1 + at, still)])
+    return {"video": film, "seconds": [round(at / rate, 3) for at in frames]}
 
 
 def _mp4(path: str) -> str:

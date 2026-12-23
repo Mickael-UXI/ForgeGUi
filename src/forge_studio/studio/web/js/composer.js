@@ -4,6 +4,7 @@ import { VENDORS, isReady, members, nameOf, readyOnes, teamInWords, tint } from 
 import { get, post } from "./api.js";
 import { byId, fill, h, icon, menuIn, toggleMenu } from "./dom.js";
 import { t } from "./i18n.js";
+import { Files } from "./files.js";
 import { Meter, brainPicture, levelName } from "./meter.js";
 import { ember, still } from "./sprites.js";
 
@@ -26,6 +27,7 @@ export class Composer {
     this.walks = { left: { x: 0, to: 0, rest: 20 }, right: { x: 0, to: 0, rest: 34 } }; // along the edge of the box
     this.cheer = 0;
     this.mode = "talk";
+    this.files = new Files(app);
     this.owed = false; // a drawing that waits until the menu is closed
     addEventListener("menuclosed", () => this.owed && this.draw());
     setInterval(() => this.moveSitters(), 260);
@@ -93,10 +95,10 @@ export class Composer {
     }) : [];
     fill(this.root, ...[
       this.drawBetter(),
-      h("div", { class: `${heat}${this.app.chat.asking ? " asking" : ""}` }, this.sitters.map((s) => s.canvas), write,
+      h("div", { class: `${heat}${this.app.chat.asking ? " asking" : ""}` }, this.sitters.map((s) => s.canvas), this.files.row, write,
         h("div", { class: "bar-row" },
-          h("div", { class: "menu-holder" }, this.plus = h("button", { class: "quiet square", title: t("Mention something"), "aria-label": t("Mention something"), "aria-haspopup": "true", "aria-expanded": "false",
-            onclick: (e) => this.mentions(e.currentTarget) }, icon("plus"))),
+          h("div", { class: "menu-holder" }, this.plus = h("button", { class: "quiet square", title: t("Attach or mention"), "aria-label": t("Attach or mention"), "aria-haspopup": "true", "aria-expanded": "false",
+            onclick: (e) => this.mentions(e.currentTarget, true) }, icon("plus"))),
           this.whoButton(), this.modelButton(), this.modeButton(), this.levelButton(),
           h("div", { class: "push" }),
           h("button", { class: "quiet square", id: "improve", title: t("Improve the prompt"), "aria-label": t("Improve the prompt"), disabled: Boolean(run) || this.improving,
@@ -266,21 +268,26 @@ export class Composer {
     box.style.height = `${Math.min(Math.max(box.scrollHeight - 14, 26), this.app.area === "home" ? MOST.home : MOST.side)}px`;
   }
 
-  async mentions(button) {
+  /** `files` offers to attach some too; a typed @ only mentions. */
+  async mentions(button, files) {
     const { stage, folders, preferences } = this.app.state;
     const names = async (which) => (folders[which] && preferences[which].agents
       ? (await get(`/api/folders/${which}/tree`)).entries.filter((e) => !e.folder).map((e) => e.path) : []);
-    const [notes, files, skills] = await Promise.all([names("vault").catch(() => []), names("code").catch(() => []),
+    const [notes, code, skills] = await Promise.all([names("vault").catch(() => []), names("code").catch(() => []),
       get("/api/skills").then((found) => found.skills.filter((s) => s.on)).catch(() => [])]);
     const all = [
       ...stage.objects.map((o) => ["cube", o.name, `“${o.name}”`]),
       ...notes.filter((n) => n.endsWith(".md")).map((n) => ["vault", n.slice(0, -3), `[[${n.slice(0, -3)}]]`]),
-      ...files.map((f) => ["code", f, `\`${f}\``]),
+      ...code.map((f) => ["code", f, `\`${f}\``]),
       ...skills.map((s) => ["skill", s.name, t("Use the skill {name}.", { name: s.name })]),
     ];
     const lines = (words) => {
       const found = all.filter(([, name]) => name.toLowerCase().includes(words)).slice(0, 60)
         .map(([kind, name, text]) => h("button", { title: name, onclick: () => setTimeout(() => this.insert(text)) }, icon(kind), h("span", {}, name)));
+      if (files && !words) {
+        found.unshift(h("button", { onclick: () => this.files.choose(false) }, icon("file"), h("span", {}, t("Attach files"), h("small", {}, t("Pictures, videos, sounds, texts, 3D and Roblox files")))),
+          h("button", { onclick: () => this.files.choose(true) }, icon("folder"), h("span", {}, t("Attach a folder"))), all.length > 0 && h("hr"));
+      }
       return found.length ? found : [h("p", {}, all.length ? t("Nothing has this name.") : t("Objects, notes, files and skills appear here once there are some."))];
     };
     toggleMenu(button, lines(""), { find: lines, hint: t("Object, note, file or skill"), up: this.app.area !== "home" || this.app.chat.messages.length > 0 });
@@ -289,13 +296,15 @@ export class Composer {
   send() {
     const { app } = this;
     const text = this.text.trim();
-    if (!text || app.state.run || this.sending) return;
+    if (!(text || this.files.list.length) || app.state.run || this.sending) return;
     this.sending = true;
     app.attempt(async () => {
       const id = app.chat.id ?? (await post("/api/conversations")).id;
       if (!app.chat.id) await app.open(id);
-      if (app.chat.goal.asks) await post(`/api/conversations/${id}/goal/go-on`, { answer: text });
-      else await post(`/api/conversations/${id}/messages`, { text, to: this.to, mode: this.mode });
+      const files = await this.files.send(id);
+      if (app.chat.goal.asks) await post(`/api/conversations/${id}/goal/go-on`, { answer: text, files });
+      else await post(`/api/conversations/${id}/messages`, { text, to: this.to, mode: this.mode, files });
+      this.files.clear();
       if (this.mode === "goal") this.mode = "talk"; // what comes next is a remark, not another goal
       byId("write").value = "";
       this.better = null;

@@ -37,7 +37,7 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 | Streamable HTTP on 127.0.0.1 with bearer token | Verified | `test_http_requires_the_bearer_token`, `test_http_full_session_with_the_sdk_client` |
 | Refuses `0.0.0.0` without opt-in and token | Verified | `test_http_refuses_to_listen_on_all_interfaces`, `tests/unit/test_discovery_and_http_security.py` |
 | DNS-rebinding protection (foreign Host header) | Verified | `test_http_requires_the_bearer_token` |
-| 86 tools: strict schemas, annotations, output schemas | Verified | `tests/protocol/test_inmemory.py` (including a committed schema snapshot); `tests/unit/test_tool_registry.py` pins the exact tool set |
+| 87 tools: strict schemas, annotations, output schemas | Verified | `tests/protocol/test_inmemory.py` (including a committed schema snapshot); `tests/unit/test_tool_registry.py` pins the exact tool set |
 | Characters with a skeleton, ready-made clips and own keyframes; both survive GLB re-import with the same number of clips | Verified on Blender 4.0.2 and bpy 5.x | `tests/blender/test_creation_tools.py`; **not opened in Unity, Unreal or Roblox Studio** |
 | A skeleton for a mesh that has none | Verified on a simple figure of boxes | `test_a_mesh_without_bones_gets_a_skeleton`; the fit is an estimate and depends on the model |
 | Props, terrain, scattering, maps that repeat with the same seed | Verified | `test_props_terrain_and_scattering`, `test_a_map_is_the_same_for_the_same_seed` |
@@ -145,6 +145,9 @@ account was ever used.**
 | Claude through Claude Code | The real program 2.1.354 (Linux) drove our tools against a stand-in of Anthropic's API; **UNVERIFIED** with a real plan | manual run, `tests/studio/test_accounts.py` |
 | Sign in with ChatGPT | **UNVERIFIED** with OpenAI; written from its documentation, tested against a stand-in that signs real tokens | `tests/studio/test_accounts.py` |
 | Anthropic and OpenAI API keys | **UNVERIFIED** with the vendors; the official SDKs talk to stand-ins | `tests/studio/test_talking.py` |
+| Files in a conversation: kinds, limits, names, pictures to all four kinds of connection, models that take no pictures, opening and showing in the folder | Verified with stand-ins; the file window of Windows and macOS itself is **UNVERIFIED** | `tests/studio/test_attachments.py`, `tests/studio/test_page.py` |
+| Roblox files (`.rbxm`, `.rbxmx`): tree and scripts | Verified with files that Lune wrote; **no file from Roblox Studio itself** was at hand | `tests/unit/test_roblox_files.py` |
+| Moments out of a video from outside | Verified on Blender 4.0.2 and bpy 5.x | `tests/blender/test_video_tools.py` |
 | Local access control: one-time address, cookie, Host, Origin, content security policy | Verified | `tests/studio/test_server.py` |
 | The native window (`pywebview`) | Implemented, unverified | no display here; the browser is the tested way |
 
@@ -186,5 +189,5 @@ not exist yet and will need their own numbers.
 ## Not implemented yet (deliberately absent from the tool list)
 
 Optimisation (decimate chains, LOD, `forge_suggest_optimizations`), game-engine export profiles,
-import of external files, animation and rigging, AI generation providers, environments,
+AI generation providers for 3D models, environments,
 dashboard, and the Phase 2 leftovers listed in [ROADMAP](ROADMAP.md).

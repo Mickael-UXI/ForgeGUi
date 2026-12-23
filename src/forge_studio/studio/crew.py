@@ -6,11 +6,13 @@ import json
 import re
 from typing import Any, Literal
 
+from forge_studio.studio.attachments import in_words
 from forge_studio.studio.conversations import (
     AGENT_NAMES,
     ActionPart,
     Agent,
     Conversation,
+    FilePart,
     FixReason,
     Message,
     Role,
@@ -110,6 +112,8 @@ def _entry(message: Message) -> str:
     for part in message.parts:
         if isinstance(part, TextPart) and part.text.strip():
             lines.append(part.text.strip())
+        elif isinstance(part, FilePart):
+            lines.append(in_words(part))
         elif isinstance(part, ActionPart):
             lines.append(f"[tool {part.tool}: {part.state}. {part.summary}]")
     if message.status == "stopped":
@@ -122,11 +126,13 @@ def _entry(message: Message) -> str:
 
 
 def prompt(
-    conversation: Conversation, agent: Agent, role: Role | None, scene: str, order: str = ""
-) -> str:
+    conversation: Conversation, agent: Agent, role: Role | None, scene: str, order: str = "",
+    files: str = "",
+) -> str:  # fmt: skip
     """The conversation so far as one message. Oldest entries go first when it is too long.
 
-    ``order`` is what this turn has to do, when that is more than the work of the role."""
+    ``order`` is what this turn has to do, when that is more than the work of the role;
+    ``files`` tells what is in the newest files of the user."""
     entries = [_entry(m) for m in visible(conversation) if m.status != "working"]
     kept: list[str] = []
     size = 0
@@ -141,6 +147,7 @@ def prompt(
         task = f"{task}\n\n{order}"
     return (
         "The conversation so far:\n\n" + "\n\n".join(reversed(kept))
+        + (f"\n\n---\n{files}" if files else "")
         + f"\n\n---\nThe scene now: {scene}\nYou are {AGENT_NAMES[agent]}. {task}"
     )  # fmt: skip
 

@@ -5,7 +5,7 @@ videos. Connect Claude, ChatGPT or another provider, say what you want, and watc
 
 ![Forge Studio: a village in the 3D view, and beside it the conversation in which two agents built and reviewed it](docs/images/studio.jpg)
 
-The same 86 tools are also an open-source [Model Context Protocol](https://modelcontextprotocol.io) server, so Claude Code,
+The same 87 tools are also an open-source [Model Context Protocol](https://modelcontextprotocol.io) server, so Claude Code,
 Gemini CLI and other AI programs can use them without the app. The tools drive a real headless Blender and report what they
 measured: triangle counts, quality findings, file hashes, a re-import check of every GLB, glTF, FBX, OBJ and STL.
 
@@ -93,7 +93,7 @@ More prompts are in [`examples/`](examples/README.md).
 
 | To | Read |
 |---|---|
-| Browse the 86 tools | `forge tools list`, `forge tools search "cut a hole"`, or the [reference](docs/tools/README.md) |
+| Browse the 87 tools | `forge tools list`, `forge tools search "cut a hole"`, or the [reference](docs/tools/README.md) |
 | Run a tool without an AI | [The `forge` command](docs/cli.md) |
 | Connect over HTTP, with tokens, limits and an audit log | [The gateway](docs/gateway.md) |
 | Use the tools with the OpenAI, Gemini or Anthropic API | [Tool definitions](docs/schemas.md) |

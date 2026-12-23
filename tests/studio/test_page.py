@@ -6,6 +6,7 @@ installed; otherwise Playwright's own is used (``playwright install chromium``).
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import socket
@@ -14,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from PIL import Image
 
 from forge_studio.studio.accounts import reach
 from forge_studio.studio.accounts.reach import Set, Way
@@ -603,3 +605,73 @@ async def test_blender_is_offered_shown_and_cancelled(window: Window, page: Any)
     studio.hub.publish("blender_setup", setup={**now, "phase": "failed", "problem": problem})
     await expect(page.get_by_role("alert").get_by_text("is damaged")).to_be_visible()
     await expect(page.get_by_role("button", name="Try again")).to_be_visible()
+
+
+async def test_files_are_attached_seen_and_brought_into_the_scene(
+    window: Window, program: ClaudeProgram, page: Any, tmp_path: Path
+) -> None:
+    expect = playwright.expect
+    folder = tmp_path / "castle"
+    (folder / ".git").mkdir(parents=True)
+    (folder / ".git" / "config").write_text("hidden")
+    (folder / "notes.md").write_text("Three towers")
+    cube = "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 2 3 4\nf 1 4 3\n"
+    (folder / "tower.obj").write_text(cube)
+    Image.new("RGB", (80, 60), "teal").save(tmp_path / "look.png")
+
+    plus = page.get_by_role("button", name="Attach or mention")
+    await plus.click()
+    async with page.expect_file_chooser() as chooser:
+        await page.get_by_role("button", name="Attach files").click()
+    await (await chooser.value).set_files([tmp_path / "look.png"])
+    await plus.click()
+    async with page.expect_file_chooser() as chooser:
+        await page.get_by_role("button", name="Attach a folder").click()
+    await (await chooser.value).set_files(folder)
+    chips = page.locator(".attached li")
+    await expect(chips).to_have_count(3)  # what is hidden stays out
+
+    # dropped and pasted
+    await page.evaluate("""() => {
+        const data = new DataTransfer();
+        data.items.add(new File(["return 1"], "hit.luau"));
+        const over = new DragEvent("dragover", { dataTransfer: data, bubbles: true, cancelable: true });
+        document.body.dispatchEvent(over);
+        window.dropzoneShown = !document.querySelector(".dropzone").hidden;
+        document.body.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }));
+        const clip = new DataTransfer();
+        clip.items.add(new File([new Uint8Array([1, 2, 3])], "odd.bin"));
+        document.getElementById("write").dispatchEvent(new ClipboardEvent("paste", { clipboardData: clip, bubbles: true, cancelable: true }));
+    }""")
+    assert await page.evaluate("window.dropzoneShown")
+    await expect(chips).to_have_count(5)
+    await chips.filter(has_text="odd.bin").get_by_role("button").click()
+    await expect(chips).to_have_count(4)
+
+    await page.get_by_label("Message", exact=True).fill("Build this")
+    await page.keyboard.press("Enter")
+    await expect(page.get_by_text("Hello from the program.")).to_be_visible()
+    await expect(chips).to_have_count(0)
+    tiles = page.locator(".message.you .tile")
+    await expect(tiles).to_have_count(4)
+    asked = json.loads(program.saw("last")["prompt"])["message"]["content"]
+    assert [p["type"] for p in asked] == ["image", "text"]
+    assert "Three towers" in asked[1]["text"]
+    assert "castle/tower.obj" in asked[1]["text"]
+
+    await page.get_by_role("button", name="Open “look.png”").click()
+    picture = page.locator(".file-view img")
+    await expect(picture).to_be_visible()
+    assert (
+        await picture.evaluate("async (el) => { await el.decode(); return el.naturalWidth; }") == 80
+    )
+    await page.locator("dialog").get_by_role("button", name="Close").click()
+    await page.get_by_role("button", name="Open “notes.md”").click()
+    await expect(page.locator(".file-view pre")).to_have_text("Three towers")
+    await page.locator("dialog").get_by_role("button", name="Close").click()
+    await page.get_by_role("button", name="Open “tower.obj”").click()
+    await page.get_by_role("button", name="Put it into the scene").click()
+    await expect(page.get_by_text("“tower.obj” is in the scene")).to_be_visible(timeout=20_000)
+    await expect(page.locator(".objects button")).to_have_count(1)
+    await page.reload()
+    await expect(page.locator(".message.you .tile")).to_have_count(4)

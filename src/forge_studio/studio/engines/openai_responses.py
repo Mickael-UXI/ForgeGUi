@@ -20,7 +20,7 @@ from forge_studio.studio.accounts.reach import NO_CONNECTION
 from forge_studio.studio.engines.base import Brief, Thinking
 from forge_studio.studio.limits import windows_in
 from forge_studio.studio.reasoning import PRICES, nearest, openai_levels
-from forge_studio.studio.turn import ToolOutcome, Turn
+from forge_studio.studio.turn import Image, ToolOutcome, Turn
 
 if TYPE_CHECKING:
     from openai.types.responses import ResponseFunctionToolCall, ResponseOutputItem
@@ -103,7 +103,11 @@ class OpenAIEngine:
         if effort is not None:
             turn.message.level = effort[0]
             request["reasoning"] = {"effort": effort[1]}
-        history: list[Any] = [{"role": "user", "content": brief.prompt}]
+        asked = [
+            *(_picture(p) for p in brief.pictures),
+            {"type": "input_text", "text": brief.prompt},
+        ]
+        history: list[Any] = [{"role": "user", "content": asked}]
         while True:
             items = await self._answer(request, history, turn)
             history += [item.to_dict(mode="json") for item in items]
@@ -176,14 +180,16 @@ class OpenAIEngine:
 def _output(outcome: ToolOutcome) -> str | list[dict[str, str]]:
     if not outcome.images:
         return outcome.text
-    return [{"type": "input_text", "text": outcome.text}] + [
-        {
-            "type": "input_image",
-            "detail": "auto",
-            "image_url": f"data:{image.mime};base64,{base64.b64encode(image.data).decode()}",
-        }
-        for image in outcome.images
-    ]
+    return [{"type": "input_text", "text": outcome.text}, *(_picture(i) for i in outcome.images)]
+
+
+def _picture(image: Image) -> dict[str, str]:
+    data = base64.b64encode(image.data).decode()
+    return {
+        "type": "input_image",
+        "detail": "auto",
+        "image_url": f"data:{image.mime};base64,{data}",
+    }
 
 
 def _from_code(code: str, message: str, plan: bool) -> AccountError:

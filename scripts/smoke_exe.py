@@ -32,7 +32,7 @@ KEPT = ("SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "TEMP", "TMP", "USERPR
         "LOCALAPPDATA", "APPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMDATA", "USERNAME",
         "FORGE_BLENDER_PATH")  # fmt: skip
 SYSTEM_PATH = r"C:\Windows\System32;C:\Windows" if sys.platform == "win32" else "/usr/bin:/bin"
-FEWEST_TOOLS = 86
+FEWEST_TOOLS = 87
 SKILLS = Path(__file__).parents[1] / "src/forge_studio/skillpack"
 PRIVATE = [
     re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----\s+[A-Za-z0-9+/]{40}"),

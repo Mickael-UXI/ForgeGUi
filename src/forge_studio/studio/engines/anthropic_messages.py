@@ -13,7 +13,7 @@ from forge_studio.studio.accounts.reach import NO_CONNECTION
 from forge_studio.studio.engines.base import Brief, Thinking
 from forge_studio.studio.limits import windows_in
 from forge_studio.studio.reasoning import PRICES, Levels, claude_levels, from_efforts, nearest
-from forge_studio.studio.turn import ToolOutcome, Turn
+from forge_studio.studio.turn import Image, ToolOutcome, Turn
 
 if TYPE_CHECKING:
     from anthropic.types.beta import BetaMessage
@@ -87,7 +87,8 @@ class AnthropicEngine:
             request["output_config"] = {"effort": effort[1]}
             if model != "claude-opus-4-5":  # older than adaptive thinking
                 request["thinking"] = {"type": "adaptive"}
-        history: list[Any] = [{"role": "user", "content": brief.prompt}]
+        asked = [*(_picture(p) for p in brief.pictures), {"type": "text", "text": brief.prompt}]
+        history: list[Any] = [{"role": "user", "content": asked}]
         broken = 0
         async with self._client() as client:
             while True:
@@ -144,20 +145,15 @@ def _check_end(answer: BetaMessage) -> None:
         )
 
 
+def _picture(image: Image) -> dict[str, Any]:
+    data = base64.b64encode(image.data).decode()
+    return {"type": "image", "source": {"type": "base64", "media_type": image.mime, "data": data}}
+
+
 def _result(call_id: str, outcome: ToolOutcome) -> dict[str, Any]:
     content: list[dict[str, Any]] = [{"type": "text", "text": outcome.text}]
     if outcome.ok:  # an error result may only hold text
-        content += [
-            {
-                "type": "image",
-                "source": {
-                    "type": "base64",
-                    "media_type": image.mime,
-                    "data": base64.b64encode(image.data).decode(),
-                },
-            }
-            for image in outcome.images
-        ]
+        content += [_picture(image) for image in outcome.images]
     return {
         "type": "tool_result", "tool_use_id": call_id, "content": content,
         "is_error": not outcome.ok,

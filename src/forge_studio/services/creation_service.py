@@ -6,7 +6,8 @@ import asyncio
 from typing import Any
 
 from forge_studio import roblox_clips
-from forge_studio.errors import ValidationFailed
+from forge_studio.errors import NotFound, ValidationFailed
+from forge_studio.export.magic import check_model
 from forge_studio.models.colors import parse_color
 from forge_studio.models.creation import (
     AddRigInput,
@@ -41,8 +42,10 @@ from forge_studio.models.creatures import (
     CreateCreatureInput,
     CreatureData,
 )
+from forge_studio.models.importing import ImportModelData, ImportModelInput
 from forge_studio.models.objects import ObjectInfo
 from forge_studio.security.limits import Limits
+from forge_studio.security.paths import PathPolicy
 from forge_studio.services.character_roles import (
     ANIMAL_HORN_COLORS,
     ANIMAL_HORNS,
@@ -56,6 +59,7 @@ CLIPS = {
     RigKind.humanoid: ["idle", "walk", "run", "jump", "attack", "wave", "dance", "sit", "fall"],
     RigKind.quadruped: ["idle", "walk", "run", "jump", "attack", "fall"],
 }
+IMPORTED = ("glb", "gltf", "fbx", "obj", "stl", "ply", "blend")
 INTERPOLATION = {"smooth": "BEZIER", "linear": "LINEAR", "steps": "CONSTANT"}
 Found = tuple[ClipsData, list[str]]
 
@@ -82,7 +86,8 @@ def _looks(params: CreateCharacterInput) -> dict[str, Any]:
 
 
 class CreationService:
-    def __init__(self, modeling: ModelingService, limits: Limits) -> None:
+    def __init__(self, modeling: ModelingService, limits: Limits, policy: PathPolicy) -> None:
+        self._policy = policy
         self._modeling = modeling
         self._limits = limits
 
@@ -244,6 +249,24 @@ class CreationService:
             {**payload, "max_tris": self._limits.s.max_tris},
         )  # fmt: skip
         return PropData(object=ObjectInfo.model_validate(data["object"])), warnings
+
+    async def imported(self, params: ImportModelInput) -> tuple[ImportModelData, list[str]]:
+        path = self._policy.resolve(params.path)
+        if not path.is_file():
+            raise NotFound("There is no file at this path.", hint=params.path)
+        kind = path.suffix.lower().lstrip(".")
+        if kind not in IMPORTED:
+            raise ValidationFailed(f"A {path.suffix or 'nameless'} file is not a model that can be imported.",
+                                   hint=f"These can: {', '.join(IMPORTED)}.")  # fmt: skip
+        self._limits.file_size(path.stat().st_size)
+        good, why = await asyncio.to_thread(check_model, path, kind)
+        if not good:
+            raise ValidationFailed(f"This is not a {kind} file that can be used: {why}.")
+        data, _, warnings = await self._run(
+            "forge_import_model", "import.model",
+            {**params.model_dump(mode="json"), "path": str(path), "format": kind, **self._bounds},
+        )  # fmt: skip
+        return ImportModelData.model_validate(data), warnings
 
     async def model(self, params: BuildModelInput) -> tuple[ModelData, list[str]]:
         payload = params.model_dump(mode="json", exclude={"snapshot"})

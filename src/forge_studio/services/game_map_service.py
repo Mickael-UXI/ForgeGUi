@@ -5,7 +5,11 @@ from __future__ import annotations
 import asyncio
 import json
 from pathlib import Path
+from typing import Any
 
+from pydantic import ValidationError
+
+from forge_studio.errors import NotFound, ValidationFailed
 from forge_studio.maps import Plan, Wish, plan_map, roblox
 from forge_studio.maps.parts import STUD, Place
 from forge_studio.models.common import Artifact
@@ -66,6 +70,36 @@ class GameMapService:
         )  # fmt: skip
         return data, art, [*warnings, *kept]
 
+    def names(self) -> list[str]:
+        """The maps of the open project that were made here."""
+        folder = self._folder()
+        found = (
+            [_wish(path).get("name") for path in sorted(folder.glob("*.json"))] if folder else []
+        )
+        return [name for name in found if isinstance(name, str)]
+
+    def again(self, name: str) -> Plan:
+        """The plan of a map that was made before. The same wish always gives the same map."""
+        folder = self._folder()
+        wish = _wish(folder / _file(name)) if folder else {}
+        if wish.get("name") != name:
+            known = ", ".join(self.names())
+            raise NotFound(
+                f"There is no map '{name}' in this project.",
+                hint=f"There are: {known}." if known else "forge_create_game_map makes one.",
+            )
+        try:
+            return plan_map(wish_of(CreateGameMapInput.model_validate(wish)))
+        except ValidationError as exc:
+            raise ValidationFailed(
+                f"The recipe of the map '{name}' cannot be read any more.",
+                hint="Build it again with forge_create_game_map and replace.",
+            ) from exc
+
+    def _folder(self) -> Path | None:
+        project = self._projects.active
+        return self._projects.manager.directory(project) / "exports" / "maps" if project else None
+
     async def _write(
         self, params: CreateGameMapInput, plan: Plan
     ) -> tuple[list[Artifact], list[str]]:
@@ -74,7 +108,7 @@ class GameMapService:
         root = self._projects.manager.directory(project)
         folder = self._projects.policy.resolve(root / "exports" / "maps", within=root)
         folder.mkdir(parents=True, exist_ok=True)
-        path = folder / (sanitize_filename(params.name, fallback="Map") + ".json")
+        path = folder / _file(params.name)
         texts = await asyncio.to_thread(
             lambda: {
                 "rbxmx": to_xml([roblox.model(plan, params.name)]),
@@ -100,9 +134,20 @@ class GameMapService:
         return art, warnings
 
 
-def _recipe(path: Path) -> dict[str, dict[str, str]]:
+def _file(name: str) -> str:
+    return sanitize_filename(name, fallback="Map") + ".json"
+
+
+def _recipe(path: Path) -> dict[str, Any]:
+    """What stands in the file, as far as it is one. Anybody can write into it."""
     try:
         found = json.loads(path.read_text("utf-8"))
     except (OSError, ValueError):
         return {}
-    return found if isinstance(found, dict) else {}
+    return (
+        {k: v for k, v in found.items() if isinstance(v, dict)} if isinstance(found, dict) else {}
+    )
+
+
+def _wish(path: Path) -> dict[str, Any]:
+    return dict(_recipe(path).get("game_map", {}))

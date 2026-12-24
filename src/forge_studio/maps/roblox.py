@@ -31,6 +31,9 @@ SMALL = 2.4  # studs; what is smaller than this casts no shadow
 SCALED = 125.0  # pixels of a sign from top to bottom: a scaled text is at most 100 high
 DENSEST = 50.0  # pixels per stud
 WALL_HIGH, WALL_THICK, WALL_BELOW = 90.0, 4.0, 10.0
+PITCH = math.radians(35)  # how steeply the camera looks down at a map
+HALF = math.tan(math.radians(70 / 2))  # what a camera of Roblox shows from the middle to the top
+WIDER = 1.3  # and to the side, in a window that is a little wider than high
 SMOOTH = enum("SurfaceType", "Smooth")
 UNTOUCHED: dict[str, Property] = {"CanCollide": False, "CanTouch": False, "CanQuery": False}
 UNSEEN: dict[str, Property] = {"Transparency": 1.0, "CastShadow": False}
@@ -77,7 +80,20 @@ def model(plan: Plan, name: str) -> Node:
 
 def place(plan: Plan, name: str) -> list[Node]:
     """A whole place to try the map in: Studio opens it with a double click."""
-    return [Node("Workspace", "Workspace").add(model(plan, name)), light(plan.light)]
+    eye, focus = view(plan)
+    camera = Node("Camera", "Camera", {"CFrame": eye, "Focus": focus}, id="camera")
+    world = Node("Workspace", "Workspace", {"CurrentCamera": Value("Ref", ("camera",))})
+    return [world.add(model(plan, name), camera), light(plan.light)]
+
+
+def view(plan: Plan) -> tuple[Value, Value]:
+    """The camera in front of the map from where one sees all of the land, and what it looks at."""
+    x0, z0, x1, z1 = plan.floor
+    x, z, wide, deep = (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2
+    sin, cos = math.sin(PITCH), math.cos(PITCH)
+    away = max(wide / (HALF * WIDER), deep * sin / (HALF * 0.9)) + deep * cos
+    rows = ((1, 0, 0), (0, cos, sin), (0, -sin, cos))
+    return cframe((x, away * sin, z + away * cos), rows), cframe((x, 0, z))
 
 
 def light(look: str) -> Node:

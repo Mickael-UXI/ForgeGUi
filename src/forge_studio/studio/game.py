@@ -6,6 +6,7 @@ What they read there was written by whoever made the game, so it is told to be d
 
 from __future__ import annotations
 
+import asyncio
 import re
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any, TypeVar
@@ -13,8 +14,10 @@ from typing import TYPE_CHECKING, Any, TypeVar
 from pydantic import BaseModel, Field
 
 from forge_studio.errors import NotFound, StudioError, ValidationFailed
+from forge_studio.maps import roblox
 from forge_studio.models.common import ToolInput, ToolOutput
 from forge_studio.roblox import rojo
+from forge_studio.roblox.tree import as_json, to_json
 from forge_studio.studio.desk import CHANGES, MAX_SHOWN_CHARS, READS, Exact
 from forge_studio.studio.uploads import Upload, UploadInput
 from forge_studio.tools.registry import ToolCallContext, ToolDefinition, ToolHints
@@ -27,6 +30,10 @@ SHOWERS = "StarterPlayer/StarterPlayerScripts"
 IDS = "ReplicatedStorage/Shared/Config/ForgeAssets"
 MOST_LINES = 600
 MOST_SCRIPTS = 400
+GROUND = {
+    "out": "The empty baseplate made room for the map.",
+    "left": "The baseplate of your game is still there and covers the sea. Take it out if you do not need it.",
+}
 _SHOWER = """--!strict
 -- Shows the screen {name}. Made with Forge Studio.
 
@@ -90,6 +97,11 @@ class ModelPlace(ToolInput):
     name: str = Field("Model", min_length=1, max_length=100)
     parent: str = Field("Workspace", max_length=400)
     height: float | None = Field(None, gt=0, le=2048, description="Height in studs that it is scaled to.")  # fmt: skip
+
+
+class MapName(ToolInput):
+    name: str = Field("Map", min_length=1, max_length=40, description="As forge_create_game_map called it.")  # fmt: skip
+    light: bool = Field(True, description="Also give the game the light and the air of the map's theme.")  # fmt: skip
 
 
 class InGame(BaseModel):
@@ -173,6 +185,19 @@ class Game:
             ))  # fmt: skip
         raise ValidationFailed("A picture has no place of its own in a game.",
                                hint="Use its id, or put the list of ids into the game.")  # fmt: skip
+
+    async def map(self, name: str, light: bool = True) -> dict[str, Any]:
+        """A whole map as parts. Nothing has to be uploaded, so it needs no account."""
+        self._link.needed()
+        plan = await asyncio.to_thread(self._studio.app.game_maps.again, name)
+        eye, focus = (as_json(v) for v in roblox.view(plan))
+        told = await self._link.ask(
+            "map", name, node=to_json(roblox.model(plan, name)), eye=eye, focus=focus,
+            light=to_json(roblox.light(plan.light)) if light else None,
+        )  # fmt: skip
+        ground = GROUND.get(str(told.get("ground")))
+        made = self._plain(told)
+        return {**made, "notes": [ground, *made["notes"]] if ground else made["notes"]}
 
     async def ids(self) -> dict[str, Any]:
         return await self.scripts(
@@ -273,6 +298,10 @@ class Game:
             ))  # fmt: skip
             return f"It stands at {', '.join(told['paths'])}.", InGame(paths=told["paths"])
 
+        async def insert_map(p: MapName) -> tuple[str, InGame]:
+            told = await self.map(p.name, p.light)
+            return f"The map stands at {', '.join(told['paths'])}.", InGame(paths=told["paths"], text="\n".join(told["notes"]))  # fmt: skip
+
         async def remove(p: ScriptPlace) -> tuple[str, InGame]:
             await self._link.ask("remove", p.path, path=p.path)
             return f"Took {p.path} out. Ctrl+Z in Roblox Studio brings it back.", InGame(paths=[p.path])  # fmt: skip
@@ -292,6 +321,9 @@ class Game:
             _tool("roblox_insert_model", "Insert a model into the game", "Puts a model of the user's Roblox account in front of "
                   "the camera, by its asset id. A model that was made here is uploaded first, with roblox_upload.", ModelPlace,
                   ToolHints(destructive=True, open_world=False), insert),
+            _tool("roblox_insert_map", "Put a map into the game", "Puts a map of forge_create_game_map into the open game, as "
+                  "parts with names that scripts can rely on. Nothing is uploaded. A map of the same name makes room.", MapName,
+                  CHANGES, insert_map),
             _tool("roblox_remove", "Take something out of the game", "Takes one thing out of the open game, with all that is in "
                   "it. The user can undo it.", ScriptPlace, CHANGES, remove),
         ]  # fmt: skip

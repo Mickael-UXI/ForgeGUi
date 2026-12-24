@@ -142,6 +142,8 @@ export class Area {
     const row = (picture, name, says, ...buttons) => h("li", {}, icon(picture), h("div", {}, h("b", {}, name), h("small", {}, says)), h("div", { class: "row" }, buttons));
     const count = stage.objects?.length ?? 0;
     fill(this.into, h("h2", {}, t("Into the open game")), h("ul", { class: "goes" },
+      stage.maps.map((name) => row("map", name, t("A whole map as parts, with its light. It needs no account. A map of this name in the game makes room."),
+        send(t("Put in"), { what: "map", name }, true, true))),
       row("cube", t("The 3D scene"), !count ? t("There is nothing in the scene yet.")
         : now.account.via ? t("{n} objects as one model. It is uploaded to your account first, then it stands in front of the camera.", { n: count })
           : t("Connect your Roblox account below: a model reaches the game through it."),
@@ -158,7 +160,7 @@ export class Area {
     const added = rest.new ?? paths.length;
     const words = changed === undefined ? t("It is in the game: {path}", { path: paths.join(", ") })
       : t("{a} new, {b} changed, {c} the same", { a: added, b: changed, c: same });
-    toast(words, { hint: notes.join(" ") || undefined });
+    toast(words, { hint: notes.map((n) => t(n)).join(" ") || undefined });
   }
 
   // --- the account ---

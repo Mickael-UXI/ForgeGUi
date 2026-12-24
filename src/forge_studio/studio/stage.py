@@ -29,7 +29,7 @@ class Stage:
         self.state: dict[str, Any] = {
             "version": 0, "blender": "starting", "problem": None, "project": None,
             "objects": [], "totals": {}, "bounds": None, "has_model": False, "unsaved": False,
-            "rigs": [], "clips": [],
+            "rigs": [], "clips": [], "maps": [],
         }  # fmt: skip
         self._dirty = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
@@ -130,4 +130,5 @@ class Stage:
             "unsaved": self._app.projects.unsaved,
             "rigs": moving.data["rigs"],
             "clips": moving.data["clips"],
+            "maps": self._app.game_maps.names(),
         }  # fmt: skip

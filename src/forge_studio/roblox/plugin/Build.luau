@@ -21,6 +21,18 @@ export type Made = { instance: Instance, sources: { [Instance]: string }, notes:
 
 local MOST_NOTES = 20
 
+-- Gives a property its value, or tells why that does not go.
+local function assign(instance: Instance, property: string, value: any): string?
+	local target = instance :: any
+	local ok, problem = pcall(function()
+		local known, now = pcall(function()
+			return target[property]
+		end)
+		target[property] = Values.read(value, if known then now else nil)
+	end)
+	return if ok then nil else `{instance.Name}.{property}: {problem}`
+end
+
 -- Everything but the code of scripts, which only takes long texts once the script is in the game.
 function Build.make(node: Node): Made
 	local notes: { string } = {}
@@ -44,15 +56,9 @@ function Build.make(node: Node): Made
 			table.insert(later, { instance = instance, property = property, id = value.v[1] })
 			return
 		end
-		local target = instance :: any
-		local ok, problem = pcall(function()
-			local known, now = pcall(function()
-				return target[property]
-			end)
-			target[property] = Values.read(value, if known then now else nil)
-		end)
-		if not ok then
-			note(`{instance.Name}.{property}: {problem}`)
+		local problem = assign(instance, property, value)
+		if problem then
+			note(problem)
 		end
 	end
 
@@ -114,6 +120,29 @@ function Build.make(node: Node): Made
 		end
 	end
 	return { instance = instance, sources = sources, notes = notes }
+end
+
+-- Something that is there, such as the service Lighting, takes the properties of a description. What
+-- is described below it takes the place of what is there of the same class. The rest stays.
+function Build.dress(instance: Instance, node: Node): { string }
+	local notes: { string } = {}
+	for property, value in node.props or {} do
+		local problem = assign(instance, property, value)
+		if problem then
+			table.insert(notes, problem)
+		end
+	end
+	for _, child in node.children or {} do
+		for _, old in instance:GetChildren() do
+			if old.ClassName == child.class then
+				old.Parent = nil -- not Destroy: undo brings it back
+			end
+		end
+		local made = Build.make(child)
+		made.instance.Parent = instance
+		table.move(made.notes, 1, #made.notes, #notes + 1, notes)
+	end
+	return notes
 end
 
 return Build

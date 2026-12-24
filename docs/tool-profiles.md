@@ -5,13 +5,13 @@ Forge has 88 tools. Many AI clients read the whole list on every message and cho
 
 | Profile | Tools shown | Size of the list | For |
 |---|---|---|---|
-| `core` | 25 | 42 KB | create, place, colour, check and export simple objects |
-| `scene` | 51 | 96 KB | core plus materials, props, block props, terrain, maps, characters and arranging many objects |
-| `modeling` | 43 | 92 KB | core plus mesh editing, modifiers, booleans, UVs and snapshots |
-| `game` | 76 | 209 KB | modeling plus textures, baking, characters, creatures, animation, sound, 2D, interfaces, covers and videos |
-| `full` | 86 | 223 KB | everything (`forge_call_tool` is left out because nothing is hidden) |
+| `core` | 25 | 43 KB | create, place, colour, check and export simple objects |
+| `scene` | 53 | 106 KB | core plus materials, props, block props, terrain, maps, characters and arranging many objects |
+| `modeling` | 43 | 94 KB | core plus mesh editing, modifiers, booleans, UVs and snapshots |
+| `game` | 77 | 221 KB | modeling plus textures, baking, characters, creatures, animation, sound, 2D, interfaces, covers and videos |
+| `full` | 87 | 236 KB | everything (`forge_call_tool` is left out because nothing is hidden) |
 
-The size is the JSON of names, descriptions and input schemas, measured on 2026-12-23. How many tokens that is
+The size is the JSON of names, descriptions and input schemas, measured on 2026-12-24. How many tokens that is
 depends on the model. Output schemas, which some clients also send, add about twice as much again.
 
 Agents in Forge Studio need no profile: the app chooses about 25 tools for each request, and they open more themselves

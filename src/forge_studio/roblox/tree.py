@@ -147,7 +147,7 @@ def script(kind: str, name: str, source: str, *children: Node) -> Node:
 # --- for the plugin -----------------------------------------------------------------------------
 
 
-def _plain(value: Property) -> Any:
+def as_json(value: Property) -> Any:
     return {"t": value.kind, "v": list(value.parts)} if isinstance(value, Value) else value
 
 
@@ -157,9 +157,9 @@ def to_json(node: Node) -> dict[str, Any]:
     if node.id:
         out["id"] = node.id
     if node.props:
-        out["props"] = {k: _plain(v) for k, v in node.props.items()}
+        out["props"] = {k: as_json(v) for k, v in node.props.items()}
     if node.attributes:
-        out["attributes"] = {k: _plain(v) for k, v in node.attributes.items()}
+        out["attributes"] = {k: as_json(v) for k, v in node.attributes.items()}
     if node.tags:
         out["tags"] = node.tags
     if node.children:

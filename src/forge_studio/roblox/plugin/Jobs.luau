@@ -10,6 +10,7 @@ local Selection = game:GetService("Selection")
 
 local Build = require(script.Parent.Build)
 local Tree = require(script.Parent.Tree)
+local Values = require(script.Parent.Values)
 
 local Jobs = {}
 
@@ -18,6 +19,7 @@ type Answer = { [string]: any }
 
 local AHEAD = 24 -- studs in front of the camera
 local MOST_SOURCE = 400_000
+local GROUND = { Baseplate = true, SpawnLocation = true } -- what an empty game begins with
 
 local function changed(title: string, work: () -> Answer): Answer
 	if RunService:IsRunning() then
@@ -94,6 +96,45 @@ local function inFront(model: PVInstance)
 	model:PivotTo(pivot + (Vector3.new(goal.X, ground, goal.Z) - low))
 end
 
+-- Something new below `parent`. With `replace`, one of the same name and class makes room.
+local function add(parent: Instance, node: Build.Node, replace: boolean?, front: boolean?): (Instance, { string })
+	local new = Build.make(node)
+	local old = parent:FindFirstChild(new.instance.Name)
+	if old and replace and old.ClassName == new.instance.ClassName then
+		old.Parent = nil -- not Destroy: undo brings it back whole
+	elseif old then
+		new.instance.Name = freeName(parent, new.instance.Name)
+	end
+	if front and new.instance:IsA("PVInstance") then
+		inFront(new.instance :: PVInstance) -- before it is in the game, or it would stand on itself
+	end
+	new.instance.Parent = parent
+	for instance, source in new.sources do
+		write(instance, source)
+	end
+	return new.instance, new.notes
+end
+
+-- The flat ground of an empty game would cover the sea of a map, and one would start in two places.
+-- Both make room ("out") as long as nobody has built anything; else they stay ("left").
+local function clearGround(): string?
+	if not workspace:FindFirstChild("Baseplate") then
+		return nil
+	end
+	local ground = {}
+	for _, one in workspace:GetChildren() do
+		if GROUND[one.Name] then
+			table.insert(ground, one)
+		elseif not one:IsA("Camera") and not one:IsA("Terrain") then
+			return "left"
+		end
+	end
+	for _, one in ground do
+		one.Parent = nil
+	end
+	return "out"
+end
+
 local JOBS: { [string]: (args: Args) -> Answer } = {}
 
 function JOBS.look(args)
@@ -122,32 +163,37 @@ function JOBS.read(args)
 	return { source = source:sub(1, MOST_SOURCE), class = instance.ClassName }
 end
 
--- New things below `parent`. With `replace`, one of the same name and class makes room.
 function JOBS.put(args)
 	return changed(`Forge Studio: {args.title}`, function()
 		local parent = Tree.need(args.parent)
 		local paths, notes, made = {}, {}, {}
 		for _, node in args.nodes do
-			local new = Build.make(node)
-			local old = parent:FindFirstChild(new.instance.Name)
-			if old and args.replace and old.ClassName == new.instance.ClassName then
-				old:Destroy()
-			elseif old then
-				new.instance.Name = freeName(parent, new.instance.Name)
-			end
-			if args.front and new.instance:IsA("PVInstance") then
-				inFront(new.instance :: PVInstance) -- before it is in the game, or it would stand on itself
-			end
-			new.instance.Parent = parent
-			for instance, source in new.sources do
-				write(instance, source)
-			end
-			table.insert(made, new.instance)
-			table.insert(paths, Tree.pathOf(new.instance))
-			table.move(new.notes, 1, #new.notes, #notes + 1, notes)
+			local new, told = add(parent, node, args.replace, args.front)
+			table.insert(made, new)
+			table.insert(paths, Tree.pathOf(new))
+			table.move(told, 1, #told, #notes + 1, notes)
 		end
 		Selection:Set(made)
 		return { paths = paths, notes = notes }
+	end)
+end
+
+-- A whole map around the middle of the world, with its light, and the camera where one sees all of it.
+function JOBS.map(args)
+	return changed(`Forge Studio: {args.title}`, function()
+		local ground = clearGround()
+		local map, notes = add(workspace, args.node, true)
+		if args.light then
+			local told = Build.dress(game:GetService("Lighting"), args.light)
+			table.move(told, 1, #told, #notes + 1, notes)
+		end
+		local camera = workspace.CurrentCamera
+		if camera then
+			camera.CFrame = Values.read(args.eye, camera.CFrame) :: CFrame
+			camera.Focus = Values.read(args.focus, camera.Focus) :: CFrame
+		end
+		Selection:Set({ map })
+		return { paths = { Tree.pathOf(map) }, notes = notes, ground = ground }
 	end)
 end
 

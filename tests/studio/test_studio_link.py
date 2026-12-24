@@ -14,8 +14,10 @@ import httpx2
 import pytest
 import pytest_asyncio
 
+from forge_studio.maps.roblox import view
 from forge_studio.models.ui import CreateUiScreenInput, UiPart
 from forge_studio.roblox import studio_plugin
+from forge_studio.tools.runner import run_tool
 from tests.studio.conftest import Window, free_port
 from tests.studio.roblox_standin import Roblox
 from tests.studio.standins import Say, Vendor
@@ -25,6 +27,15 @@ from tests.studio.test_working import CUBE, NEW_PROJECT, actions, finished, star
 HOST = Path(__file__).parents[1] / "luau" / "studio_host.luau"
 LUNE = os.environ.get("FORGE_TEST_LUNE")
 needs_lune = pytest.mark.skipif(LUNE is None, reason="needs FORGE_TEST_LUNE")
+CANDIES = {
+    "game": "steal", "theme": "candy", "places": 2, "slots": 4, "density": 0.2, "size": "compact", "name": "Candies",
+}  # fmt: skip
+
+
+async def with_map(window: Window) -> None:
+    for name, params in (NEW_PROJECT, ("forge_create_game_map", CANDIES)):
+        made = await window.post(f"/api/tools/{name}", arguments=params)
+        assert made["ok"], made
 
 
 @pytest.fixture
@@ -206,6 +217,63 @@ async def test_the_scene_goes_into_the_game(window: Window, studio: Studio, robl
     assert seen["steps"][-1] == "Commit: Forge Studio: Crate"
     await window.post("/api/roblox/game", what="scene", name="Crate")  # nothing changed
     assert len(roblox.uploads) == 1 and "Workspace.Crate2" in await studio.there()
+
+
+@needs_lune
+async def test_a_map_goes_into_an_empty_game(window: Window, studio: Studio) -> None:
+    await with_map(window)
+    await wait_for(lambda: window.studio.stage.state["maps"] == ["Candies"])
+    await studio.say("template")
+    made = await window.post("/api/roblox/game", what="map", name="Candies")
+    assert made["paths"] == ["Workspace/Candies"]
+    seen = await studio.say("look")
+    there = {one["path"]: one for one in seen["all"]}
+    assert there["Workspace.Candies.Bases.Base1.Slot1"]["class"] == "Model"
+    plan = window.studio.app.game_maps.again("Candies")
+    parts = [p for p in seen["all"] if p["path"].startswith("Workspace.Candies.") and "size" in p]
+    walls = 4
+    assert len(parts) == plan.count() + len(plan.places) + walls
+    # The light of the theme. What the game has besides, such as its sky, stays.
+    assert seen["light"] == {"TimeOfDay": "13:30:00", "Brightness": pytest.approx(2.6)}
+    assert sorted(p["class"] for p in seen["all"] if p["path"].startswith("Lighting.")) == [
+        "Atmosphere", "BloomEffect", "ColorCorrectionEffect", "DepthOfFieldEffect", "Sky", "SunRaysEffect",
+    ]  # fmt: skip
+    # The flat ground of an empty game would cover the sea, and one would start in two places.
+    assert not {"Workspace.Baseplate", "Workspace.SpawnLocation"} & set(there)
+    assert [n for n in made["notes"] if "baseplate" in n]
+    assert seen["steps"] == ["Commit: Forge Studio: Candies"]
+    assert seen["camera"] == pytest.approx(view(plan)[0].parts, abs=1e-3)
+
+
+@needs_lune
+async def test_a_map_leaves_alone_what_somebody_built(window: Window, studio: Studio) -> None:
+    await with_map(window)
+    await studio.say("template")
+    house = {"class": "Model", "name": "House"}
+    await window.studio.link.ask("put", "House", parent="Workspace", nodes=[house])
+    made = await window.post("/api/roblox/game", what="map", name="Candies")
+    there = await studio.there()
+    assert {"Workspace.House", "Workspace.Baseplate", "Workspace.SpawnLocation"} <= set(there)
+    assert "still there" in made["notes"][0]
+    # The same map again takes the place of the first, which Ctrl+Z has to bring back whole.
+    first = await studio.say("hold/Workspace/Candies")
+    await window.post("/api/roblox/game", what="map", name="Candies")
+    seen = await studio.say("look")
+    assert [p["path"] for p in seen["all"] if p["path"].count(".") == 1 and "Candies" in p["path"]] == ["Workspace.Candies"]  # fmt: skip
+    assert seen["held"] == first["held"] > 700
+
+
+@needs_lune
+async def test_an_agent_puts_a_map_into_the_game(window: Window, studio: Studio) -> None:
+    await with_map(window)
+    tool = next(t for t in window.studio.game.tools() if t.name == "roblox_insert_map")
+    assert not tool.hints.read_only, "the user is asked first"
+    done = await run_tool(tool, window.studio.app, tool.input_model(name="Candies", light=False))
+    assert done.ok and done.data.paths == ["Workspace/Candies"]
+    seen = await studio.say("look")
+    assert not [p for p in seen["all"] if p["path"].startswith("Lighting.")]
+    done = await run_tool(tool, window.studio.app, tool.input_model(name="Lollies"))
+    assert not done.ok and "Candies" in done.error.hint
 
 
 @needs_lune

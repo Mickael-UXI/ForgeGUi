@@ -27,7 +27,7 @@ class PageBody(Body):
 
 
 class IntoGameBody(Body):
-    what: Literal["scene", "upload", "screen", "folder", "ids"]
+    what: Literal["scene", "map", "upload", "screen", "folder", "ids"]
     name: str | None = Field(None, min_length=1, max_length=200)
     objects: list[str] | None = Field(None, max_length=1000)
     group: int | None = Field(None, gt=0)
@@ -113,6 +113,8 @@ def add_roblox(route: Register, studio: Studio) -> None:
                     what=[SCENE], objects=body.objects, name=body.name, group=body.group
                 )
                 return await studio.game.model(wanted, step)
+            case "map":
+                return await studio.game.map(body.name or "")
             case "upload":
                 return await studio.game.upload(studio.uploads.get(body.name or ""))
             case "screen":

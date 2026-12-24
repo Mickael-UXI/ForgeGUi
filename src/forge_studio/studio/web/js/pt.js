@@ -3058,6 +3058,20 @@ export const PT = {
   "Only an agent in a conversation can open tools.": "Só um agente dentro de uma conversa pode abrir ferramentas.",
   "There is nothing to improve in a greeting.": "Não há o que melhorar em uma saudação.",
   "Write what you want to make, and it becomes a better prompt.": "Escreva o que você quer criar, e isso vira um prompt melhor.",
+  "A whole map as parts, with its light. It needs no account. A map of this name in the game makes room.": "Um mapa inteiro em peças, com a luz dele. Não precisa de conta. Se o jogo já tem um mapa com este nome, ele dá lugar ao novo.",
+  "The empty baseplate made room for the map.": "O chão vazio (Baseplate) saiu para dar lugar ao mapa.",
+  "The baseplate of your game is still there and covers the sea. Take it out if you do not need it.": "O Baseplate do seu jogo continua lá e cobre o mar. Tire-o se não precisar dele.",
+  "candy": "doces",
+  "compact": "compacto",
+  "haunted": "assombrado",
+  "large": "grande",
+  "meadow": "campina",
+  "places": "lugares",
+  "slots": "vagas",
+  "theme": "tema",
+  "steal": "roube um…",
+  "Create a map for a game": "Criar um mapa para um jogo",
+  "Put a map into the game": "Colocar um mapa no jogo",
 };
 
 // Messages of the server with something variable inside.

@@ -133,6 +133,33 @@ local gameSeen = setmetatable({}, {
 	end,
 })
 workspace.CurrentCamera = roblox.Instance.new("Camera")
+workspace.CurrentCamera.Parent = workspace
+
+-- What a new game of the template Baseplate has.
+local function template()
+	local function add(class, parent, props)
+		local one = roblox.Instance.new(class)
+		for name, value in props do
+			one[name] = value
+		end
+		one.Parent = parent
+	end
+	local Vector3, CFrame = roblox.Vector3, roblox.CFrame
+	add("Part", workspace, { Name = "Baseplate", Size = Vector3.new(2048, 16, 2048), CFrame = CFrame.new(0, -8, 0) })
+	add("SpawnLocation", workspace, { Name = "SpawnLocation", Size = Vector3.new(12, 1, 12), CFrame = CFrame.new(0, 0.5, 0) })
+	for _, class in { "Sky", "Atmosphere", "SunRaysEffect", "BloomEffect", "DepthOfFieldEffect" } do
+		add(class, game:GetService("Lighting"), {})
+	end
+end
+
+local held -- an instance that the test keeps an eye on
+local function at(path)
+	local here = game
+	for name in path:gmatch("[^/]+") do
+		here = here:FindFirstChild(name)
+	end
+	return here
+end
 
 -- The window of the plugin takes any property, so its instances are plain tables here.
 local function widgetPart(class)
@@ -219,7 +246,11 @@ local function everything()
 			table.insert(words, part.Text)
 		end
 	end
+	local light, camera = game:GetService("Lighting"), workspace.CurrentCamera
 	return {
+		held = if held then #held:GetDescendants() else nil,
+		light = { TimeOfDay = light.TimeOfDay, Brightness = light.Brightness },
+		camera = { camera.CFrame:GetComponents() },
 		all = all, steps = history.steps, moved = places, scales = scales, kept = kept,
 		active = toolbarButton.active, words = words,
 	}
@@ -230,6 +261,10 @@ run(plugin)
 net.serve(tonumber(process.args[2]) :: number, function(request)
 	if request.path == "/block" then
 		history.blocked = not history.blocked
+	elseif request.path == "/template" then
+		template()
+	elseif request.path:match("^/hold/") then
+		held = at(request.path:gsub("^/hold/", ""))
 	elseif request.path == "/press" then
 		for _, part in panelParts do
 			if part.ClassName == "TextButton" then

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import subprocess
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -226,11 +228,27 @@ def test_a_place_has_the_light_of_the_theme(theme: str) -> None:
     services = place(plan_map(Wish(theme=theme, places=2, density=0)), "Map")
     assert [s.kind for s in services] == ["Workspace", "Lighting"]
     world, light = services
-    assert [n.name for n in world.children] == ["Map"]
+    assert [n.name for n in world.children] == ["Map", "Camera"]
     assert light.find("Atmosphere") is not None
     clock = int(str(light.props["TimeOfDay"])[:2])  # ClockTime is not kept in files
     dark = clock < 6 or clock > 18
     assert dark == (theme in ("haunted", "neon"))
+
+
+@pytest.mark.parametrize("asked", [{}, {"places": 2, "density": 0}, {"places": 12, "slots": 12}])
+def test_a_place_opens_where_one_sees_the_whole_land(asked: dict[str, Any]) -> None:
+    plan = plan_map(Wish(theme="meadow", **asked))
+    world = place(plan, "Map")[0]
+    camera = next(n for n in world.children if n.kind == "Camera")
+    assert world.props["CurrentCamera"] == Value("Ref", (camera.id,))
+    eye, turn = np.split(np.array(numbers(camera, "CFrame")), [3])
+    turn = turn.reshape(3, 3)  # its columns are to the right, up, and back
+    assert np.isclose(np.linalg.det(turn), 1) and turn[1][0] == 0 < turn[1][1]
+    x0, z0, x1, z1 = plan.floor
+    x, y, back = ((np.array([(x, 0, z) for x in (x0, x1) for z in (z0, z1)]) - eye) @ turn).T
+    assert (back < 0).all()
+    half = math.tan(math.radians(70 / 2))  # what Studio shows from the middle to the top
+    assert np.abs(y / back).max() < half and half < np.abs(x / back).max() < 1.5 * half
 
 
 def test_the_file_is_small_enough_to_open() -> None:
@@ -254,6 +272,7 @@ def test_another_program_opens_the_place(tmp_path: Path, plan: Plan) -> None:
         ("Workspace.Map.Places.Base2Slot3", "Transparency"): "1",
         ("Workspace.Map.Places.Spawn", "Neutral"): "true",
         ("Lighting", "TimeOfDay"): "17:36:00",
+        ("Workspace", "CurrentCamera"): "Camera",
     }  # fmt: skip
     reader = Path(__file__).parents[1] / "luau/read_place.luau"
     command = [str(LUNE), "run", str(reader), str(file), json.dumps(list(wanted))]

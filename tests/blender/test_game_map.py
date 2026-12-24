@@ -9,6 +9,9 @@ from typing import Any
 import pytest
 
 from forge_studio.context import AppContext
+from forge_studio.errors import NotFound, ValidationFailed
+from forge_studio.maps.roblox import model
+from forge_studio.roblox.tree import to_xml
 from tests.helpers import call
 
 pytestmark = pytest.mark.blender
@@ -84,6 +87,23 @@ async def test_a_file_that_somebody_changed_is_kept(app: AppContext) -> None:
     kept = [p for p in path.parent.glob("*.rbxmx") if p.read_text("utf-8") == "mine"]
     assert again.ok and len(kept) == 1 and kept[0] != path
     assert any(kept[0].name in w for w in again.warnings)
+
+
+async def test_a_map_can_be_planned_again_from_its_recipe(app: AppContext) -> None:
+    assert app.game_maps.names() == []
+    path = Path((await build(app, name="Doces & Balas")).data.roblox_model)
+    assert app.game_maps.names() == ["Doces & Balas"]
+    plan = app.game_maps.again("Doces & Balas")
+    assert to_xml([model(plan, "Doces & Balas")]) == path.read_text("utf-8")
+    with pytest.raises(NotFound, match="no map"):
+        app.game_maps.again("Another")
+    # A recipe is a file that anybody can write, so it is checked like any other wish.
+    recipe = next(path.parent.glob("*.json"))
+    recipe.write_text('{"game_map": {"name": "Doces & Balas", "game": "steal", "theme": "lava"}}')
+    with pytest.raises(ValidationFailed):
+        app.game_maps.again("Doces & Balas")
+    recipe.write_text("[]")
+    assert app.game_maps.names() == []
 
 
 async def test_a_map_that_is_too_large_leaves_nothing_behind(app: AppContext) -> None:

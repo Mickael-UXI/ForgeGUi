@@ -39,6 +39,7 @@ ENUMS: dict[str, dict[str, int]] = {
         "Glass": 1568, "ForceField": 1584,
     },
     "PartType": {"Ball": 0, "Block": 1, "Cylinder": 2, "Wedge": 3, "CornerWedge": 4},
+    "MeshType": {"Head": 0, "Sphere": 3, "Cylinder": 4, "FileMesh": 5, "Brick": 6},
     "SurfaceType": {"Smooth": 0, "Studs": 3, "Inlet": 4},
     "EasingStyle": {
         "Linear": 0, "Sine": 1, "Back": 2, "Quad": 3, "Quart": 4, "Quint": 5, "Bounce": 6,
@@ -47,11 +48,13 @@ ENUMS: dict[str, dict[str, int]] = {
     "EasingDirection": {"In": 0, "Out": 1, "InOut": 2},
     "NormalId": {"Right": 0, "Top": 1, "Back": 2, "Left": 3, "Bottom": 4, "Front": 5},
     "ZIndexBehavior": {"Global": 0, "Sibling": 1},
+    "SurfaceGuiSizingMode": {"FixedSize": 0, "PixelsPerStud": 1},
     "ScreenInsets": {"None": 0, "DeviceSafeInsets": 1, "CoreUISafeInsets": 2, "TopbarSafeInsets": 3},
     "TextXAlignment": {"Left": 0, "Right": 1, "Center": 2},
     "TextYAlignment": {"Top": 0, "Center": 1, "Bottom": 2},
     "Font": {"FredokaOne": 26, "LuckiestGuy": 32, "GothamBold": 19, "BuilderSansBold": 48},
     "RunContext": {"Legacy": 0, "Server": 1, "Client": 2, "Plugin": 3},
+    "LightingStyle": {"Realistic": 0, "Soft": 1},
     "Technology": {"Legacy": 0, "Voxel": 1, "Compatibility": 2, "ShadowMap": 3, "Future": 4},
     "CollisionFidelity": {"Default": 0, "Hull": 1, "Box": 2, "PreciseConvexDecomposition": 3},
 }  # fmt: skip

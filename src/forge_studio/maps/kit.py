@@ -45,11 +45,10 @@ class Kit:
     def put(
         self, name: str, folder: str, parts: list[Part], at: Vec = (0.0, 0.0, 0.0), yaw: float = 0.0,
         scale: float = 1.0, *, model: str = "", tags: Sequence[str] = (),
-        attributes: dict[str, str | float] | None = None,
+        attributes: dict[str, str | float] | None = None, backdrop: bool = False,
     ) -> Thing:  # fmt: skip
-        thing = Thing(
-            name, folder, parts, at, yaw % 360, scale, model, attributes or {}, list(tags)
-        )
+        thing = Thing(name, folder, parts, at, yaw % 360, scale, model, attributes or {}, list(tags),
+                      backdrop=backdrop)  # fmt: skip
         self.things.append(thing)
         return thing
 

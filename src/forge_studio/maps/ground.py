@@ -72,7 +72,7 @@ def sea(kit: Kit, rect: Rect) -> None:
         wide = rng.uniform(9, 30)
         parts.append(block(wide, 1.4, wide * rng.uniform(0.5, 0.9), x + w / 2 * far * 1.25 * math.cos(a), SEA - 0.7 + 0.02 * i,
                            z + d / 2 * far * 1.35 * math.sin(a), kit.look.earth[i % 3], (0, rng.uniform(0, 90), 0), name="Crust"))  # fmt: skip
-    kit.put("Sea", "Ground", parts)
+    kit.put("Sea", "Ground", parts, backdrop=True)
 
 
 def cliffs(kit: Kit, long: float, x: float, z: float, yaw: float, tiers: int = 3, tag: str = "") -> None:  # fmt: skip
@@ -140,4 +140,4 @@ def clouds(kit: Kit, rect: Rect) -> None:
         a = math.radians(-8 + 196 * i / 7)
         x = (x0 + x1) / 2 + (x1 - x0) * 0.68 * math.cos(a)
         z = (z0 + z1) / 2 - (z1 - z0) * 0.98 * math.sin(a)
-        kit.put("Cloud", "Sky", cloud(kit.look.stone[0], rng.uniform(26, 46), i), (x, rng.uniform(40, 96), z), rng.uniform(0, 360))  # fmt: skip
+        kit.put("Cloud", "Sky", cloud(kit.look.stone[0], rng.uniform(26, 46), i), (x, rng.uniform(40, 96), z), rng.uniform(0, 360), backdrop=True)  # fmt: skip

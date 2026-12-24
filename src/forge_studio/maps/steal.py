@@ -72,7 +72,7 @@ def _land(kit: Kit, land: Rect, square: float, half: float, far: float) -> None:
         ground.cliffs(kit, back + 8, side * (52 + back / 2 + 4), -far + 3, 180, tag=tag)
     ground.cliffs(kit, 2 * far - 8, -half + 3, -4, 270, tag="Left")
     ground.cliffs(kit, 2 * far - 8, half - 3, -4, 90, tag="Right")
-    kit.put("Mountain", "Landmarks", kit.look.mountain(kit.look), (0, -2, -far - 50), 180)
+    kit.put("Mountain", "Landmarks", kit.look.mountain(kit.look), (0, -2, -far - 50), 180, backdrop=True)  # fmt: skip
     ground.clouds(kit, land)
 
 

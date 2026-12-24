@@ -109,6 +109,7 @@ class Thing:
     attributes: dict[str, str | float] = field(default_factory=dict)
     tags: list[str] = field(default_factory=list)
     children: list[Thing] = field(default_factory=list)
+    backdrop: bool = False  # only to be looked at from afar
 
     def placed(self) -> list[Part]:
         return [part.moved(self.at, self.yaw, self.scale) for part in self.parts]

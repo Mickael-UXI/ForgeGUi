@@ -811,16 +811,16 @@ async def test_the_marketplace_says_what_is_missing_when_nobody_can_sign_in(page
     await expect(page.get_by_text("The marketplace is not connected")).to_be_visible()
 
 
-async def test_nobody_sees_it_without_access(window: Window, page: Any) -> None:
-    rail = page.locator(".rail")
-    await playwright.expect(rail.get_by_role("button", name="ForgeInfinity")).to_have_count(0)
+async def test_everybody_sees_forge_infinity(page: Any) -> None:
+    expect = playwright.expect
+    await expect(page.locator(".rail").get_by_role("button", name="ForgeInfinity")).to_be_visible()
     await page.locator("#who").click()
-    await playwright.expect(page.locator(".menu")).to_contain_text("Team")
-    await playwright.expect(page.locator(".menu")).not_to_contain_text("ForgeInfinity")
+    await expect(page.locator(".menu")).to_contain_text("Team")
+    await expect(page.locator(".menu")).to_contain_text("ForgeInfinity")
 
 
 async def test_the_order_is_changed_and_the_next_one_goes_on(
-    chain: Window, vendor: Vendor, page: Any, monkeypatch: pytest.MonkeyPatch
+    chain: Window, vendor: Vendor, page: Any
 ) -> None:
     expect = playwright.expect
     await page.locator(".rail").get_by_role("button", name="ForgeInfinity").click()
@@ -865,13 +865,6 @@ async def test_the_order_is_changed_and_the_next_one_goes_on(
     vendor.fails_with = None
     await rows.filter(has_text="Another server").get_by_role("button", name="Try it now").click()
     await expect(page.locator(".loop li.now")).to_contain_text("Another server")
-
-    # An administrator takes the access back.
-    monkeypatch.setattr(type(chain.studio.cloud), "infinity", False)
-    chain.studio.tell_cloud()
-    await expect(page.locator("#area-infinity")).to_be_hidden()
-    await expect(page.locator("#who")).not_to_contain_text("ForgeInfinity")
-    await expect(page.locator(".rail")).not_to_contain_text(re.compile("ForgeInfinity"))
 
 
 async def test_a_model_is_named_by_hand_where_a_server_has_no_list(

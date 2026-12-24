@@ -69,7 +69,6 @@ def test_functions_with_more_rights_are_only_open_to_whom_they_check(db: Databas
     assert may("authenticated") == {
         "ban", "mute", "set_role", "people", "count_download", "review_item", "review_comment",
         "my_usage", "withdraw_item", "staff_numbers", "oldest_version", "require_version",
-        "give_infinity",
     }  # fmt: skip
     loose = db.sql(
         "select string_agg(p.proname, ',') from pg_proc p join pg_namespace n on n.oid = "
@@ -151,30 +150,12 @@ def test_staff_can_ban_and_mute_and_it_works_at_once(db: Database) -> None:
     refused(db, mod, f"select ban('{bad}', 'x')", "Only moderators")  # banned staff has no power
 
 
-def test_only_an_admin_lets_somebody_use_forge_infinity(db: Database) -> None:
+def test_nobody_has_to_be_let_into_forge_infinity(db: Database) -> None:
+    columns = "select string_agg(attname, ',') from pg_attribute where attnum > 0 and attrelid = "
+    assert "infinity" not in db.sql(columns + "'public.standing'::regclass and not attisdropped")
     admin = role(db, db.person("Admin"), "admin")
-    mod = role(db, db.person("Mod"), "moderator")
-    one = db.person("One")
-    mine = "select infinity from standing where id = auth.uid()"
-    assert db.as_person(one, mine) == "f"
-    for who in (one, mod):
-        refused(db, who, f"select give_infinity('{one}', true)", "Only admins")
-    refused(db, one, f"update standing set infinity = true where id = '{one}'", "permission denied")
-    refused(db, None, f"select give_infinity('{one}', true)", "permission denied")
-
-    db.as_person(admin, f"select give_infinity('{one}', true)")
-    assert db.as_person(one, mine) == "t"
-    assert db.as_person(mod, "select infinity from people('One')") == "t"
-    assert db.as_person(mod, "select infinity from people('Mod')") == "f"
-    assert db.as_person(mod, "select infinity from people('Admin')") == "t"  # they always may
-    db.as_person(admin, f"select give_infinity('{one}', false)")
-    assert db.as_person(one, mine) == "f"
-    log = "select string_agg(action, ',' order by id) from moderation_log"
-    assert db.as_person(mod, log) == "give infinity,take infinity"
-    nobody = "00000000-0000-0000-0000-000000000000"
-    refused(db, admin, f"select give_infinity('{nobody}', true)", "does not exist")
-    db.sql(f"update standing set banned_until = 'infinity' where id = '{admin}'")
-    refused(db, admin, f"select give_infinity('{one}', true)", "Only admins")
+    db.person("One")
+    assert db.as_person(admin, "select name || role from people('One')") == "Onemember"
 
 
 def test_only_a_check_makes_an_item_public(db: Database) -> None:

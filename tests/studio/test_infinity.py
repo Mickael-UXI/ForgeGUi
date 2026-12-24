@@ -20,18 +20,18 @@ from tests.studio.test_talking import texts
 LIMIT = (429, {"error": {"message": "Too many requests"}})
 
 
-async def test_only_people_who_were_let_in(window: Window) -> None:
-    assert (await window.get("/api/state"))["infinity"] == {
-        "allowed": False, "links": [], "now": None, "moves": [],
-    }  # fmt: skip
-    id_ = (await window.post("/api/conversations"))["id"]
-    answer = await window.send(
-        "POST", f"/api/conversations/{id_}/messages", text="A box", to="infinity"
-    )
-    assert answer.status_code == 409
-    assert "administrator" in answer.json()["error"]["message"]
-    assert (await window.get(f"/api/conversations/{id_}"))["messages"] == []
-    assert (await window.send("GET", "/api/thinking/infinity")).status_code == 409
+async def test_everybody_can_use_it(window: Window) -> None:
+    """Nobody has to be let in, and it needs no sign-in at Forge Studio."""
+    await window.studio.claude_code.check()
+    state = (await window.get("/api/state"))["infinity"]
+    assert [link["agent"] for link in state["links"]] == ["claude"]
+    assert state["now"] == "claude"
+    assert set(state) == {"links", "now", "moves"}
+    found = await window.talk("A box", "infinity")
+    assert [(m["author"], m["status"]) for m in found["messages"]] == [
+        ("you", "done"), ("claude", "done"),
+    ]  # fmt: skip
+    assert (await window.send("GET", "/api/thinking/infinity")).status_code == 200
 
 
 async def test_the_next_one_goes_on_where_the_first_had_to_stop(
@@ -133,7 +133,7 @@ async def test_the_users_own_limit_ends_it(chain: Window, vendor: Vendor) -> Non
     assert found["messages"][1]["problem"]["code"] == "LIMIT_REACHED"
 
 
-async def test_what_can_cost_money_waits_for_the_user(let_in: Window, vendor: Vendor) -> None:
+async def test_what_can_cost_money_waits_for_the_user(window: Window, vendor: Vendor) -> None:
     chosen = Preferences.model_validate({
         "claude": {"via": "key"},
         "providers": {"openrouter": {"model": "a/b:free"},
@@ -145,14 +145,14 @@ async def test_what_can_cost_money_waits_for_the_user(let_in: Window, vendor: Ve
     chosen.providers["openrouter"].model = "a/b"
     assert may_cost("openrouter", chosen)
 
-    await let_in.prefer(claude={"via": "key"})
-    await let_in.send("PUT", "/api/accounts/claude/key", key="sk-ant-good")
-    (link,) = (await let_in.get("/api/state"))["infinity"]["links"]
+    await window.prefer(claude={"via": "key"})
+    await window.send("PUT", "/api/accounts/claude/key", key="sk-ant-good")
+    (link,) = (await window.get("/api/state"))["infinity"]["links"]
     assert link == {"agent": "claude", "on": False, "costs": True, "until": None, "why": None}
-    answer = await let_in.send("GET", "/api/thinking/infinity")
+    answer = await window.send("GET", "/api/thinking/infinity")
     assert answer.json()["error"]["message"] == "No service is switched on in ForgeInfinity."
-    await let_in.prefer(infinity={"use": {"claude": True}})
-    assert (await let_in.talk("A box", "infinity"))["messages"][1]["status"] == "done"
+    await window.prefer(infinity={"use": {"claude": True}})
+    assert (await window.talk("A box", "infinity"))["messages"][1]["status"] == "done"
 
 
 async def test_a_dead_service_is_left_out_before_anything_is_said(

@@ -115,8 +115,7 @@ conversation until you choose **Use this one** and send it yourself. Each try is
 Here the services that you connected take turns. When one reaches its limit or does not answer, the next one goes on with the same work:
 it reads the conversation and looks at what was already built. The conversation shows who stopped, why, and who went on.
 
-- **Who may use it.** Administrators, and the people whom they let in: **Moderation, People**, the menu beside a person, **Let them use
-  ForgeInfinity**. Everybody else does not see the area. It needs an app with a [sign-in](cloud.md).
+- **How to begin.** Everybody can use it. Choose **ForgeInfinity** at the message box, or **Talk here** in the area.
 - **The order.** Drag the services, or use the arrows. The switch takes one out.
 - **Money.** Services that are paid by use are off at first. An answer from them costs what they charge.
 - **A rest.** A service that ran out is left alone until its limit ends, or for a while when it does not say when. **Try it now** ends the

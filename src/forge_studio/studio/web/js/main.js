@@ -16,9 +16,10 @@ import { wear } from "./themes.js";
 import { Tour } from "./tour.js";
 
 // Areas are loaded when they are opened for the first time. `talk`: the conversation fits beside it.
+const ABOVE = 8; // so many of them stand at the top of the rail, the others at its foot
 const AREAS = {
   studio: { icon: "cube", name: "3D studio", talk: true, load: () => import("./areas/studio.js") },
-  infinity: { icon: "infinity", name: "ForgeInfinity", infinity: true, load: () => import("./areas/infinity.js") },
+  infinity: { icon: "infinity", name: "ForgeInfinity", load: () => import("./areas/infinity.js") },
   room: { icon: "team", name: "Agents’ workshop", load: () => import("./areas/room.js") },
   sound: { icon: "wave", name: "Sounds and music", talk: true, load: () => import("./areas/sound.js") },
   pixels: { icon: "pixels", name: "Sprites and effects", talk: true, load: () => import("./areas/pixels.js") },
@@ -131,9 +132,7 @@ class App {
       "aria-current": this.area === name && "page", onclick: () => this.go(name) }, this.area === name && h("i", { class: "here" }), icon(about.icon), names && h("span", {}, t(about.name)), mark);
     const mark = asking ? h("span", { class: "mark", title: t("waits for you") }) : run ? h("span", { class: "mark busy", title: t("working") }) : null;
     const staff = ["moderator", "admin"].includes(this.state.cloud?.person?.role);
-    const endless = this.state.infinity.allowed;
-    const areas = Object.entries(AREAS).filter(([, about]) => (staff || !about.staff) && (endless || !about.infinity));
-    const above = endless ? 8 : 7;
+    const areas = Object.entries(AREAS).filter(([, about]) => staff || !about.staff);
     const fold = names ? t("Close the side bar") : t("Open the side bar");
     for (const [name, value] of Object.entries({ title: fold, "aria-label": fold, "aria-expanded": String(names) })) this.fold.setAttribute(name, value);
     rail.setAttribute("aria-label", t("Areas"));
@@ -146,9 +145,9 @@ class App {
       h("div", { class: "rail-areas" },
         place("home", { icon: "chat", name: "Conversation" }, this.area !== "home" && mark),
         h("hr"),
-        areas.slice(0, above).map(([name, about]) => place(name, about, name === "room" && this.area !== "room" && mark)),
+        areas.slice(0, ABOVE).map(([name, about]) => place(name, about, name === "room" && this.area !== "room" && mark)),
         h("div", { class: "push" }),
-        areas.slice(above).map(([name, about]) => place(name, about))),
+        areas.slice(ABOVE).map(([name, about]) => place(name, about))),
       profileChip(this, names));
     if (!names) byId("tabs").prepend(this.fold);
     if (held) this.fold.focus();
@@ -281,11 +280,8 @@ class App {
       lastTime(this);
       this.drawRail();
     } else if (event.kind === "infinity") {
-      const { allowed } = state.infinity;
       state.infinity = event.infinity;
-      if (allowed !== event.infinity.allowed) this.drawRail();
-      if (this.area === "infinity" && !event.infinity.allowed) this.go("home"); // an administrator took it back
-      if (allowed || event.infinity.allowed) this.composer.draw();
+      this.composer.draw();
     } else if (event.kind === "limits") state.usage = event.limits;
     else if (event.kind === "roblox") state.roblox = event.roblox;
     else if (event.kind === "blender_setup") state.blender_setup = event.setup;

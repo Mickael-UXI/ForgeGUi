@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
-from forge_studio.errors import AccountError, StudioError
+from forge_studio.errors import AccountError
 from forge_studio.studio.conversations import AGENT_NAMES, VENDORS, Agent
 from forge_studio.studio.engines.base import DECLINED, UNFINISHED
 from forge_studio.studio.providers import LOCAL_HOSTS, PROVIDERS
@@ -60,21 +60,14 @@ class Chain:
         preferences: Callable[[], Preferences],
         connected: Callable[[], list[Agent]],
         book: LimitBook,
-        allowed: Callable[[], bool],
         changed: Callable[[], None],
     ) -> None:
         self._preferences = preferences
         self._connected = connected
         self._book = book
-        self._allowed = allowed
         self._changed = changed
         self._rests: dict[Agent, Rest] = {}
         self._moves: deque[dict[str, Any]] = deque(maxlen=KEPT_MOVES)
-
-    @property
-    def allowed(self) -> bool:
-        """Only an administrator lets somebody in. Without a sign-in there is nobody to do it."""
-        return self._allowed()
 
     def _order(self, connected: list[Agent]) -> list[Agent]:
         """The user's order. Those that they have not placed yet come after it."""
@@ -98,11 +91,6 @@ class Chain:
 
     def check(self) -> None:
         """Whether a run may begin; says what is missing."""
-        if not self.allowed:
-            raise StudioError(
-                "ForgeInfinity is only for people whom an administrator let in.",
-                hint="Ask an administrator of Forge Studio for it.",
-            )
         if not any(self._is_on(a) for a in self._connected()):
             raise AccountError(
                 "No service is switched on in ForgeInfinity.",
@@ -159,8 +147,6 @@ class Chain:
     # --- for the page -----------------------------------------------------------------------
 
     def state(self) -> dict[str, Any]:
-        if not self.allowed:
-            return {"allowed": False, "links": [], "now": None, "moves": []}
         preferences = self._preferences()
         links = []
         for agent in self._order(self._connected()):
@@ -171,4 +157,4 @@ class Chain:
                 "until": rest and rest.until, "why": rest and rest.why,
             })  # fmt: skip
         now = next((x["agent"] for x in links if x["on"] and not x["until"]), None)
-        return {"allowed": True, "links": links, "now": now, "moves": list(self._moves)}
+        return {"links": links, "now": now, "moves": list(self._moves)}

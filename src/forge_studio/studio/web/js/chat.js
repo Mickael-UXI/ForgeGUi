@@ -337,7 +337,7 @@ export class Chat {
   problem(message) {
     const { problem, author, role } = message;
     if (problem.next) return h("p", { class: "handover" }, icon("infinity"), h("span", {}, closed(t(problem.message)), " ", t("{name} goes on.", { name: nameOf(problem.next) })));
-    const endless = this.messages.findLast((m) => m.author === "you")?.to === "infinity" && this.app.state.infinity.allowed;
+    const endless = this.messages.findLast((m) => m.author === "you")?.to === "infinity";
     const buttons = [];
     const alone = !role && message === this.messages.at(-1); // the team's turns follow each other
     const goesOn = alone && problem.code === "LIMIT_REACHED"; // a limit of the user's own: what was built stays

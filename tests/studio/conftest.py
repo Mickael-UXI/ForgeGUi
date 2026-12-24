@@ -142,20 +142,13 @@ async def shot(page: Any, name: str) -> None:
 
 
 @pytest.fixture
-def let_in(window: Window, monkeypatch: pytest.MonkeyPatch) -> Window:
-    """What an administrator does for somebody."""
-    monkeypatch.setattr(type(window.studio.cloud), "infinity", True)
-    return window
-
-
-@pytest.fixture
-async def chain(let_in: Window, vendor: Vendor) -> Window:
+async def chain(window: Window, vendor: Vendor) -> Window:
     """The own server first, then the plan of ChatGPT, then Claude Code."""
     address = f"{vendor.url}/chat/v1"
-    await let_in.studio.claude_code.check()  # the start asks it too, but waits for nobody
-    await let_in.sign_in_chatgpt()
-    await let_in.prefer(
+    await window.studio.claude_code.check()  # the start asks it too, but waits for nobody
+    await window.sign_in_chatgpt()
+    await window.prefer(
         providers={"own": {"address": address, "model": "big"}},
         infinity={"order": ["own", "chatgpt", "claude"], "use": {}},
     )
-    return let_in
+    return window

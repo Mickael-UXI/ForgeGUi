@@ -199,27 +199,26 @@ async def test_staff_hides_and_bans_and_the_log_says_so(
     assert db.sql("select file_bytes from app_limits") == str(10 * 2**20)
 
 
-async def test_an_administrator_gives_and_takes_forge_infinity(
+async def test_what_was_decided_about_forge_infinity_before_can_still_be_read(
     locked: Window, page: Any, platform: Platform
 ) -> None:
     db, expect = platform.db, playwright.expect
     lia = db.person("Lia")
-    await expect(page.locator(".rail")).not_to_contain_text("ForgeInfinity")
-    promote(db, db.sql("select id from profiles where name = 'Mika'"), "admin")
+    await expect(page.locator(".rail")).to_contain_text("ForgeInfinity")
+    me = db.sql("select id from profiles where name = 'Mika'")
+    promote(db, me, "admin")
+    db.sql(
+        "insert into moderation_log (actor, subject, action) values "
+        f"('{me}', '{lia}', 'give infinity'), ('{me}', '{lia}', 'take infinity')"
+    )
     await locked.post("/api/cloud/retry")
-    await area(page, "ForgeInfinity")
-    await expect(page.locator(".infinity-now")).to_contain_text("Claude answers now")
-    await page.get_by_role("button", name="Choose people").click()
+    await area(page, "Moderation")
+    await page.get_by_role("button", name="People", exact=True).click()
     line = page.locator(".people li").filter(has_text="Lia")
     await line.get_by_role("button").last.click()
-    await page.get_by_role("button", name="Let them use ForgeInfinity").click()
-    await expect(page.locator(".toasts")).to_contain_text("Lia can use ForgeInfinity now")
-    await expect(line).to_contain_text("May use ForgeInfinity")
-    await shot(page, "infinity_people")
-    assert db.sql(f"select infinity from standing where id = '{lia}'") == "t"
-    await line.get_by_role("button").last.click()
-    await page.get_by_role("button", name="Take ForgeInfinity away").click()
-    await expect(line).not_to_contain_text("May use ForgeInfinity")
+    await expect(page.locator(".menu")).to_contain_text("Make them a moderator")
+    await expect(page.locator(".menu")).not_to_contain_text("ForgeInfinity")
+    await page.keyboard.press("Escape")
     await page.get_by_role("button", name="What was decided").click()
     lines = page.locator(".record tbody tr")
     await expect(lines.nth(0)).to_contain_text("Mika took ForgeInfinity from Lia")

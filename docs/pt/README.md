@@ -77,8 +77,7 @@ quiser. Nada vai para a conversa até você escolher **Usar este** e enviar. Cad
 Aqui os serviços que você conectou se revezam. Quando um chega ao limite ou não responde, o próximo continua o mesmo trabalho: ele lê a
 conversa e olha o que já foi feito. A conversa mostra quem parou, por quê, e quem continuou.
 
-- **Quem pode usar.** Administradores e as pessoas que eles liberam: **Moderação, Pessoas**, o menu ao lado da pessoa, **Liberar o
-  ForgeInfinity**. Os outros não veem a área. Precisa de um app com [login](#ligar-a-parte-online).
+- **Como começar.** Todo mundo pode usar. Escolha **ForgeInfinity** na caixa de mensagem, ou **Conversar aqui** na área.
 - **A ordem.** Arraste os serviços ou use as setas. A chave tira um deles.
 - **Dinheiro.** Serviços pagos por uso começam desligados. Uma resposta deles custa o que eles cobram.
 - **Descanso.** Um serviço que acabou fica em paz até o limite dele terminar. **Tentar agora** termina o descanso.
@@ -132,7 +131,7 @@ A área **Moderação** aparece para moderadores e administradores.
 | Decidir sobre denúncias, publicações em espera ou escondidas e comentários | sim | sim |
 | Silenciar e banir membros | sim | sim |
 | Silenciar e banir moderadores | não | sim |
-| Dar e tirar cargos, liberar o ForgeInfinity, mudar os limites, encerrar versões antigas | não | sim |
+| Dar e tirar cargos, mudar os limites, encerrar versões antigas | não | sim |
 
 - **Silenciado**: olha, baixa, curte e denuncia, mas não publica nem comenta.
 - **Banido**: sai da conta e não usa o app; o que publicou deixa de aparecer.
@@ -186,7 +185,7 @@ supabase functions deploy forge
 ```
 
 Rode os dois últimos de novo sempre que uma atualização mudar algo em `supabase/`. **Se você configurou isto antes de 25 de dezembro de
-2026, faça agora**: o marketplace, o fim das versões antigas e liberar pessoas no ForgeInfinity precisam da parte mais nova.
+2026, faça agora**: o marketplace e o fim das versões antigas precisam da parte mais nova.
 
 **5. Supabase, os segredos da função.** Em *Edge Functions, Secrets*:
 

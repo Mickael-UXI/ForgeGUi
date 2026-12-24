@@ -330,40 +330,15 @@ async def test_the_panel_is_for_staff(locked: Window, platform: Platform) -> Non
     assert (await locked.get("/api/market/limits"))["item_files"] == 3
 
 
-async def test_an_administrator_lets_somebody_use_forge_infinity(
-    locked: Window, platform: Platform
-) -> None:
-    db = platform.db
-    me = (await sign_in(locked))["person"]["id"]
-    boss, lia = db.person("Boss"), db.person("Lia")
-    promote(db, boss, "admin")
-
-    async def allowed() -> bool:
-        await locked.post("/api/cloud/retry")
-        found: bool = (await locked.get("/api/state"))["infinity"]["allowed"]
-        return found
-
-    assert not await allowed()
-    at = f"/api/staff/people/{lia}/infinity"
-    await refused(locked, "PUT", at, "Only admins", allowed=True)
-    db.as_person(boss, f"select give_infinity('{me}', true)")
-    assert await allowed()
-    db.as_person(boss, f"select give_infinity('{me}', false)")
-    assert not await allowed()
-
-    promote(db, me, "moderator")
-    assert not await allowed()
-    await refused(locked, "PUT", at, "Only admins", allowed=True)
-    promote(db, me, "admin")  # an administrator needs nobody's leave
-    assert await allowed()
-    assert (await locked.send("PUT", at, allowed=True)).status_code == 200
-    (found,) = (await locked.get("/api/staff/people?words=lia"))["people"]
-    assert found["infinity"] is True
-    assert (await locked.send("PUT", at, allowed="perhaps")).status_code == 409
-    lines = (await locked.get("/api/staff/log"))["lines"]
-    assert [(x["action"], x["subject"]) for x in lines] == [
-        ("give infinity", "Lia"), ("take infinity", "Mika"), ("give infinity", "Mika"),
-    ]  # fmt: skip
+async def test_forge_infinity_is_open_to_everybody_who_is_inside(locked: Window) -> None:
+    person = (await sign_in(locked))["person"]
+    assert person["role"] == "member"
+    assert "infinity" not in person
+    state = (await locked.get("/api/state"))["infinity"]
+    assert [link["agent"] for link in state["links"]] == ["claude"]
+    lia = "00000000-0000-0000-0000-000000000001"
+    answer = await locked.send("PUT", f"/api/staff/people/{lia}/infinity", allowed=True)
+    assert answer.status_code == 404  # nobody gives it, so nobody can take it away
 
 
 async def test_only_administrators_end_old_versions(

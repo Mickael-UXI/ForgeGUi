@@ -50,7 +50,7 @@ export class Area {
   }
 
   take(event) {
-    if (this.shown && !this.dragged && ["infinity", "accounts", "preferences", "run", "limits", "cloud"].includes(event.kind)) this.draw();
+    if (this.shown && !this.dragged && ["infinity", "accounts", "preferences", "run", "limits"].includes(event.kind)) this.draw();
   }
 
   get links() {
@@ -58,7 +58,7 @@ export class Area {
   }
 
   draw() {
-    const { infinity, cloud } = this.app.state;
+    const { infinity } = this.app.state;
     const { links } = this;
     const held = this.page.contains(document.activeElement) ? document.activeElement : null;
     const now = answersNow(infinity);
@@ -80,9 +80,7 @@ export class Area {
         Object.keys(VENDORS).some((a) => !links.some((l) => l.agent === a)) && h("button", { class: "button", onclick: () => this.app.openAccounts() }, t("Connect Claude or ChatGPT"))),
       h("p", { class: "dim" }, t("It is one account of your own for each service. Several accounts of the same service, to get around its limits, break its rules and can cost you the accounts.")),
       infinity.moves.length > 0 && h("section", {}, h("h2", {}, t("Last changes")), h("ul", { class: "moves" }, infinity.moves.slice(-8).reverse().map((m) => h("li", {},
-        h("time", {}, moment(m.at * 1000)), h("span", {}, t("{a} stopped and {b} went on.", { a: nameOf(m.from), b: nameOf(m.to) }), m.why && h("small", {}, closed(t(m.why)))))))),
-      cloud?.person?.role === "admin" && h("section", {}, h("h2", {}, t("Who may use it")), h("p", {}, t("Only administrators and the people whom an administrator let in see this area.")),
-        h("div", { class: "row" }, h("button", { class: "button", onclick: () => this.app.go("staff", "people") }, icon("team"), t("Choose people")))));
+        h("time", {}, moment(m.at * 1000)), h("span", {}, t("{a} stopped and {b} went on.", { a: nameOf(m.from), b: nameOf(m.to) }), m.why && h("small", {}, closed(t(m.why)))))))));
     if (held?.dataset.go) { // the same button of the same service, wherever it is now
       const agent = held.closest("[data-link]").dataset.link;
       const all = [...this.page.querySelectorAll(`[data-link="${CSS.escape(agent)}"] [data-go]`)].filter((b) => !b.disabled);

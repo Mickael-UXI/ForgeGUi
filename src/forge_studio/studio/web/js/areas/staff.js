@@ -166,7 +166,6 @@ export class Area {
     const button = h("button", { class: "quiet square", title: t("What to do"), "aria-label": t("What to do with {name}", { name: person.name }), "aria-expanded": "false", onclick: () => toggleMenu(button, this.choices(person, above), { right: true }) }, icon("dots"));
     return h("li", {}, portrait(person), h("div", {}, h("b", {}, person.name), me && h("span", { class: "dim" }, ` ${t("(you)")}`),
       h("small", {}, [{ admin: t("Administrator"), moderator: t("Moderator") }[person.role], t("Here since {day}", { day: day(person.since) })].filter(Boolean).join(". ")),
-      person.infinity && h("small", {}, t("May use ForgeInfinity")),
       person.ban && h("small", { class: "bad" }, `${t("Banned")} ${until(person.ban)}. ${person.ban.reason ?? ""}`),
       person.mute && h("small", { class: "bad" }, `${t("Muted")} ${until(person.mute)}. ${person.mute.reason ?? ""}`)),
     !me && (!above || this.isAdmin) && h("div", { class: "menu-holder" }, button));
@@ -178,10 +177,7 @@ export class Area {
     return [
       !above && (person.mute ? h("button", { onclick: end("mute", t("{name} can speak again", { name: person.name })) }, icon("chat"), t("End the mute")) : h("button", { onclick: () => this.judge(person, "mute") }, icon("pause"), t("Mute …"))),
       !above && (person.ban ? h("button", { onclick: end("ban", t("{name} can come in again", { name: person.name })) }, icon("undo"), t("End the ban")) : h("button", { onclick: () => this.judge(person, "ban") }, icon("out"), t("Ban …"))),
-      this.isAdmin && [!above && h("hr"), role("member", t("Make them a member")), role("moderator", t("Make them a moderator")), role("admin", t("Make them an administrator")),
-        person.role !== "admin" && [h("hr"), h("button", { onclick: () => this.act(() => call("PUT", `/api/staff/people/${person.id}/infinity`, { allowed: !person.infinity }),
-          person.infinity ? t("{name} can no longer use ForgeInfinity", { name: person.name }) : t("{name} can use ForgeInfinity now", { name: person.name })) },
-        icon("infinity"), person.infinity ? t("Take ForgeInfinity away") : t("Let them use ForgeInfinity"))]],
+      this.isAdmin && [!above && h("hr"), role("member", t("Make them a member")), role("moderator", t("Make them a moderator")), role("admin", t("Make them an administrator"))],
     ].flat(2).filter(Boolean);
   }
 

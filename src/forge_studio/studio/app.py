@@ -182,8 +182,7 @@ class Studio:
             "progress", tool=tool, part=round(part, 3), words=words
         )
         self.chain = Chain(
-            lambda: self.preferences.value, self._ready_ones, self.book,
-            lambda: self.cloud.infinity, self.tell_infinity,
+            lambda: self.preferences.value, self._ready_ones, self.book, self.tell_infinity,
         )  # fmt: skip
         self.runs = Runs(
             self.conversations, self.hub, self.toolbox, self.engine, lambda: self.preferences.value,

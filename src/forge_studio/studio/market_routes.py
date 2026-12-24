@@ -72,10 +72,6 @@ class RoleBody(Body):
     role: Literal["member", "moderator", "admin"]
 
 
-class InfinityBody(Body):
-    allowed: bool
-
-
 class DecideBody(Body):
     decision: Literal["publish", "hide", "return", "keep"]
     reason: str = Field("", max_length=500)
@@ -220,11 +216,6 @@ def _add_staff(route: Register, studio: Studio) -> None:
     @route("/api/staff/people/{person:uuid}/role", "PUT")
     async def role(request: Request) -> None:
         await staff.set_role(_id(request, "person"), (await read(request, RoleBody)).role)
-
-    @route("/api/staff/people/{person:uuid}/infinity", "PUT")
-    async def give_infinity(request: Request) -> None:
-        body = await read(request, InfinityBody)
-        await staff.give_infinity(_id(request, "person"), body.allowed)
 
     @route("/api/staff/reports")
     async def reports(_: Request) -> dict[str, Any]:

@@ -20,8 +20,8 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 ### Added
 - **ForgeInfinity.** An area where the services that you connected take turns: when one reaches its limit or does not answer, the next one
   goes on with the same work, and the conversation shows who took over. You choose the order. It uses one account of your own for each
-  service, never several accounts of the same one, and services that cost money by use are off until you switch them on. Only
-  administrators and the people whom an administrator let in can see it.
+  service, never several accounts of the same one, and services that cost money by use are off until you switch them on. It is open to
+  everybody.
 - **Four more services:** OpenCode Zen, OpenCode Go, Z.ai and Hugging Face. Where a service has no list of models, you can write the
   model's name.
 - **Ask first,** a fourth way of working: the agent asks a few questions with ready answers, shows a plan and builds after your yes. The

@@ -37,8 +37,8 @@ export class Composer {
   }
 
   get to() {
-    const { accounts, infinity } = this.app.state;
-    if (this.chosen && (this.chosen !== "infinity" || infinity.allowed)) return this.chosen;
+    const { accounts } = this.app.state;
+    if (this.chosen) return this.chosen;
     if (accounts.claude.ready && accounts.chatgpt.ready) return "team";
     return readyOnes(accounts)[0] ?? "claude";
   }
@@ -119,14 +119,14 @@ export class Composer {
 
   whoButton() {
     const names = { team: t("Team"), both: t("Both") };
-    const { accounts, preferences, infinity } = this.app.state;
+    const { accounts, preferences } = this.app.state;
     const open = (e) => {
       const line = (id, about) => h("button", { "aria-current": this.to === id && "true", onclick: () => this.choose(id) },
         h("i", { class: `dot ${tint(id)}` }), h("span", {}, names[id] ?? nameOf(id), about && h("small", {}, about)));
       const missing = Object.keys(VENDORS).filter((a) => !accounts[a].ready);
       const others = accounts.providers.filter((p) => p.ready);
       toggleMenu(e.currentTarget, [
-        infinity.allowed && [line("infinity", t("Goes on with the next service when one runs out.")), h("hr")],
+        line("infinity", t("Goes on with the next service when one runs out.")), h("hr"),
         line("team", teamInWords(preferences.team)), line("both", t("Claude answers first, then ChatGPT.")), h("hr"),
         Object.keys(VENDORS).filter((a) => accounts[a].ready).map((a) => line(a)), others.map((p) => line(p.id)),
         missing.map((a) => h("button", { onclick: () => this.app.openAccounts() }, h("i", { class: "dot off" }), h("span", {}, nameOf(a)), h("span", { class: "last" }, t("Connect")))),

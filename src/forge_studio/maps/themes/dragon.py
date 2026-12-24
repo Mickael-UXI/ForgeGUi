@@ -212,4 +212,5 @@ LOOK = Look(
     bone=paints("#F5E9D2", "#DCC9A8", "#241A2B"),
     trees=(ember_tree, crystals), bushes=(boulder, ember_bush, nest), herbs=(blades, bones, pebbles),
     lamp=torch, portal=skull, arch=ribs, prize=dragon_egg, mountain=volcano,
+    adrift="plates",
 )

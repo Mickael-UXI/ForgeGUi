@@ -127,7 +127,9 @@ class Thing:
         )  # fmt: skip
 
 
-PlaceKind = Literal["spawn", "gate", "slot", "shop", "belt", "zone", "checkpoint", "goal", "team"]
+PlaceKind = Literal[
+    "spawn", "gate", "slot", "shop", "belt", "zone", "egg", "heap", "checkpoint", "goal", "team"
+]  # fmt: skip
 
 
 @dataclass(frozen=True)

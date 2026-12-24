@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from forge_studio.maps.parts import Paint, Part
 
@@ -49,3 +49,4 @@ class Look:
     arch: Mark  # stands over the belt
     prize: Mark  # in the middle of the square
     mountain: Mark  # behind everything
+    adrift: Literal["rocks", "plates"] = "rocks"  # what lies in the sea

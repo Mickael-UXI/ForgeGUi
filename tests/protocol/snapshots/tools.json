@@ -4095,8 +4095,11 @@
           "type": "number"
         },
         "game": {
-          "const": "steal",
-          "description": "steal: creatures come along a belt, everybody has a base with pedestals, and others break in ('Steal a ...').",
+          "description": "steal: creatures come along a belt, everybody has a base with pedestals, and others break in ('Steal a ...'). simulator: a start with shops, and zones behind gates that open one after the other, each with eggs and things to break.",
+          "enum": [
+            "steal",
+            "simulator"
+          ],
           "title": "Game",
           "type": "string"
         },
@@ -4130,7 +4133,7 @@
             }
           ],
           "default": null,
-          "description": "Bases for players. Default: 8.",
+          "description": "steal: bases for players (8). simulator: zones (5).",
           "title": "Places"
         },
         "replace": {
@@ -4160,7 +4163,7 @@
         },
         "slots": {
           "default": 8,
-          "description": "Pedestals for creatures in each base.",
+          "description": "steal: pedestals in each base. simulator: things to break in each zone.",
           "maximum": 12,
           "minimum": 4,
           "title": "Slots",
@@ -4193,6 +4196,25 @@
           "maxLength": 28,
           "title": "Title",
           "type": "string"
+        },
+        "zones": {
+          "description": "simulator: the theme of each zone in order. Empty: all other themes in turn.",
+          "items": {
+            "enum": [
+              "dragon",
+              "meadow",
+              "jungle",
+              "candy",
+              "snow",
+              "desert",
+              "haunted",
+              "neon"
+            ],
+            "type": "string"
+          },
+          "maxItems": 12,
+          "title": "Zones",
+          "type": "array"
         }
       },
       "required": [

@@ -10,22 +10,32 @@ from forge_studio.models.common import ToolInput
 from forge_studio.models.creation import SEED
 from forge_studio.models.modeling import SnapshotFlag
 
+MapTheme = Literal["dragon", "meadow", "jungle", "candy", "snow", "desert", "haunted", "neon"]
+
 
 class CreateGameMapInput(ToolInput):
-    game: Literal["steal"] = Field(
+    game: Literal["steal", "simulator"] = Field(
         description="steal: creatures come along a belt, everybody has a base with pedestals, and "
-        "others break in ('Steal a ...')."
+        "others break in ('Steal a ...'). simulator: a start with shops, and zones behind gates "
+        "that open one after the other, each with eggs and things to break."
     )
-    theme: Literal[
-        "dragon", "meadow", "jungle", "candy", "snow", "desert", "haunted", "neon"
-    ] = Field(description="Decides the colours, the plants, the landmarks and the light.")  # fmt: skip
+    theme: MapTheme = Field(description="Decides the colours, the plants, the landmarks and the light.")  # fmt: skip
     title: str = Field(
         "", max_length=28,
         description="On the large sign, such as 'Steal a Dragon'. Empty: the usual one.",
     )  # fmt: skip
     language: Literal["en", "pt"] = Field("en", description="Of the signs: shop, sell and so on.")
-    places: int | None = Field(None, ge=2, le=12, description="Bases for players. Default: 8.")
-    slots: int = Field(8, ge=4, le=12, description="Pedestals for creatures in each base.")
+    places: int | None = Field(
+        None, ge=2, le=12, description="steal: bases for players (8). simulator: zones (5)."
+    )
+    zones: list[MapTheme] = Field(
+        default_factory=list, max_length=12,
+        description="simulator: the theme of each zone in order. Empty: all other themes in turn.",
+    )  # fmt: skip
+    slots: int = Field(
+        8, ge=4, le=12,
+        description="steal: pedestals in each base. simulator: things to break in each zone.",
+    )  # fmt: skip
     size: Literal["compact", "normal", "large"] = Field(
         "normal", description="How much room is between the things."
     )

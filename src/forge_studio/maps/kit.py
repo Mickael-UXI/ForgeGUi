@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import random
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -29,19 +30,35 @@ class Wish:
     seed: int = 1
     language: str = "en"
     title: str = ""
+    zones: tuple[str, ...] = ()  # the theme of each zone of a simulator; none: all in turn
 
 
 class Kit:
     def __init__(self, wish: Wish, look: Look) -> None:
         self.wish = wish
-        self.look = look
+        self.look = self.main = look
         self.rng = random.Random(wish.seed)  # only for what grows and lies around
+        self.density = wish.density  # a map with many zones takes less for each
         self.things: list[Thing] = []
         self.places: list[Place] = []
         self.levels: list[tuple[Rect, float]] = []
         self._kept: list[Rect] = []
         self._grown: list[tuple[float, float, float]] = []
-        self._models: dict[tuple[Maker, int], list[Part]] = {}
+        self._models: dict[tuple[str, Maker, int], list[Part]] = {}
+        self._settled: set[int] = set()
+
+    @contextmanager
+    def dressed(self, look: Look) -> Iterator[None]:
+        """What is made meanwhile belongs to another land."""
+        before, self.look = self.look, look
+        try:
+            yield
+        finally:
+            self.look = before
+
+    def named(self, model: str) -> str:
+        """The name of a model that looks different in each land."""
+        return model if self.look is self.main else f"{self.look.name.title()}{model}"
 
     def put(
         self, name: str, folder: str, parts: list[Part], at: Vec = (0.0, 0.0, 0.0), yaw: float = 0.0,
@@ -50,6 +67,9 @@ class Kit:
     ) -> Thing:  # fmt: skip
         thing = Thing(name, folder, parts, at, yaw % 360, scale, model, attributes or {}, list(tags),
                       backdrop=backdrop)  # fmt: skip
+        if id(parts) not in self._settled:  # things of one model share their parts
+            settle([Thing(name, folder, parts)])
+            self._settled.add(id(parts))
         self.things.append(thing)
         return thing
 
@@ -90,16 +110,17 @@ class Kit:
             return False
         kind = self.rng.randrange(VARIANTS)
         name = make.__name__.strip("_").title().replace("_", "")
-        if (make, kind) not in self._models:
-            self._models[make, kind] = make(self.look, random.Random(f"{self.look.name} {name} {kind}"))  # fmt: skip
+        key = (self.look.name, make, kind)
+        if key not in self._models:
+            self._models[key] = make(self.look, random.Random(f"{self.look.name} {name} {kind}"))
         self._grown.append((x, z, room * scale))
-        self.put(name, folder, self._models[make, kind], (x, height, z),
-                 self.rng.uniform(0, 360) if yaw is None else yaw, scale, model=f"{name}{kind}")  # fmt: skip
+        self.put(name, folder, self._models[key], (x, height, z),
+                 self.rng.uniform(0, 360) if yaw is None else yaw, scale, model=self.named(f"{name}{kind}"))  # fmt: skip
         return True
 
     def tuft(self, x: float, z: float, wide: float = 9.0, tall: bool = True, side: int = 0) -> None:
         """One large thing, a few of medium size and small ones around: how plants stand together."""
-        look, rng, dense = self.look, self.rng, self.wish.density
+        look, rng, dense = self.look, self.rng, self.density
         if dense <= 0:
             return
         if tall:
@@ -117,7 +138,7 @@ class Kit:
 
     def plan(self, floor: Rect) -> Plan:
         plan = Plan(
-            self.wish.game, self.wish.theme, self.look.light, self.things, self.places, floor
+            self.wish.game, self.wish.theme, self.main.light, self.things, self.places, floor
         )
         settle(plan.walk())
         return plan

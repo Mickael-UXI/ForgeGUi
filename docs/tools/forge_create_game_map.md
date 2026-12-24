@@ -20,12 +20,13 @@ Units: metres, Z-up (Blender); angles in degrees.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `game` | string | yes | — | steal: creatures come along a belt, everybody has a base with pedestals, and others break in ('Steal a ...'). |
+| `game` | `steal` \| `simulator` | yes | — | steal: creatures come along a belt, everybody has a base with pedestals, and others break in ('Steal a ...'). simulator: a start with shops, and zones behind gates that open one after the other, each with eggs and things to break. |
 | `theme` | `dragon` \| `meadow` \| `jungle` \| `candy` \| `snow` \| `desert` \| `haunted` \| `neon` | yes | — | Decides the colours, the plants, the landmarks and the light. |
 | `title` | string (max length 28) | no | `""` | On the large sign, such as 'Steal a Dragon'. Empty: the usual one. |
 | `language` | `en` \| `pt` | no | `"en"` | Of the signs: shop, sell and so on. |
-| `places` | integer (≥ 2, ≤ 12) or null | no | `null` | Bases for players. Default: 8. |
-| `slots` | integer (≥ 4, ≤ 12) | no | `8` | Pedestals for creatures in each base. |
+| `places` | integer (≥ 2, ≤ 12) or null | no | `null` | steal: bases for players (8). simulator: zones (5). |
+| `zones` | list[`dragon` \| `meadow` \| `jungle` \| `candy` \| `snow` \| `desert` \| `haunted` \| `neon`] | no | `[]` | simulator: the theme of each zone in order. Empty: all other themes in turn. |
+| `slots` | integer (≥ 4, ≤ 12) | no | `8` | steal: pedestals in each base. simulator: things to break in each zone. |
 | `size` | `compact` \| `normal` \| `large` | no | `"normal"` | How much room is between the things. |
 | `density` | number (≥ 0, ≤ 1.5) | no | `1.0` | How much grows there. |
 | `seed` | integer (≥ 0, ≤ 2147483647) | no | `1` | Another number gives another variation. |

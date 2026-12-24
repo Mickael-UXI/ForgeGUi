@@ -63,7 +63,7 @@ def steal(kit: Kit) -> Plan:
 def _land(kit: Kit, land: Rect, square: float, half: float, far: float) -> None:
     ground.sea(kit, land)
     ground.floor(kit, land)
-    ground.edge(kit, land)
+    ground.edge(kit, land, ("front", "left", "right"))  # cliffs hide the back
     ground.path(kit, (-half + 20, -WALK, half - 14, -BELT + 0.6), "WalkBack")
     ground.path(kit, (-half + 20, BELT - 0.6, half - 14, WALK), "WalkFront")
     ground.path(kit, (-square, -far + 5, square, -WALK), "SquareBack", 0.05)
@@ -73,7 +73,7 @@ def _land(kit: Kit, land: Rect, square: float, half: float, far: float) -> None:
         ground.cliffs(kit, back + 8, side * (52 + back / 2 + 4), -far + 3, 180, tag=tag)
     ground.cliffs(kit, 2 * far - 8, -half + 3, -4, 270, tag="Left")
     ground.cliffs(kit, 2 * far - 8, half - 3, -4, 90, tag="Right")
-    kit.put("Mountain", "Landmarks", kit.look.mountain(kit.look), (0, -2, -far - 50), 180, backdrop=True)  # fmt: skip
+    ground.mountain(kit, -far - 50)
     ground.clouds(kit, land)
 
 

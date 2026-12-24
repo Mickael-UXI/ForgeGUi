@@ -10,6 +10,7 @@ import pytest
 
 from forge_studio.context import AppContext
 from forge_studio.errors import NotFound, ValidationFailed
+from forge_studio.maps import GAMES
 from forge_studio.maps.roblox import model
 from forge_studio.roblox.tree import to_xml
 from tests.helpers import call
@@ -59,6 +60,26 @@ async def test_a_picture_shows_where_one_plays_and_not_the_sea_around(app: AppCo
     shot = await call(app, "forge_render_preview", width=64, height=64, samples=1)
     assert shot.ok, shot.summary
     assert not {"Candies_Sea", "Candies_Mountain"} & set(shot.data.framed_objects)
+
+
+@pytest.mark.parametrize("game", GAMES)
+async def test_every_kind_of_game_is_built_and_written(app: AppContext, game: str) -> None:
+    made = await build(app, game=game, places=None, slots=5)
+    assert made.ok, made.summary
+    assert made.data.game == game and "Spawn" in made.data.places
+    assert "SpawnLocation" in Path(made.data.roblox_place).read_text("utf-8")
+    assert app.game_maps.again("Candies").count() == made.data.roblox_parts
+    shot = await call(app, "forge_render_preview", width=64, height=64, samples=1)
+    assert shot.ok, shot.summary
+
+
+async def test_the_themes_of_zones_are_kept_and_only_a_simulator_has_them(app: AppContext) -> None:
+    made = await build(app, game="simulator", places=None, zones=["snow", "neon"])
+    assert made.ok and not any("zones" in w for w in made.warnings)
+    assert {"Zone1", "Zone2"} <= set(made.data.places) and "Zone3" not in made.data.places
+    assert app.game_maps.again("Candies").count() == made.data.roblox_parts
+    other = await build(app, zones=["snow"], replace=True)
+    assert any("zones" in w for w in other.warnings)
 
 
 async def test_a_map_takes_the_place_of_the_one_before_only_when_asked(app: AppContext) -> None:

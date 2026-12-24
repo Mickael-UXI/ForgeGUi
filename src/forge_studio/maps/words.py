@@ -3,10 +3,18 @@
 from __future__ import annotations
 
 WORDS = {
-    "en": {"shop": "SHOP", "sell": "SELL", "rebirth": "REBIRTH", "richest": "RICHEST", "rarest": "RAREST",
-           "steal": "STEAL THEM ALL"},
-    "pt": {"shop": "LOJA", "sell": "VENDER", "rebirth": "RENASCER", "richest": "MAIS RICOS", "rarest": "MAIS RAROS",
-           "steal": "ROUBE TODOS"},
+    "en": {
+        "shop": "SHOP", "sell": "SELL", "rebirth": "REBIRTH", "richest": "RICHEST", "rarest": "RAREST",
+        "steal": "STEAL THEM ALL", "simulator": "PET WORLDS", "zone": "ZONE", "egg": "EGG",
+        "dragon": "DRAGON LAND", "meadow": "MEADOW", "jungle": "JUNGLE", "candy": "CANDY LAND",
+        "snow": "ICE LAND", "desert": "DESERT", "haunted": "HAUNTED WOOD", "neon": "NEON CITY",
+    },
+    "pt": {
+        "shop": "LOJA", "sell": "VENDER", "rebirth": "RENASCER", "richest": "MAIS RICOS", "rarest": "MAIS RAROS",
+        "steal": "ROUBE TODOS", "simulator": "MUNDO DOS PETS", "zone": "ZONA", "egg": "OVO",
+        "dragon": "DRAGÕES", "meadow": "CAMPINA", "jungle": "SELVA", "candy": "TERRA DOS DOCES",
+        "snow": "TERRA DO GELO", "desert": "DESERTO", "haunted": "BOSQUE SOMBRIO", "neon": "CIDADE NEON",
+    },
 }  # fmt: skip
 
 

@@ -1,5 +1,6 @@
-"""Faces of two colours that lie in one plane flicker in every engine. Rocks and tufts are placed by
-chance, so now and then two of them meet that way: then the smaller one is moved by a hair."""
+"""Faces of two colours that lie in one plane flicker in every engine, and those of one colour turn
+black in a picture of Cycles. Rocks and tufts are placed by chance, so now and then two of them meet
+that way: then the smaller one is moved by a hair."""
 
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from forge_studio.maps.parts import Thing
 HAIR = 0.04  # studs: nobody sees the move
 KNEE = 2.0  # nobody looks from below at what is lower
 SAME = 0.015  # closer than this is one plane
+EQUAL = 0.002  # and closer than this two faces of one colour are one
 EDGE = 0.1  # what overlaps by less than this cannot be seen to flicker
 ROUNDS = 6
 Boxes = tuple[np.ndarray, np.ndarray]  # the low and the high corner of every part
@@ -42,7 +44,9 @@ def settle(things: Iterable[Thing]) -> None:
         for i, j, axis, side in _meeting((middle - half, middle + half), paint, solid, free):
             loose = [k for k in (i, j) if free[k]]
             smaller = min(loose, key=lambda k: bulk[k])
-            shifts.setdefault(smaller, np.zeros(3))[axis] += side * HAIR * step
+            shifts.setdefault(smaller, np.zeros(3))[axis] = (
+                side * HAIR * step
+            )  # not +=: rocks of one size meet on both sides
         if not shifts:
             break
         for k, shift in shifts.items():
@@ -72,8 +76,8 @@ def _meeting(
                 a = np.maximum(low[group][:, None], low[group][None])
                 b = np.minimum(high[group][:, None], high[group][None])
                 hit = ((b - a)[..., flat] > EDGE).all(-1)
-                hit &= paint[group][:, None] != paint[group][None]
-                hit &= abs(face[group][:, None] - face[group][None]) <= SAME
+                near = np.where(paint[group][:, None] != paint[group][None], SAME, EQUAL)
+                hit &= abs(face[group][:, None] - face[group][None]) <= near
                 hit &= free[group][:, None] | free[group][None]
                 for m, n in np.argwhere(np.triu(hit, 1)):
                     before = float(face[group[m]]) + side * 0.05

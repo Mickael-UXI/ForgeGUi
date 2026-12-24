@@ -3072,6 +3072,8 @@ export const PT = {
   "steal": "roube um…",
   "Create a map for a game": "Criar um mapa para um jogo",
   "Put a map into the game": "Colocar um mapa no jogo",
+  "simulator": "simulador",
+  "zones": "zonas",
 };
 
 // Messages of the server with something variable inside.

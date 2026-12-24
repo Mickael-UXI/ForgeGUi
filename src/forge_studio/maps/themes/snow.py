@@ -174,4 +174,5 @@ LOOK = Look(
     bone=paints("#F4F9FF", "#C4D8F0", "#1F2C4A"),
     trees=(fir, crystals), bushes=(snowy_rock, snowman, gifts), herbs=(drift, berries, blades),
     lamp=street_lamp, portal=yeti, arch=ice_arch, prize=snow_globe, mountain=ice_castle,
+    adrift="plates",
 )

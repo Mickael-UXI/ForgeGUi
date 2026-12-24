@@ -31,6 +31,8 @@ the same time. Look at the scene or the files first when that helps you to divid
   let the others come after it.
 - Roles: "planner" works out a design in words, "builder" makes and programs. Reviewing and testing
   follow by themselves; do not make tasks for them.
+- When their newest message asks for nothing to be made or changed, such as a question, just answer
+  it and leave the list empty.
 
 Say in one or two sentences to the user how you divide the work. Then end with this JSON in a code
 block and nothing after it:
@@ -94,14 +96,21 @@ async def work(runs: Runs, run: Run) -> None:
         example=AGENT_NAMES[pool[-1]],
     )  # fmt: skip
 
+    no_wish = False  # a question, for example: it is answered, and there is nothing to divide
+
     def divide(message: Message) -> None:
-        message.tasks = read_tasks(crew.take_data(message), pool)
+        nonlocal no_wish
+        data = crew.take_data(message)
+        message.tasks = read_tasks(data, pool)
+        no_wish = data is not None and data.get("tasks") == []
+        if no_wish:
+            message.role = None
 
     lead = await runs.turn(run, first, "lead", order=order, finish=divide)
-    if lead is not None and not lead.tasks:
+    if lead is not None and not lead.tasks and not no_wish:
         again = "There was no usable list of tasks in your last answer.\n\n" + order
         lead = await runs.turn(run, first, "lead", order=again, finish=divide)
-    if lead is None:
+    if lead is None or no_wish:
         return
     if not lead.tasks:  # still nothing: one agent does all of it, and the board says so
         lead.tasks = [

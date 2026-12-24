@@ -224,27 +224,27 @@ async def test_a_broken_chat_says_the_cause_and_can_try_again(
     program.steps(error="server_error", text=REFUSED)
     await window.post("/api/accounts/claude/check")
     monkeypatch.setenv("ANTHROPIC_BASE_URL", nobody)  # it breaks after the last look
-    talk = await window.talk("Hi", "claude")
+    talk = await window.talk("A box", "claude")
     problem = talk["messages"][1]["problem"]
     assert (problem["code"], problem["action"]) == ("NO_CONNECTION", "retry")
     assert "should use the address 127.0.0.1" in problem["message"]
     assert "ANTHROPIC_BASE_URL" in problem["hint"]
     # Still broken: said at once, and the text stays in the page.
     answer = await window.send(
-        "POST", f"/api/conversations/{talk['id']}/messages", text="Hi", to="claude"
+        "POST", f"/api/conversations/{talk['id']}/messages", text="A box", to="claude"
     )
     assert answer.status_code == 409 and answer.json()["error"]["action"] == "retry"
     # Repaired outside of the app: the next try works without opening it again.
     monkeypatch.setenv("ANTHROPIC_BASE_URL", vendor.url)
     program.steps({"text": "Hello again."})
-    assert (await window.talk("Hi", "claude"))["messages"][1]["status"] == "done"
+    assert (await window.talk("A box", "claude"))["messages"][1]["status"] == "done"
 
 
 async def test_a_firewall_against_the_program_alone_is_told_apart(
     window: Window, program: ClaudeProgram
 ) -> None:
     program.steps(error="server_error", text=REFUSED)
-    problem = (await window.talk("Hi", "claude"))["messages"][1]["problem"]
+    problem = (await window.talk("A box", "claude"))["messages"][1]["problem"]
     assert REFUSED in problem["message"] and "Allow the program Claude Code" in problem["hint"]
 
 
@@ -260,7 +260,7 @@ async def test_chatgpt_that_cannot_be_reached(
     await window.sign_in_chatgpt()  # a new sign-in forgets what was found before
     await window.post("/api/accounts/chatgpt/check")
     monkeypatch.setenv("HTTP_PROXY", nobody)
-    problem = (await window.talk("Hi", "chatgpt"))["messages"][1]["problem"]
+    problem = (await window.talk("A box", "chatgpt"))["messages"][1]["problem"]
     assert problem["code"] == "NO_CONNECTION" and "HTTP_PROXY" in problem["hint"]
 
 
@@ -305,7 +305,7 @@ async def test_a_setting_that_is_in_the_way_can_be_ignored(
     for agent in ("claude", "chatgpt"):
         assert (await window.post(f"/api/accounts/{agent}/check"))["ok"]
     program.steps({"text": "Hello."})
-    await window.talk("Hi", "claude")
+    await window.talk("A box", "claude")
     given = program.saw("last")["settings"]["env"]
     assert given["ANTHROPIC_BASE_URL"] == reach.ANTHROPIC
     assert given["HTTPS_PROXY"] == given["HTTP_PROXY"] == given["ANTHROPIC_AUTH_TOKEN"] == ""

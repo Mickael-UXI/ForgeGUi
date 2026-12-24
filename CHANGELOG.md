@@ -6,7 +6,16 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 ## [Unreleased]
 
 ### Changed
+- **Long work no longer stops at 40 tool calls.** Agents go on until they are done, also in a fresh request when a conversation became too
+  long for the model. One that goes in circles is told so and then stopped. A limit of your own still counts, and **Go on** continues after it.
+- **Agents see about 25 tools instead of all of them,** chosen by what the request is about, and open more when they need them. Before,
+  the agents of the app never saw the tools for maps, creatures, animation and sound. What a model reads again counts a tenth.
 - The Windows files bring the licence texts of the libraries that they are made of.
+
+### Fixed
+- A greeting such as "oi" started questions, criteria or a plan. It gets one short answer now, and "Ask first" counts for one wish instead of
+  staying on.
+- Menus and the model's reasoning could stand outside of the window, and in a small window the side bar could not be opened.
 
 ### Added
 - **ForgeInfinity.** An area where the services that you connected take turns: when one reaches its limit or does not answer, the next one

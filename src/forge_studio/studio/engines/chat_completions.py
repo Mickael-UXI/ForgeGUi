@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import json
+from collections.abc import Iterable
 from typing import Any
 
 import openai
@@ -22,11 +23,14 @@ from forge_studio.studio.engines.base import (
     Brief,
     Thinking,
     declines,
+    says_too_long,
+    too_long,
 )
 from forge_studio.studio.limits import back_at, windows_in
 from forge_studio.studio.providers import Provider
 from forge_studio.studio.reasoning import Level, Price, from_efforts, nearest, other_levels
 from forge_studio.studio.turn import Image, ToolOutcome, Turn
+from forge_studio.tools.registry import ToolDefinition
 
 log = get_logger("studio.chat")
 # Thinking that some providers (DeepSeek, Kimi, OpenRouter) want back with the tool results.
@@ -121,9 +125,9 @@ class ChatEngine:
                                hint="Accounts lists those it offers.", action="connect")  # fmt: skip
         turn.message.model = brief.model
         effort = await self._effort(brief.model, brief.level, turn)
-        request: dict[str, Any] = {"model": brief.model, **effort}
-        if brief.tools:
-            request["tools"] = [to_openai_chat(tool) for tool in brief.tools]
+        turn.takes_more = True
+        known = len(turn.tools)
+        request: dict[str, Any] = {"model": brief.model, **effort, **_tools(brief.tools)}
         history: list[dict[str, Any]] = [
             {"role": "system", "content": brief.instructions},
             {"role": "user", "content": brief.prompt},
@@ -135,6 +139,9 @@ class ChatEngine:
             history[1]["content"] = _with_pictures(brief.prompt, brief.pictures[-MOST_PICTURES:])
         async with self._client() as client:
             while True:
+                if len(turn.tools) > known:  # it opened some
+                    known = len(turn.tools)
+                    request |= _tools(turn.tools.values())
                 answer = await self._answer(client, request, history, turn)
                 history.append(answer)
                 if not answer.get("tool_calls"):
@@ -152,7 +159,9 @@ class ChatEngine:
                     newest = _with_pictures(LAST_SHOWN, shown[-MOST_PICTURES:])
                     answers.append({"role": "user", "content": newest})
                 history += answers
-                turn.break_text()
+                turn.next_answer()
+                if turn.full:
+                    raise too_long()
 
     async def _answer(
         self, client: openai.AsyncOpenAI, request: dict[str, Any], history: list[Any], turn: Turn
@@ -179,7 +188,7 @@ class ChatEngine:
         history: list[Any], turn: Turn,
     ) -> dict[str, Any]:  # fmt: skip
         """Ask once more, if pictures may be why the provider refused."""
-        if exc.status_code not in _REFUSALS:
+        if exc.status_code not in _REFUSALS or says_too_long(str(exc)):
             raise self._explain(exc) from exc
         if _hide_pictures_of_tools(history, UNSEEN_PICTURE):
             sees = ATTACHED
@@ -199,10 +208,12 @@ class ChatEngine:
         calls: dict[int, dict[str, Any]] = {}
         extras: dict[str, Any] = {}
         ended: str | None = None
-        used = (0, 0)
+        used = (0, 0, 0)
         async for chunk in stream:
             if chunk.usage is not None:  # some send a running total with every piece
-                used = (chunk.usage.prompt_tokens or 0, chunk.usage.completion_tokens or 0)
+                again = chunk.usage.prompt_tokens_details
+                used = (chunk.usage.prompt_tokens or 0, chunk.usage.completion_tokens or 0,
+                        (again.cached_tokens or 0) if again else 0)  # fmt: skip
             if not chunk.choices:
                 continue
             choice = chunk.choices[0]
@@ -244,6 +255,8 @@ class ChatEngine:
                                     action="retry")  # fmt: skip
             return AccountError(f"{name} cannot be reached.", hint="Check the internet connection.",
                                 code=NO_CONNECTION)  # fmt: skip
+        if says_too_long(str(exc)):
+            return too_long()
         if not isinstance(exc, openai.APIStatusError):
             return AccountError(f"{name}'s answer could not be read.", hint="Try again.")
         if exc.status_code in (401, 403):
@@ -267,6 +280,11 @@ class ChatEngine:
             "fewer tools under Accounts.",
             code=DECLINED if declines(exc.code) else None,
         )
+
+
+def _tools(tools: Iterable[ToolDefinition]) -> dict[str, Any]:
+    listed = [to_openai_chat(tool) for tool in tools]
+    return {"tools": listed} if listed else {}
 
 
 def _with_pictures(text: str, pictures: list[Image]) -> list[dict[str, Any]]:

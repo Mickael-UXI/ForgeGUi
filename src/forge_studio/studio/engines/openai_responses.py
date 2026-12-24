@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import base64
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from typing import TYPE_CHECKING, Any
 
 import openai
@@ -23,10 +23,13 @@ from forge_studio.studio.engines.base import (
     Brief,
     Thinking,
     declines,
+    says_too_long,
+    too_long,
 )
 from forge_studio.studio.limits import back_at, windows_in
 from forge_studio.studio.reasoning import PRICES, nearest, openai_levels
 from forge_studio.studio.turn import Image, ToolOutcome, Turn
+from forge_studio.tools.registry import ToolDefinition
 
 if TYPE_CHECKING:
     from openai.types.responses import ResponseFunctionToolCall, ResponseOutputItem
@@ -92,18 +95,10 @@ class OpenAIEngine:
     async def run(self, brief: Brief, turn: Turn) -> None:
         model = brief.model or await self._default_model()
         turn.message.model = model
-        tools: list[Any] = []
-        if brief.tools:
-            tools = [
-                {
-                    "type": "namespace",
-                    "name": NAMESPACE,
-                    "description": NAMESPACE_ABOUT,
-                    "tools": [to_openai(tool) for tool in brief.tools],
-                }
-            ]
+        turn.takes_more = True
+        known = len(turn.tools)
         request: dict[str, Any] = {
-            "model": model, "instructions": brief.instructions, "tools": tools,
+            "model": model, "instructions": brief.instructions, "tools": _tools(brief.tools),
         }  # fmt: skip
         effort = nearest(openai_levels(model), brief.level)
         if effort is not None:
@@ -115,6 +110,8 @@ class OpenAIEngine:
         ]
         history: list[Any] = [{"role": "user", "content": asked}]
         while True:
+            if len(turn.tools) > known:  # it opened some
+                known, request["tools"] = len(turn.tools), _tools(turn.tools.values())
             items = await self._answer(request, history, turn)
             history += [item.to_dict(mode="json") for item in items]
             calls: list[ResponseFunctionToolCall] = [i for i in items if i.type == "function_call"]
@@ -129,7 +126,9 @@ class OpenAIEngine:
                         "output": _output(outcome),
                     }
                 )
-            turn.break_text()
+            turn.next_answer()
+            if turn.full:
+                raise too_long()
 
     async def _answer(
         self, request: dict[str, Any], history: list[Any], turn: Turn
@@ -153,7 +152,11 @@ class OpenAIEngine:
                     elif event.type == "response.completed":
                         usage = event.response.usage
                         if usage is not None:
-                            turn.add_usage(usage.input_tokens, usage.output_tokens)
+                            again = usage.input_tokens_details
+                            turn.add_usage(
+                                usage.input_tokens, usage.output_tokens,
+                                (again.cached_tokens or 0) if again else 0,
+                            )  # fmt: skip
                         return items
                     elif event.type == "response.failed":
                         error = event.response.error
@@ -183,6 +186,15 @@ class OpenAIEngine:
         except ValueError:
             return ToolOutcome("The arguments were not a JSON object. Try again.", ok=False)
         return await turn.call_tool(call.name, arguments)
+
+
+def _tools(tools: Iterable[ToolDefinition]) -> list[dict[str, Any]]:
+    listed = [to_openai(tool) for tool in tools]
+    if not listed:
+        return []
+    return [
+        {"type": "namespace", "name": NAMESPACE, "description": NAMESPACE_ABOUT, "tools": listed}
+    ]
 
 
 def _output(outcome: ToolOutcome) -> str | list[dict[str, str]]:
@@ -217,6 +229,8 @@ def _from_code(code: str, message: str, plan: bool) -> AccountError:
             "This OpenAI API key has no credit left.", hint="Add credit at platform.openai.com.",
             code="USAGE_LIMIT",
         )  # fmt: skip
+    if says_too_long(f"{code} {message}"):
+        return too_long()
     log.warning("OpenAI answered with %s", code or "an unnamed error")
     who = "ChatGPT" if plan else "OpenAI"
     return AccountError(f"{who} could not answer: {(message or code or 'unknown error')[:300]}",

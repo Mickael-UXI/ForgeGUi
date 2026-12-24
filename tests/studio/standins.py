@@ -46,6 +46,9 @@ class Say:
 Brain = Callable[[str, str, int], Say]
 
 
+Refusal = tuple[int, dict[str, Any]]
+
+
 def quiet(_i: str, _r: str, _n: int) -> Say:
     return Say("Hello from the stand-in.")
 
@@ -68,6 +71,10 @@ class Vendor:
         self.refresh_error: str | None = None
         self.fails_with: tuple[int, dict[str, Any]] | None = None
         self.stream_failure: str | None = None
+        # What a request costs to read, as (all tokens, those of them that were kept from before).
+        self.reads: Callable[[str], tuple[int, int]] | None = None
+        # Status 200: the refusal comes inside the stream, as the plan of ChatGPT does it.
+        self.refuses: Callable[[str], Refusal | None] = lambda _request: None
         self.strict = False  # refuses fields that it does not know
         self.names_no_models = False  # its list of models
         self.blind = False  # refuses every picture
@@ -201,11 +208,25 @@ class Vendor:
             return JSONResponse({"error": {"message": "no", "code": "invalid_api_key"}}, 401)
         if self.fails_with:
             return JSONResponse(self.fails_with[1], self.fails_with[0])
+        request_text = json.dumps(body["input"])
+        failure = self.stream_failure and {"code": self.stream_failure, "message": "limit"}
+        if refused := self.refuses(request_text):
+            if refused[0] != 200:
+                return JSONResponse(refused[1], refused[0])
+            failure = refused[1]["error"]
         done = sum(1 for item in body["input"] if item.get("type") == "function_call_output")
-        answer = self.brain(body["instructions"], json.dumps(body["input"]), done)
-        return StreamingResponse(self._openai_stream(answer), media_type="text/event-stream")
+        answer = Say() if failure else self.brain(body["instructions"], request_text, done)
+        read = self._read(request_text, 100)
+        return StreamingResponse(
+            self._openai_stream(answer, read, failure or None), media_type="text/event-stream"
+        )
 
-    async def _openai_stream(self, answer: Say) -> Any:
+    def _read(self, request_text: str, usual: int) -> tuple[int, int]:
+        return self.reads(request_text) if self.reads else (usual, 0)
+
+    async def _openai_stream(
+        self, answer: Say, read: tuple[int, int], failure: dict[str, Any] | None
+    ) -> Any:
         number = 0
 
         def event(kind: str, **data: Any) -> bytes:
@@ -218,10 +239,9 @@ class Vendor:
         base = {"id": "resp_1", "object": "response", "created_at": 1, "model": "m",
                 "parallel_tool_calls": True, "tool_choice": "auto", "tools": []}  # fmt: skip
         yield event("response.created", response={**base, "status": "in_progress", "output": []})
-        if self.stream_failure:
-            error = {"code": self.stream_failure, "message": "limit"}
+        if failure:
             yield event("response.failed",
-                        response={**base, "status": "failed", "output": [], "error": error})  # fmt: skip
+                        response={**base, "status": "failed", "output": [], "error": failure})  # fmt: skip
             return
         if answer.text:
             for piece in textwrap.wrap(
@@ -239,8 +259,8 @@ class Vendor:
             output.append(call)
         for index, item in enumerate(output):
             yield event("response.output_item.done", output_index=index, item=item)
-        usage = {"input_tokens": 100, "output_tokens": 20, "total_tokens": 120,
-                 "input_tokens_details": {"cached_tokens": 0},
+        usage = {"input_tokens": read[0], "output_tokens": 20, "total_tokens": read[0] + 20,
+                 "input_tokens_details": {"cached_tokens": read[1]},
                  "output_tokens_details": {"reasoning_tokens": 0}}  # fmt: skip
         yield event("response.completed",
                     response={**base, "status": "completed", "output": output, "usage": usage})  # fmt: skip
@@ -263,15 +283,19 @@ class Vendor:
             return JSONResponse({"error": {"message": "image input is not supported"}}, 400)
         if self.strict and "stream_options" in body:
             return JSONResponse({"error": {"message": "stream_options: unknown field"}}, 400)
+        request_text = json.dumps(body["messages"][1:])
+        if refused := self.refuses(request_text):
+            return JSONResponse(refused[1], refused[0])
         done = sum(1 for m in body["messages"] if m["role"] == "tool")
-        answer = self.brain(body["messages"][0]["content"], json.dumps(body["messages"][1:]), done)
+        answer = self.brain(body["messages"][0]["content"], request_text, done)
         left = {"x-ratelimit-limit-requests": "30", "x-ratelimit-remaining-requests": "2",
                 "x-ratelimit-reset-requests": "2m59.5s"}  # fmt: skip
         return StreamingResponse(
-            self._chat_stream(answer), media_type="text/event-stream", headers=left
-        )
+            self._chat_stream(answer, self._read(request_text, 70)),
+            media_type="text/event-stream", headers=left,
+        )  # fmt: skip
 
-    async def _chat_stream(self, answer: Say) -> Any:
+    async def _chat_stream(self, answer: Say, read: tuple[int, int]) -> Any:
         def chunk(delta: dict[str, Any], reason: str | None = None) -> bytes:
             body = {"id": "c1", "object": "chat.completion.chunk", "created": 1, "model": "big",
                     "choices": [{"index": 0, "delta": delta, "finish_reason": reason}]}  # fmt: skip
@@ -291,7 +315,11 @@ class Vendor:
             yield chunk({"tool_calls": [first]})
             yield chunk({"tool_calls": [{"index": index, "function": {"arguments": text[5:]}}]})
         yield chunk({}, "tool_calls" if answer.calls else "stop")
-        usage = {"prompt_tokens": 70, "completion_tokens": 7, "total_tokens": 77}
+        usage: dict[str, Any] = {
+            "prompt_tokens": read[0], "completion_tokens": 7, "total_tokens": read[0] + 7,
+        }  # fmt: skip
+        if read[1]:  # many of them never say it
+            usage["prompt_tokens_details"] = {"cached_tokens": read[1]}
         body = {"id": "c1", "object": "chat.completion.chunk", "created": 1, "model": "big",
                 "choices": [], "usage": usage}  # fmt: skip
         yield f"data: {json.dumps(body)}\n\ndata: [DONE]\n\n".encode()
@@ -316,23 +344,27 @@ class Vendor:
             for block in message["content"] if block.get("type") == "tool_result"
         )  # fmt: skip
         system = body.get("system", "")
+        request_text = json.dumps(body["messages"])
+        if refused := self.refuses(request_text):
+            return JSONResponse(refused[1], refused[0])
         answer = self.brain(
-            system if isinstance(system, str) else json.dumps(system),
-            json.dumps(body["messages"]), done,
-        )  # fmt: skip
+            system if isinstance(system, str) else json.dumps(system), request_text, done
+        )
         prefix = "mcp__forge__" if any(
             t.get("name", "").startswith("mcp__forge__") for t in body.get("tools", [])
         ) else ""  # fmt: skip
         return StreamingResponse(
-            anthropic_stream(answer, prefix, body["model"]), media_type="text/event-stream"
+            anthropic_stream(answer, prefix, body["model"], self._read(request_text, 100)),
+            media_type="text/event-stream",
         )
 
 
-async def anthropic_stream(answer: Say, prefix: str, model: str) -> Any:
+async def anthropic_stream(answer: Say, prefix: str, model: str, read: tuple[int, int]) -> Any:
     def event(kind: str, **data: Any) -> bytes:
         return f"event: {kind}\ndata: {json.dumps({'type': kind, **data})}\n\n".encode()
 
-    usage = {"input_tokens": 100, "output_tokens": 1}
+    usage = {"input_tokens": read[0] - read[1], "cache_read_input_tokens": read[1],
+             "output_tokens": 1}  # fmt: skip
     yield event("message_start", message={
         "id": f"msg_{secrets.token_hex(4)}", "type": "message", "role": "assistant", "content": [],
         "model": model, "stop_reason": None, "stop_sequence": None, "usage": usage})  # fmt: skip
@@ -442,7 +474,8 @@ async def main():
                 results = []
                 for step in script["steps"]:
                     out(type="stream_event", parent_tool_use_id=None, event={{
-                        "type": "message_start", "message": {{"usage": {{"input_tokens": 50}}}}}})
+                        "type": "message_start", "message": {{"usage": {{
+                            "input_tokens": 50, "cache_read_input_tokens": step.get("kept", 0)}}}}}})
                     if step.get("text"):
                         out(type="stream_event", parent_tool_use_id=None, event={{
                             "type": "content_block_delta",

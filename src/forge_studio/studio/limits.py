@@ -43,9 +43,16 @@ class Window(BaseModel):
     told_at: float = Field(default_factory=time.time)
 
 
+def worth(input_tokens: int, output_tokens: int, cached_tokens: int) -> int:
+    """What it counts for the limits. In long work a model reads the same text again with every
+    step; the providers bill a tenth of the price for what they still have, so it counts a tenth."""
+    return input_tokens - cached_tokens + cached_tokens // 10 + output_tokens
+
+
 class Count(BaseModel):
     input_tokens: int = 0
     output_tokens: int = 0
+    cached_tokens: int = 0  # of the input
     turns: int = 0
 
 
@@ -141,10 +148,13 @@ class LimitBook:
     def _today(self) -> str:
         return self.journey.today().isoformat()
 
-    def used(self, agent: str, input_tokens: int, output_tokens: int) -> None:
+    def used(
+        self, agent: str, input_tokens: int, output_tokens: int, cached_tokens: int = 0
+    ) -> None:
         count = self._file.days.setdefault(self._today(), {}).setdefault(agent, Count())
         count.input_tokens += input_tokens
         count.output_tokens += output_tokens
+        count.cached_tokens += cached_tokens
         self.journey.tokens(input_tokens + output_tokens)
 
     def told(self, agent: str, windows: list[Window]) -> None:
@@ -186,7 +196,7 @@ class LimitBook:
 
     def today(self) -> int:
         counts = self._file.days.get(self._today(), {}).values()
-        return sum(c.input_tokens + c.output_tokens for c in counts)
+        return sum(worth(c.input_tokens, c.output_tokens, c.cached_tokens) for c in counts)
 
     def state(self) -> dict[str, Any]:
         now = time.time()

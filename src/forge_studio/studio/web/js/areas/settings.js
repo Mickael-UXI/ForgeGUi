@@ -114,6 +114,7 @@ export class Area {
       today.length ? h("table", { class: "table" }, h("thead", {}, h("tr", {}, [t("Agent"), t("Turns"), t("Tokens read"), t("Tokens written")].map((x) => h("th", {}, x)))),
         h("tbody", {}, today.map(([agent, c]) => h("tr", {}, h("td", {}, nameOf(agent)), [c.turns, c.input_tokens, c.output_tokens].map((n) => h("td", {}, number(n)))))))
         : h("p", { class: "dim" }, t("Nothing was used today.")),
+      h("p", { class: "dim" }, t("What a model reads again counts a tenth, as the providers bill it.")),
       tokenBars(usage.today, (day) => Object.values(usage.days[day] ?? {}).reduce((sum, c) => sum + c.input_tokens + c.output_tokens, 0)),
       h("h3", {}, t("Your own limits")),
       h("p", { class: "dim" }, t("A run stops when it reaches one of them.")),

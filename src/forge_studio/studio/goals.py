@@ -29,6 +29,7 @@ if TYPE_CHECKING:
 MAX_CRITERIA = 12
 PATIENCE = 3  # rounds without progress before it asks the user
 _QUESTION = "QUESTION:"
+AGAIN = "There was no usable list of criteria in your last answer.\n\n"
 
 ASK = """\
 Do not begin the work. Turn the user's request into acceptance criteria: what has to be true, in the
@@ -38,6 +39,8 @@ end, for the user to be satisfied. Look at the scene or the files first when tha
   measuring it, or by reading a file. "Looks good" cannot be checked; say what makes it so.
 - Cover everything that the user asked for, and nothing that they did not.
 - Write them in the user's language.
+- When their newest message asks for nothing to be made or changed, such as a question, just answer
+  it and leave the list empty.
 
 Say in one sentence how you understood the request. Then end with this JSON in a code block:
 ```json
@@ -95,17 +98,27 @@ async def ask_for_criteria(runs: Runs, run: Run) -> None:
     runs.tell_goal(conversation)
     pool = list(run.engines)
     agent = team.planner if team.planner in pool else pool[0]
+    order = ASK.format(most=MAX_CRITERIA)
+    no_wish = False  # a question, for example: it is answered, and there is no goal
 
     def take(message: Message) -> None:
+        nonlocal no_wish
         listed = (crew.take_data(message) or {}).get("criteria")
         texts = [str(c).strip()[:500] for c in listed] if isinstance(listed, list) else []
         goal.criteria = [Criterion(text=c) for c in texts if c][:MAX_CRITERIA]
+        no_wish = listed == []
+        if no_wish:
+            message.role = None
 
     try:
-        await runs.turn(run, agent, "lead", order=ASK.format(most=MAX_CRITERIA), finish=take)
+        done = await runs.turn(run, agent, "lead", order=order, finish=take)
+        if done and not goal.criteria and not no_wish:
+            await runs.turn(run, agent, "lead", order=AGAIN + order, finish=take)
     finally:  # without any, the user writes them
         goal.used = run.scope.used
         goal.status = "draft"
+        if no_wish:
+            conversation.goal = None
         runs.tell_goal(conversation)
 
 

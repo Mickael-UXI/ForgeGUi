@@ -309,10 +309,12 @@ export class Composer {
       const id = app.chat.id ?? (await post("/api/conversations")).id;
       if (!app.chat.id) await app.open(id);
       const files = await this.files.send(id);
+      let chat = false;
       if (app.chat.goal.asks) await post(`/api/conversations/${id}/goal/go-on`, { answer: text, files });
-      else await post(`/api/conversations/${id}/messages`, { text, to: this.to, mode: this.mode, files });
+      else chat = (await post(`/api/conversations/${id}/messages`, { text, to: this.to, mode: this.mode, files })).small_talk;
       this.files.clear();
-      if (this.mode === "goal") this.mode = "talk"; // what comes next is a remark, not another goal
+      // Both are for one wish: what comes next is a remark about it. A greeting is no wish.
+      if (!chat && ["goal", "ask"].includes(this.mode)) this.mode = "talk";
       byId("write").value = "";
       fill(this.improved);
       this.grow();

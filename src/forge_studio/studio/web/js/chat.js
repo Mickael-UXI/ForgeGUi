@@ -340,7 +340,9 @@ export class Chat {
     const endless = this.messages.findLast((m) => m.author === "you")?.to === "infinity" && this.app.state.infinity.allowed;
     const buttons = [];
     const alone = !role && message === this.messages.at(-1); // the team's turns follow each other
-    if (alone && endless) buttons.push(h("button", { class: "button main", onclick: (e) => this.retry(message, "infinity", e) }, t("Try again")),
+    const goesOn = alone && problem.code === "LIMIT_REACHED"; // a limit of the user's own: what was built stays
+    if (goesOn) buttons.push(h("button", { class: "button main", onclick: (e) => this.retry(message, endless ? "infinity" : author, e) }, t("Go on")));
+    else if (alone && endless) buttons.push(h("button", { class: "button main", onclick: (e) => this.retry(message, "infinity", e) }, t("Try again")),
       h("button", { class: "button", onclick: () => this.app.go("infinity") }, icon("infinity"), t("Open ForgeInfinity")));
     else if (alone && problem.action === "retry") buttons.push(h("button", { class: "button main", onclick: (e) => this.retry(message, author, e) }, t("Try again")));
     if (problem.action === "manage_usage") {
@@ -357,7 +359,7 @@ export class Chat {
       alone ? t("Ask {name} instead", { name: nameOf(other) }) : t("Continue with {name}", { name: nameOf(other) }), paid && h("small", { class: "dim" }, t("billed by use"))));
     }
     if (!buttons.length || problem.code === "NO_CONNECTION") buttons.push(h("button", { class: "button", onclick: () => showReport(this.app) }, t("Error report")));
-    return h("div", { class: "problem" }, h("p", {}, t(problem.message)), problem.hint && h("p", { class: "dim" }, t(problem.hint)),
+    return h("div", { class: "problem" }, h("p", {}, t(problem.message)), problem.hint && !goesOn && h("p", { class: "dim" }, t(problem.hint)),
       buttons.length > 0 && h("div", { class: "row" }, buttons));
   }
 

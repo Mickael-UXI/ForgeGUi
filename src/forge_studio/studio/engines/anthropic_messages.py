@@ -10,7 +10,14 @@ import anthropic
 from forge_studio.adapters_nonmcp.schemas import to_anthropic
 from forge_studio.errors import AccountError
 from forge_studio.studio.accounts.reach import NO_CONNECTION
-from forge_studio.studio.engines.base import DECLINED, UNFINISHED, Brief, Thinking
+from forge_studio.studio.engines.base import (
+    DECLINED,
+    UNFINISHED,
+    Brief,
+    Thinking,
+    says_too_long,
+    too_long,
+)
 from forge_studio.studio.limits import back_at, windows_in
 from forge_studio.studio.reasoning import PRICES, Levels, claude_levels, from_efforts, nearest
 from forge_studio.studio.turn import Image, ToolOutcome, Turn
@@ -21,6 +28,7 @@ if TYPE_CHECKING:
 DEFAULT_MODEL = "claude-opus-5-6"
 MAX_OUTPUT_TOKENS = 32_000
 BROKEN_CALLS_ALLOWED = 2
+TOO_MANY_BYTES = 413  # the pictures of long work can weigh more than a request may
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 # Models whose requests may name a fallback for a declined request.
 WITH_FALLBACK = ("claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-6", "claude-opus-5-5",
@@ -113,7 +121,9 @@ class AnthropicEngine:
                         outcome = await turn.call_tool(block.name, dict(block.input))
                         results.append(_result(block.id, outcome))
                 history.append({"role": "user", "content": results})
-                turn.break_text()
+                turn.next_answer()
+                if turn.full:
+                    raise too_long()
 
     @staticmethod
     async def _answer(
@@ -126,11 +136,11 @@ class AnthropicEngine:
                     turn.add_text(event.text)
             answer = await stream.get_final_message()
         usage = answer.usage
+        again = usage.cache_read_input_tokens or 0
         turn.add_usage(
-            usage.input_tokens
-            + (usage.cache_creation_input_tokens or 0)
-            + (usage.cache_read_input_tokens or 0),
+            usage.input_tokens + (usage.cache_creation_input_tokens or 0) + again,
             usage.output_tokens,
+            again,
         )
         return answer
 
@@ -175,6 +185,9 @@ def _explain(exc: anthropic.AnthropicError) -> AccountError:
     if isinstance(exc, anthropic.APIStatusError):
         body = exc.body if isinstance(exc.body, dict) else {}
         error = body.get("error")
-        message = error.get("message") if isinstance(error, dict) else None
-        return AccountError(f"Claude could not answer: {str(message or exc.message)[:300]}")
+        said = error.get("message") if isinstance(error, dict) else None
+        message = str(said or exc.message)
+        if exc.status_code == TOO_MANY_BYTES or says_too_long(message):
+            return too_long()
+        return AccountError(f"Claude could not answer: {message[:300]}")
     return AccountError("Anthropic's answer could not be read.", hint="Try again.")

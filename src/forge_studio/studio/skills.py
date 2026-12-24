@@ -205,8 +205,10 @@ class SkillShelf:
         because the user chose it for this message."""
         skill = next(s for s in self.all() if s.name == ASKS_FIRST)
         return (
-            "The user chose 'Ask first' for this message. Follow these instructions now, before "
-            f"you make or change anything:\n\n{skill.body}"
+            "The user chose 'Ask first' for this message. When the user only asks something or "
+            "chats, answer that in a few sentences, without questions and without a plan. "
+            "Otherwise follow these instructions now, before you make or change anything:\n\n"
+            f"{skill.body}"
         )
 
     def in_words(self) -> str:

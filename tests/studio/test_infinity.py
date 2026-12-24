@@ -26,7 +26,7 @@ async def test_only_people_who_were_let_in(window: Window) -> None:
     }  # fmt: skip
     id_ = (await window.post("/api/conversations"))["id"]
     answer = await window.send(
-        "POST", f"/api/conversations/{id_}/messages", text="Hi", to="infinity"
+        "POST", f"/api/conversations/{id_}/messages", text="A box", to="infinity"
     )
     assert answer.status_code == 409
     assert "administrator" in answer.json()["error"]["message"]
@@ -102,13 +102,13 @@ async def test_when_all_have_run_out_it_says_who_comes_back_first(
 ) -> None:
     vendor.fails_with = LIMIT
     program.steps(error="rate_limit", text="You've hit your limit")
-    found = await chain.talk("Hi", "infinity")
+    found = await chain.talk("A box", "infinity")
     last = found["messages"][-1]
     assert last["author"] == "claude"
     assert last["problem"]["next"] is None
     assert "can be tried again at" in last["problem"]["hint"]
     answer = await chain.send(
-        "POST", f"/api/conversations/{found['id']}/messages", text="Hi", to="infinity"
+        "POST", f"/api/conversations/{found['id']}/messages", text="A box", to="infinity"
     )
     assert answer.status_code == 409
     assert "has run out" in answer.json()["error"]["message"]
@@ -116,7 +116,7 @@ async def test_when_all_have_run_out_it_says_who_comes_back_first(
 
 async def test_a_model_that_declines_is_not_walked_around(chain: Window, vendor: Vendor) -> None:
     vendor.fails_with = (400, {"error": {"message": "No.", "code": "content_policy_violation"}})
-    found = await chain.talk("Hi", "infinity")
+    found = await chain.talk("A box", "infinity")
     assert [m["author"] for m in found["messages"]] == ["you", "own"]
     assert found["messages"][1]["problem"]["code"] == DECLINED
     assert (await chain.get("/api/state"))["infinity"]["now"] == "own"
@@ -128,7 +128,7 @@ async def test_a_model_that_declines_is_not_walked_around(chain: Window, vendor:
 async def test_the_users_own_limit_ends_it(chain: Window, vendor: Vendor) -> None:
     vendor.brain = lambda _i, _r, _n: Say("Again.", [("forge_describe_capabilities", {})])
     await chain.prefer(limits={"steps": 2})
-    found = await chain.talk("Hi", "infinity")
+    found = await chain.talk("A box", "infinity")
     assert [m["author"] for m in found["messages"]] == ["you", "own"]
     assert found["messages"][1]["problem"]["code"] == "LIMIT_REACHED"
 
@@ -152,14 +152,14 @@ async def test_what_can_cost_money_waits_for_the_user(let_in: Window, vendor: Ve
     answer = await let_in.send("GET", "/api/thinking/infinity")
     assert answer.json()["error"]["message"] == "No service is switched on in ForgeInfinity."
     await let_in.prefer(infinity={"use": {"claude": True}})
-    assert (await let_in.talk("Hi", "infinity"))["messages"][1]["status"] == "done"
+    assert (await let_in.talk("A box", "infinity"))["messages"][1]["status"] == "done"
 
 
 async def test_a_dead_service_is_left_out_before_anything_is_said(
     chain: Window, vendor: Vendor
 ) -> None:
     await chain.prefer(providers={"own": {"address": "http://127.0.0.1:9/v1", "model": "big"}})
-    found = await chain.talk("Hi", "infinity")
+    found = await chain.talk("A box", "infinity")
     assert [m["author"] for m in found["messages"]] == ["you", "chatgpt"]
     links = (await chain.get("/api/state"))["infinity"]["links"]
     assert links[0]["agent"] == "own"
@@ -199,7 +199,7 @@ async def test_a_failed_message_can_be_tried_again_with_the_chain(
 ) -> None:
     vendor.fails_with = LIMIT
     program.steps(error="rate_limit", text="You've hit your limit")
-    found = await chain.talk("Hi", "infinity")
+    found = await chain.talk("A box", "infinity")
     vendor.fails_with = None
     await chain.post("/api/infinity/own/wake")
     last = found["messages"][-1]["id"]

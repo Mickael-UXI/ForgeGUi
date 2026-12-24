@@ -128,7 +128,7 @@ async def test_events_can_be_picked_up_again() -> None:
 
 async def test_the_event_stream_of_a_message(window: Window) -> None:
     seq = (await window.get("/api/state"))["seq"]
-    await window.talk("Hi", "claude")
+    await window.talk("A box", "claude")
     kinds = []
     async with window.http.stream("GET", f"/api/events?after={seq}") as stream:
         async for line in stream.aiter_lines():

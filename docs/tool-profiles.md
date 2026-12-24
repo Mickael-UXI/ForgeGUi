@@ -14,6 +14,9 @@ Forge has 87 tools. Many AI clients read the whole list on every message and cho
 The size is the JSON of names, descriptions and input schemas, measured on 2026-12-23. How many tokens that is
 depends on the model. Output schemas, which some clients also send, add about twice as much again.
 
+Agents in Forge Studio need no profile: the app chooses about 25 tools for each request, and they open more themselves
+([how](studio.md#how-they-work)).
+
 ## Choosing one
 
 ```bash

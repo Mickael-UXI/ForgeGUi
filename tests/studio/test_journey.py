@@ -116,7 +116,7 @@ async def test_the_page_and_the_agents_move_it(window: Window, vendor: Vendor) -
     await window.prefer(chatgpt={"via": "key", "model": "gpt-9"}, journey={"zone": "Etc/UTC"})
     await window.send("PUT", "/api/accounts/chatgpt/key", key="sk-good")
     vendor.brain = lambda _i, _r, _n: Say("Done.")
-    await window.talk("Hello", "chatgpt")
+    await window.talk("A box", "chatgpt")
     assert (await window.post("/api/journey/beat"))["session"] == 0
     found = await window.get("/api/journey")
     assert found["streak"] == 1

@@ -130,6 +130,7 @@ class Message(BaseModel):
     fix_of: str | None = None  # the user's message whose result this one wants corrected
     reason: FixReason | None = None  # what was wrong with it
     ask_first: bool = False  # the user wants questions and a plan before anything is built
+    small_talk: bool = False  # the user only greets or thanks
     task: str | None = None  # title of the task that this turn does
     tasks: list[Task] = Field(default_factory=list)  # of the lead
     parts: list[Part] = Field(default_factory=list)

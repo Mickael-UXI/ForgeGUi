@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable, Coroutine, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -18,6 +18,7 @@ from forge_studio.studio.attachments import Attachments
 from forge_studio.studio.conversations import (
     AGENT_NAMES,
     VENDORS,
+    ActionPart,
     Agent,
     Conversation,
     ConversationStore,
@@ -27,18 +28,22 @@ from forge_studio.studio.conversations import (
     Role,
     Task,
     TextPart,
+    name_of,
     title_from,
+    visible,
 )
-from forge_studio.studio.engines.base import Brief, Engine
+from forge_studio.studio.engines.base import TOO_LONG, Brief, Engine
 from forge_studio.studio.events import EventHub
 from forge_studio.studio.infinity import GO_ON, INFINITY, Chain
 from forge_studio.studio.limits import LimitBook
 from forge_studio.studio.preferences import Preferences
+from forge_studio.studio.small_talk import small_talk
 from forge_studio.studio.toolbox import Toolbox
 from forge_studio.studio.turn import RunScope, Turn
 
 log = get_logger("studio.runs")
 MAX_MESSAGE_CHARS = 20_000
+OLDER_WORDS = 4  # messages of the user that still say what the work is about
 
 
 def _known(to: str) -> str:
@@ -62,6 +67,7 @@ class Run:
     scope: RunScope
     preferences: Preferences  # as they were at the start
     mode: Mode = "talk"
+    small_talk: bool = False  # nothing is asked for: one short answer, without tools
     engines: dict[Agent, Engine] = field(default_factory=dict)
     task: asyncio.Task[None] | None = None
 
@@ -74,6 +80,14 @@ def members(to: To, preferences: Preferences) -> list[Agent]:
         team = preferences.team
         return list(dict.fromkeys(a for a in (team.planner, team.builder, team.reviewer) if a))
     return [to]
+
+
+def _about(conversation: Conversation, task: Task | None) -> list[str]:
+    """What the work is about, the most telling text first. It chooses the tools."""
+    said = [m.text for m in reversed(visible(conversation)) if m.author == "you"]
+    wanted = [c.text for c in conversation.goal.criteria] if conversation.goal else []
+    mine = [f"{task.title}\n{task.brief}"] if task else []
+    return [*mine, *said[:1], *wanted, *said[1:OLDER_WORDS]]
 
 
 class Runs:
@@ -94,7 +108,7 @@ class Runs:
         code_folder: Callable[[], Path | None],
         files: Attachments,
         *,
-        max_steps: int,
+        max_steps: int | None,
         max_tokens: int,
     ) -> None:
         self._store = store
@@ -129,15 +143,23 @@ class Runs:
         parts = await self.said(conversation, text, files)
         if not parts:
             raise StudioError("Write a message first.")
-        run = await self.begin(conversation, to, mode)
-        message = Message(author="you", to=to, parts=parts, ask_first=mode == "ask")
+        chat = not files and small_talk(
+            text, first=all(m.author == "you" for m in conversation.messages)
+        )
+        run = await self.begin(conversation, to, "talk" if chat else mode)
+        run.small_talk = chat
+        message = Message(
+            author="you", to=to, parts=parts, ask_first=mode == "ask" and not chat, small_talk=chat
+        )
         conversation.messages.append(message)
-        if not conversation.title:
+        if not conversation.title and not chat:
             conversation.title = title_from(text.strip() or files[0])
         self._store.save(conversation)
         self.publish(run, message)
         self._hub.publish("conversation", **conversation.head())
-        if mode == "ultra":
+        if chat:
+            work = self._chat(run)
+        elif mode == "ultra":
             work = ultra.work(self, run)
         elif mode == "goal":
             work = goals.ask_for_criteria(self, run)
@@ -156,18 +178,25 @@ class Runs:
 
     async def retry(self, conversation: Conversation, message: str, to: To) -> None:
         """Ask again after a turn that failed: the same agent, or another one that the user chose.
-        A turn that said nothing is taken away; what was said or built stays."""
+        A turn that said nothing is taken away; what was said or built stays, and the next one
+        goes on from there."""
         last = conversation.messages[-1] if conversation.messages else None
         if last is None or last.id != message or last.status != "failed" or last.role:
             raise StudioError("This can no longer be tried again.", hint="Write a new message.")
         asked = next((m for m in reversed(conversation.messages) if m.author == "you"), None)
-        ask_first = asked is not None and asked.ask_first
+        answered = any(isinstance(p, ActionPart) and p.answers for p in last.parts)
+        ask_first = asked is not None and asked.ask_first and not answered
         run = await self.begin(conversation, to, "ask" if ask_first else "talk")
-        if not last.parts:
+        run.small_talk = asked is not None and asked.small_talk
+        order = self._interview() if ask_first else ""
+        if last.parts:
+            why = last.problem.message if last.problem else "it failed."
+            order = f"{GO_ON.format(name=name_of(last.author), why=why)}\n\n{order}".strip()
+        else:
             conversation.messages.pop()
             self._store.save(conversation)
             self._hub.publish("message_gone", conversation=conversation.id, message=last.id)
-        self.go(run, self.talk(run, self._interview() if ask_first else ""))
+        self.go(run, self._chat(run) if run.small_talk else self.talk(run, order))
 
     async def begin(
         self, conversation: Conversation, to: To, mode: Mode, most: int | None = None
@@ -233,6 +262,12 @@ class Runs:
         finally:
             self.current = None
             self._hub.publish("run", run=None)
+
+    async def _chat(self, run: Run) -> None:
+        """One answers for all: nobody needs a plan and a review of "hello"."""
+        await self.turn(
+            run, run.preferences.team.builder if run.to == "team" else next(iter(run.engines))
+        )
 
     async def talk(self, run: Run, order: str = "") -> None:
         """``order`` is for whoever comes first; the others read what came out of it."""
@@ -343,16 +378,26 @@ class Runs:
             m.author for m in run.conversation.messages if m.author not in ("you", agent)
         ]
         other = next((a for a in AGENT_NAMES if a in others), None)
-        amount = "all" if agent in VENDORS else run.preferences.provider(agent).tools
-        tools = self._toolbox.tools_for(role, amount)
+        chat = run.small_talk
+        amount = "auto" if agent in VENDORS else run.preferences.provider(agent).tools
+        about = _about(run.conversation, task)
+        tools = [] if chat else self._toolbox.tools_for(role, amount, about)
         given = await asyncio.to_thread(self._files.given, run.conversation)
+
+        def told(so_far: Message | None = None) -> str:
+            return crew.prompt(
+                run.conversation, agent, role, self._scene(), order, given.text, so_far
+            )
+
         brief = Brief(
-            instructions=crew.instructions(agent, role, other, *self._extras()),
-            prompt=crew.prompt(run.conversation, agent, role, self._scene(), order, given.text),
+            instructions=crew.small_talk(agent)
+            if chat
+            else crew.instructions(agent, role, other, *self._extras()),
+            prompt=told(),
             tools=tools,
             model=run.preferences.model_of(agent),
-            level=run.preferences.level,
-            pictures=given.pictures,
+            level="low" if chat else run.preferences.level,
+            pictures=[] if chat else given.pictures,
         )
         message = Message(
             author=agent, role=role, round=number, status="working", task=task and task.title
@@ -364,13 +409,13 @@ class Runs:
         run.conversation.messages.append(message)
         self.publish(run, message)
         turn = Turn(
-            message, self._hub, run.scope, tools=frozenset(t.name for t in tools),
+            message, self._hub, run.scope, tools=tools,
             max_steps=run.preferences.limits.steps or self._max_steps,
             run_tool=self._toolbox.call, book=self._book,
         )  # fmt: skip
         problem: AccountError | None = None
         try:
-            await self._until_done(run.engines[agent], brief, turn)
+            await self._go_on(run.engines[agent], brief, turn, lambda: told(message))
             message.status = "done"
             if role in ("reviewer", "tester"):
                 message.verdict = crew.take_verdict(message)
@@ -402,6 +447,22 @@ class Runs:
             self._book.finished(agent, message, brief.model)
             self.publish(run, message)
         return message, problem
+
+    async def _go_on(
+        self, engine: Engine, brief: Brief, turn: Turn, told: Callable[[], str]
+    ) -> None:
+        """Until the model is done. When its request became too long, a fresh one goes on that
+        holds the short of it: ``told`` gives the conversation with this answer so far."""
+        while True:
+            steps = turn.steps
+            try:
+                await self._until_done(engine, brief, turn)
+                return
+            except AccountError as exc:
+                if exc.code != TOO_LONG or turn.steps == steps:  # a fresh one is no shorter
+                    raise
+            turn.read = 0
+            brief = replace(brief, prompt=told(), tools=list(turn.tools.values()))
 
     @staticmethod
     async def _until_done(engine: Engine, brief: Brief, turn: Turn) -> None:

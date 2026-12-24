@@ -12,7 +12,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, TypeVar
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, WithJsonSchema
 
 from forge_studio.errors import NotFound, StudioError
 from forge_studio.media import draw
@@ -23,6 +23,7 @@ from forge_studio.security.paths import sha256_file
 from forge_studio.services import film_making
 from forge_studio.studio.attachments import Attachments, loudness, whole_png
 from forge_studio.studio.folders import Folder
+from forge_studio.studio.kits import KITS, in_words
 from forge_studio.studio.skills import Skill, SkillShelf
 from forge_studio.studio.vault import NOTE, Vault
 from forge_studio.tools.registry import ToolCallContext, ToolDefinition, ToolHints
@@ -34,6 +35,7 @@ MAX_SHOWN_CHARS = 40_000
 MAX_LISTED = 400
 MOMENTS = 12  # of a video, for an agent
 ASK = "ask_user"
+OPENER = "forge_open_tools"
 READS = ToolHints(read_only=True, idempotent=True)
 ADDS = ToolHints()
 CHANGES = ToolHints(destructive=True)
@@ -379,7 +381,40 @@ def ask_tool() -> ToolDefinition:
     return _tool(ASK, "Ask the user", "Shows the user up to four questions with ready answers and "
                  "waits for what they say. Use it for what changes the result and only the user "
                  "can know, and to show a plan and ask whether it is right. Say the plan as text "
-                 "before the call. Do not ask what you can look up.", Questions, READS,
+                 "before the call. Do not ask what you can look up, and never use it for a "
+                 "greeting, for a question of theirs or for a small change.", Questions, READS,
+                 nobody)  # fmt: skip
+
+
+def _known_kit(name: str) -> str:
+    if name not in KITS:
+        raise ValueError(f"there is no such kit; choose from {', '.join(KITS)}")
+    return name
+
+
+KitName = Annotated[
+    str, AfterValidator(_known_kit), WithJsonSchema({"type": "string", "enum": [*KITS]})
+]
+
+
+class OpenTools(ToolInput):
+    kits: list[KitName] = Field(default_factory=list, max_length=len(KITS))
+    tools: list[Annotated[str, StringConstraints(max_length=80)]] = Field(
+        default_factory=list, max_length=20, description="Single tools by name, such as those "
+        "that forge_search_tools found.",
+    )  # fmt: skip
+
+
+def opener() -> ToolDefinition:
+    """More tools during a turn. :class:`forge_studio.studio.toolbox.Toolbox` opens them, because
+    only it knows the turn."""
+
+    def nobody(_p: OpenTools) -> tuple[str, Told]:
+        raise StudioError("Only an agent in a conversation can open tools.")
+
+    return _tool(OPENER, "Open more tools", "Opens tools that you do not have yet. You were given "
+                 "the ones that seem to fit the request; open more as soon as the work needs them, "
+                 f"all that you will need in one call. The kits:\n{in_words()}", OpenTools, READS,
                  nobody)  # fmt: skip
 
 

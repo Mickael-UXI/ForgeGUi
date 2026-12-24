@@ -94,6 +94,42 @@ async def test_from_a_message_to_an_export(window: Window, vendor: Vendor, page:
     await expect(page.get_by_text("Exported as GLB")).to_be_visible(timeout=30_000)
 
 
+async def test_what_a_limit_of_the_user_ended_goes_on_with_one_click(
+    window: Window, vendor: Vendor, page: Any
+) -> None:
+    expect = playwright.expect
+    await window.send("PUT", "/api/accounts/claude/key", key="sk-ant-good")
+    await window.prefer(claude={"via": "key"}, limits={"steps": 1})
+    vendor.brain = lambda _i, _r, _done: Say("", [("forge_server_info", {})])
+    await page.reload()
+    await page.get_by_label("Message").fill("A crate")
+    await page.keyboard.press("Enter")
+    problem = page.locator(".problem")
+    await expect(problem).to_contain_text("the most one turn may have")
+    vendor.brain = lambda _i, _r, _done: Say("The crate stands.")
+    await problem.get_by_role("button", name="Go on", exact=True).click()
+    await expect(page.get_by_text("The crate stands.")).to_be_visible()
+
+
+async def test_asking_first_is_for_one_wish_and_a_greeting_is_none(
+    window: Window, program: ClaudeProgram, page: Any
+) -> None:
+    expect = playwright.expect
+    program.steps({"text": "Hello!"})
+    mode = page.locator("#mode")
+    await mode.click()
+    await page.locator(".menu button", has_text="Ask first").click()
+    await page.get_by_label("Message").fill("oi")
+    await page.keyboard.press("Enter")
+    await expect(page.get_by_text("Hello!")).to_be_visible()
+    await expect(mode).to_have_attribute("aria-label", re.compile("Ask first"))
+    program.steps({"text": "Which wood?"})
+    await page.get_by_label("Message").fill("A chair")
+    await page.keyboard.press("Enter")
+    await expect(page.get_by_text("Which wood?")).to_be_visible()
+    await expect(mode).not_to_have_attribute("aria-label", re.compile("Ask first"))
+
+
 async def test_a_reload_brings_the_conversation_back(
     window: Window, program: ClaudeProgram, page: Any
 ) -> None:
@@ -464,7 +500,7 @@ async def test_the_journey_shows_days_time_and_goals(
     vendor.brain = lambda _i, _r, _n: Say("Done.")
     await page.get_by_role("button", name="Journey", exact=True).click()
     await expect(page.get_by_role("heading", level=1)).to_have_text("0 days in a row")
-    await window.talk("Hello", "chatgpt")
+    await window.talk("A box", "chatgpt")
     await expect(page.locator("#toasts")).to_contain_text("First answer")
     await expect(page.get_by_role("heading", level=1)).to_have_text("1 day in a row")
     await expect(page.locator(".about-day")).to_contain_text("1 answer")

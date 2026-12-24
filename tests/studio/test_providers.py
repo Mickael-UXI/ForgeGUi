@@ -34,7 +34,7 @@ async def test_another_server_answers(window: Window, vendor: Vendor) -> None:
     await use(window, vendor)
     models = await window.get("/api/accounts/own/models")
     assert [m["id"] for m in models["models"]] == ["small:free", "big"]  # free ones first
-    found = await window.talk("Hi", "own")
+    found = await window.talk("A box", "own")
     assert texts(found)[1] == ("own", "Hello from the stand-in.")
     assert found["messages"][1]["usage"] == {"input_tokens": 70, "output_tokens": 7}
     kind, body, _ = vendor.requests[-1]
@@ -79,7 +79,7 @@ async def test_its_problems_are_explained(
 ) -> None:
     await use(window, vendor)
     vendor.fails_with = (status, {"error": {"message": "tools are not supported"}})
-    problem = (await window.talk("Hi", "own"))["messages"][1]["problem"]
+    problem = (await window.talk("A box", "own"))["messages"][1]["problem"]
     assert (problem["code"], problem["action"]) == (code, action)
     if status == 400:
         assert "tools are not supported" in problem["message"]
@@ -93,7 +93,7 @@ async def test_a_provider_needs_a_model_a_key_and_a_safe_address(window: Window)
         ({"own": {}}, "own", "no address"),
     ):
         await window.prefer(providers=providers)
-        answer = await window.send("POST", path, text="Hi", to=to)
+        answer = await window.send("POST", path, text="A box", to=to)
         assert answer.status_code == 409
         assert said in answer.json()["error"]["message"]
     states = {

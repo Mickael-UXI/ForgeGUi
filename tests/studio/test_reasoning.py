@@ -79,7 +79,7 @@ async def use_keys(window: Window, **chatgpt: Any) -> None:
 async def test_the_level_is_what_the_providers_get(window: Window, vendor: Vendor) -> None:
     await use_keys(window, model="gpt-5.5")
     await window.prefer(level="max", chatgpt={"via": "key", "model": "gpt-5.5"})
-    found = await window.talk("Hi", "both")
+    found = await window.talk("A box", "both")
     sent = {kind: body for kind, body, _ in vendor.requests}
     assert sent["messages"]["output_config"] == {"effort": "max"}
     assert sent["messages"]["thinking"] == {"type": "adaptive"}
@@ -92,7 +92,7 @@ async def test_nothing_is_sent_to_a_model_that_has_no_levels(
 ) -> None:
     await use_keys(window)
     await window.prefer(level="high", chatgpt={"via": "key", "model": "gpt-9"})
-    found = await window.talk("Hi", "chatgpt")
+    found = await window.talk("A box", "chatgpt")
     assert "reasoning" not in vendor.requests[-1][1]
     assert found["messages"][1]["level"] is None
     (about,) = (await window.get("/api/thinking/chatgpt"))["agents"]
@@ -101,7 +101,7 @@ async def test_nothing_is_sent_to_a_model_that_has_no_levels(
 
 async def test_claude_code_gets_its_own_flag(window: Window, program: ClaudeProgram) -> None:
     await window.prefer(level="low")
-    await window.talk("Hi", "claude")
+    await window.talk("A box", "claude")
     argv = program.saw("last")["argv"]
     assert argv[argv.index("--effort") + 1] == "low"
 
@@ -114,7 +114,7 @@ async def test_the_meter_learns_from_real_answers(window: Window, vendor: Vendor
     assert before["plan"] is False
     assert before["levels"]["medium"]["measured"] is False
     for _ in range(reasoning.ENOUGH_TURNS):
-        found = await window.talk("Hi", "chatgpt")
+        found = await window.talk("A box", "chatgpt")
     usage = found["messages"][1]["usage"]
     after = (await window.get(path))["agents"][0]["levels"]["medium"]
     assert after["measured"] is True

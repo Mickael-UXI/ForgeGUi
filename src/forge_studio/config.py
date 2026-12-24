@@ -115,8 +115,18 @@ class StudioSettings(_Section):
     """The desktop app (``forge studio``). It listens on this computer only."""
 
     port: int = Field(0, ge=0, le=65535, description="0 picks a free port at every start.")
-    profile: ProfileName = Field("modeling", description="Which tools the agents are given.")
-    max_steps: int = Field(40, ge=1, le=500, description="Tool calls one agent may make per turn.")
+    profile: ProfileName | None = Field(
+        None,
+        description="Give the agents the tools of this profile whatever they are asked. Empty: "
+        "those that fit the request, and they open others themselves.",
+    )
+    max_steps: int | None = Field(
+        None,
+        ge=1,
+        le=500,
+        description="Tool calls one agent may make per turn. Empty: as many as the work needs, "
+        "unless it goes in circles.",
+    )
     max_tokens_per_run: int = Field(
         2_000_000, ge=1_000, description="A run stops when its agents have used this many tokens."
     )

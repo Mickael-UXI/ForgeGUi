@@ -241,7 +241,7 @@ export class Accounts {
       } else {
         parts.push(listed.none ? this.byHand(id, chosen, change) : this.pick(id, listed, chosen.model, t("Choose a model"), (model) => change({ model })));
         parts.push(h("label", { class: "field" }, h("span", {}, t("Tools it may see")),
-          h("select", { onchange: (e) => change({ tools: e.target.value }) }, [["few", t("A few, for small models")], ["core", t("The usual ones")], ["all", t("Many, for strong models")]]
+          h("select", { onchange: (e) => change({ tools: e.target.value }) }, [["few", t("A few, for small models")], ["auto", t("Those that fit the request")]]
             .map(([value, name]) => h("option", { value, selected: (chosen.tools ?? "few") === value }, name)))));
       }
     }

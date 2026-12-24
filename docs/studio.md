@@ -91,6 +91,18 @@ for you.
 | **Ultra Code** | One divides the work, several do it at the same time, two others check it |
 | **Persistent** | You confirm what has to be true, and they work and check until it is. Nobody asks you anything on the way |
 
+**Ask first** and **Persistent** are for one wish: after you send it, the box goes back to **Direct**, because what you write next is
+mostly a remark about it. A greeting or a thank you gets one short answer in every way of working, without questions, criteria or tools,
+and a question that wants nothing made is only answered.
+
+**Long work goes on by itself.** There is no highest number of steps unless you set one in Settings, Limits; then **Go on** continues
+from where it stopped. When a conversation gets too long for a model, a fresh request goes on with the short of it. An agent that does the
+same thing again and again is told so, and stopped when that does not help.
+
+**An agent sees only the tools that fit.** Forge has 87, and a long list makes a model slow and choose worse. The app picks about 25 by
+what your message, the criteria or the task is about, such as those for maps and creatures, and the agent can open more when it needs
+them. For a service of your own choice you can give it a few in Settings, Accounts, which suits small models.
+
 Agents may also ask in Direct and Ultra Code when something only you can know would change the result. **Decide for me** leaves it to them,
 and so does an answer that you leave empty.
 
@@ -172,8 +184,8 @@ The window is served at `127.0.0.1` with a new key at every start, so other comp
 | Setting | Default | Meaning |
 |---|---|---|
 | `port` | `0` | Port on 127.0.0.1; 0 takes a free one |
-| `profile` | `modeling` | Which tools the agents have ([profiles](tool-profiles.md)) |
-| `max_steps` | `40` | Tool calls in one turn |
+| `profile` | | Always the same tools for the agents ([profiles](tool-profiles.md)); empty: those that fit the request |
+| `max_steps` | | Tool calls in one turn; empty: no limit |
 | `max_tokens_per_run` | `2000000` | Tokens after which a run stops |
 | `claude_path` | | The `claude` program, when it is not found |
 | `cloud_url`, `cloud_key` | | The Supabase project for the [sign-in with Discord](cloud.md); empty: no sign-in |

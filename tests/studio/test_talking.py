@@ -20,15 +20,15 @@ def texts(conversation: dict[str, Any]) -> list[tuple[str, str]]:
 
 
 async def test_claude_code_answers(window: Window, program: ClaudeProgram) -> None:
-    found = await window.talk("Hi there", "claude")
-    assert texts(found) == [("you", "Hi there"), ("claude", "Hello from the program.")]
+    found = await window.talk("A red box", "claude")
+    assert texts(found) == [("you", "A red box"), ("claude", "Hello from the program.")]
     answer = found["messages"][1]
     assert answer["status"] == "done", answer
     assert answer["model"] == "claude-stand-in"
     assert answer["usage"] == {"input_tokens": 50, "output_tokens": 9}
-    assert found["title"] == "Hi there"
+    assert found["title"] == "A red box"
     seen = program.saw("last")
-    assert "Hi there" in seen["prompt"]
+    assert "A red box" in seen["prompt"]
     assert "You are Claude" in seen["instructions"]
     assert Path(seen["cwd"]).parts[-2:] == ("studio", "claude")
     assert seen["argv"][seen["argv"].index("--tools") + 1] == ""
@@ -36,7 +36,7 @@ async def test_claude_code_answers(window: Window, program: ClaudeProgram) -> No
 
 async def test_chatgpt_answers_with_the_plan(window: Window, vendor: Vendor) -> None:
     await window.sign_in_chatgpt()
-    found = await window.talk("Hi", "chatgpt")
+    found = await window.talk("A box", "chatgpt")
     assert texts(found)[1] == ("chatgpt", "Hello from the stand-in.")
     kind, body, headers = vendor.requests[-1]
     assert kind == "responses"
@@ -53,7 +53,7 @@ async def test_api_keys_work_for_both(window: Window, vendor: Vendor) -> None:
     await window.prefer(claude={"via": "key"}, chatgpt={"via": "key", "model": "gpt-9"})
     for agent, key in (("claude", "sk-ant-good"), ("chatgpt", "sk-good")):
         assert (await window.send("PUT", f"/api/accounts/{agent}/key", key=key)).status_code == 200
-    found = await window.talk("Hi", "both")
+    found = await window.talk("A box", "both")
     assert [author for author, _ in texts(found)] == ["you", "claude", "chatgpt"]
     claude, chatgpt = (r for r in vendor.requests if r[0] in ("messages", "responses"))
     assert claude[2]["authorization"] == "Bearer sk-ant-good"
@@ -66,7 +66,7 @@ async def test_api_keys_work_for_both(window: Window, vendor: Vendor) -> None:
 async def test_an_agent_without_an_account_is_said_before_anything_is_sent(window: Window) -> None:
     conversation = (await window.post("/api/conversations"))["id"]
     answer = await window.send(
-        "POST", f"/api/conversations/{conversation}/messages", text="Hi", to="both"
+        "POST", f"/api/conversations/{conversation}/messages", text="A box", to="both"
     )
     assert answer.status_code == 409
     assert answer.json()["error"]["action"] == "connect"
@@ -82,7 +82,7 @@ async def test_problems_of_claude_code_are_explained(
     window: Window, program: ClaudeProgram, category: str, code: str, action: str | None
 ) -> None:
     program.steps(error=category, text="You've hit your limit")
-    answer = (await window.talk("Hi", "claude"))["messages"][1]
+    answer = (await window.talk("A box", "claude"))["messages"][1]
     assert answer["status"] == "failed"
     assert (answer["problem"]["code"], answer["problem"]["action"]) == (code, action)
 
@@ -92,7 +92,7 @@ async def test_a_usage_limit_in_the_stream_offers_manage_usage(
 ) -> None:
     await window.sign_in_chatgpt()
     vendor.stream_failure = "subscription_sharing_usage_limit_exceeded"
-    problem = (await window.talk("Hi", "chatgpt"))["messages"][1]["problem"]
+    problem = (await window.talk("A box", "chatgpt"))["messages"][1]["problem"]
     assert (problem["code"], problem["action"]) == ("USAGE_LIMIT", "manage_usage")
 
 
@@ -100,7 +100,7 @@ async def test_a_plan_that_is_not_eligible_is_not_retried(window: Window, vendor
     await window.sign_in_chatgpt()
     error = {"code": "subscription_sharing_user_not_eligible", "message": "no"}
     vendor.fails_with = (403, {"error": error})
-    problem = (await window.talk("Hi", "chatgpt"))["messages"][1]["problem"]
+    problem = (await window.talk("A box", "chatgpt"))["messages"][1]["problem"]
     assert "does not allow" in problem["message"]
     assert sum(kind == "responses" for kind, _, _ in vendor.requests) == 1
 
@@ -123,6 +123,6 @@ async def test_the_token_limit_ends_a_run(window: Window, vendor: Vendor) -> Non
 
 async def test_a_model_name_is_no_command(window: Window, program: ClaudeProgram) -> None:
     await window.prefer(claude={"model": "opus & calc"})
-    messages = await window.talk("Hi", "claude")
+    messages = await window.talk("A box", "claude")
     assert messages["messages"][-1]["problem"]["message"] == "No model has such a name."
     assert not (program.folder / "last.json").exists()

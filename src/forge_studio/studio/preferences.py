@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from forge_studio.gateway.files import read_private_json, write_private_json
 from forge_studio.logging_setup import get_logger
@@ -14,7 +14,7 @@ from forge_studio.studio.reasoning import Level
 
 log = get_logger("studio.preferences")
 Connection = Literal["account", "key"]
-ToolAmount = Literal["few", "core", "all"]
+ToolAmount = Literal["few", "auto"]  # to begin with; an agent reaches the others too
 
 
 class _Section(BaseModel):
@@ -32,6 +32,11 @@ class ProviderPreferences(_Section):
     model: str | None = Field(None, max_length=200)
     address: str | None = Field(None, max_length=500)  # of a server on this computer, or an own one
     tools: ToolAmount = "few"
+
+    @field_validator("tools", mode="before")
+    @classmethod
+    def _of_0_1(cls, value: object) -> object:
+        return "auto" if value in ("core", "all") else value
 
 
 class LimitPreferences(_Section):

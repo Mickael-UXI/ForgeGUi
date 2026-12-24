@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from forge_studio.errors import AccountError
 from forge_studio.studio.reasoning import Level, Levels, Price
 from forge_studio.studio.turn import Image, Turn
 from forge_studio.tools.registry import ToolDefinition
@@ -12,6 +14,27 @@ from forge_studio.tools.registry import ToolDefinition
 # Codes of answers that ended although nothing is wrong with the account.
 DECLINED = "DECLINED"  # the model does not want to do it; nobody else is asked in its place
 UNFINISHED = "UNFINISHED"  # it reached the longest answer it may give
+TOO_LONG = "TOO_LONG"  # more than the model reads in one request; a fresh one may go on
+
+# How the services say so, each in its own words.
+_TOO_LONG = re.compile(
+    r"context[ _](length|window|limit|size)|exceed_context|prompt (is too long|exceeds)"
+    r"|maximum prompt length|reduce (the length|your message size)|input token count",
+    re.I,
+)
+
+
+def says_too_long(words: str) -> bool:
+    return _TOO_LONG.search(words) is not None
+
+
+def too_long() -> AccountError:
+    return AccountError(
+        "The request is too long for this model.",
+        hint="Start a new conversation, choose a model that reads more, or give it fewer tools "
+        "under Accounts.",
+        code=TOO_LONG,
+    )
 
 
 def declines(reason: str | None) -> bool:

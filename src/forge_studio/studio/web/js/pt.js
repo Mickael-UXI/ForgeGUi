@@ -337,8 +337,7 @@ export const PT = {
   "Choose a model": "Escolha um modelo",
   "Tools it may see": "Ferramentas que ele vê",
   "A few, for small models": "Poucas, para modelos pequenos",
-  "The usual ones": "As de sempre",
-  "Many, for strong models": "Muitas, para modelos fortes",
+  "Those that fit the request": "As que combinam com o pedido",
   "Needed": "Obrigatório",
   "Separate them with commas": "Separe com vírgulas",
   "Automatic": "Automático",
@@ -3061,6 +3060,14 @@ export const PT = {
   "Insert a model into the game": "Pôr um modelo no jogo",
   "Take something out of the game": "Tirar algo do jogo",
   "Start again.": "Comece de novo.",
+  "The agent did the same thing again and again without getting further.": "O agente repetiu a mesma coisa várias vezes sem avançar.",
+  "The request is too long for this model.": "O pedido ficou grande demais para este modelo.",
+  "Start a new conversation, choose a model that reads more, or give it fewer tools under Accounts.": "Comece uma conversa nova, escolha um modelo que lê mais ou dê menos ferramentas a ele em Contas.",
+  "Open more tools": "Abrir mais ferramentas",
+  "What a model reads again counts a tenth, as the providers bill it.": "O que o modelo relê conta um décimo, como os serviços cobram.",
+  "Only an agent in a conversation can open tools.": "Só um agente dentro de uma conversa pode abrir ferramentas.",
+  "There is nothing to improve in a greeting.": "Não há o que melhorar em uma saudação.",
+  "Write what you want to make, and it becomes a better prompt.": "Escreva o que você quer criar, e isso vira um prompt melhor.",
 };
 
 // Messages of the server with something variable inside.

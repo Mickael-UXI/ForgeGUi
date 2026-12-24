@@ -9,11 +9,12 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
-from forge_studio.catalog import NEEDS_CONFIRMATION, Risk, get_tool, risk_of
+from forge_studio.adapters_nonmcp.schemas import to_anthropic
+from forge_studio.catalog import NEEDS_CONFIRMATION, Risk, all_tools, get_tool, risk_of
 from forge_studio.errors import ForgeError, NotFound, ToolNotFound, ValidationFailed
 from forge_studio.ids import new_ulid
 from forge_studio.logging_setup import get_logger
@@ -21,8 +22,9 @@ from forge_studio.models.common import ToolResult
 from forge_studio.profiles import DISPATCHER, META, tools_in
 from forge_studio.security.secrets import redact
 from forge_studio.studio.conversations import ActionPart, Conversation, Question, Role
-from forge_studio.studio.desk import Questions
+from forge_studio.studio.desk import OpenTools, Questions, opener
 from forge_studio.studio.folders import by_agent
+from forge_studio.studio.kits import KITS, choose
 from forge_studio.studio.preferences import ToolAmount
 from forge_studio.studio.turn import Image, ToolOutcome, Turn
 from forge_studio.tools.registry import ToolDefinition
@@ -45,6 +47,16 @@ LOOKING = frozenset(
 )  # fmt: skip
 
 
+def _may_use(role: Role | None, tool: ToolDefinition) -> bool:
+    if role in (None, "builder"):
+        return True
+    if role in ("reviewer", "tester") and tool.input_model is Questions:
+        return False  # they judge what is there, and nobody waits for them
+    if role == "lead":  # it hands out the work and does none of it
+        return risk_of(tool) == "read"
+    return risk_of(tool) == "read" or tool.name in LOOKING
+
+
 def _shorten(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
@@ -64,10 +76,30 @@ def _unwrap(name: str, arguments: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     return arguments["name"], inner
 
 
+def _registered(name: str) -> ToolDefinition:
+    definition = get_tool(name)
+    if definition is None or definition.name == DISPATCHER:
+        raise ToolNotFound(f"There is no tool {_shorten(name, 80)!r}.")
+    return definition
+
+
+def _open(turn: Turn, tools: list[ToolDefinition]) -> ToolOutcome:
+    turn.open(tools)
+    if turn.takes_more:
+        names = ", ".join(tool.name for tool in tools)
+        return ToolOutcome(f"Open now, and yours to call from your next answer on: {names}")
+    about = "\n".join(json.dumps(to_anthropic(tool), ensure_ascii=False) for tool in tools)
+    return ToolOutcome(
+        f"Open now. Call them through {DISPATCHER}: the tool's name in `name`, and in `arguments` "
+        f"what its input_schema asks for.\n{about}"
+    )
+
+
 class Toolbox:
-    def __init__(self, app: AppContext, profile: str) -> None:
+    def __init__(self, app: AppContext, profile: str | None = None) -> None:
         self.app = app
-        self._shown = tools_in(profile)
+        self._profile = tools_in(profile) if profile else None  # instead of what fits the request
+        self._opener = opener()
         self._waiting: dict[str, asyncio.Future[Decision]] = {}
         self._asked: dict[str, tuple[int, asyncio.Future[list[str]]]] = {}  # number of questions
         self.on_change: Callable[[], None] = lambda: None  # the scene may look different now
@@ -85,38 +117,38 @@ class Toolbox:
 
     # --- what an agent sees ---------------------------------------------------------------
 
-    def tools_for(self, role: Role | None, amount: ToolAmount = "all") -> list[ToolDefinition]:
-        """``few`` sends about a tenth of the text: the agent looks the other tools up."""
-        shown = self._shown
-        if amount == "core":
-            shown = tools_in("core")
-        elif amount == "few":
-            wanted = FEW if role in (None, "builder") else {*FEW, *LOOKING, "forge_inspect_scene"}
+    def tools_for(
+        self, role: Role | None, amount: ToolAmount = "auto", about: Iterable[str] = ()
+    ) -> list[ToolDefinition]:
+        """Somebody who makes things gets those that fit the request, which ``about`` tells with
+        its most telling text first, and can open more. Somebody who only looks gets them all.
+
+        ``few`` is for small models: they look every other tool up."""
+        makes = role in (None, "builder")
+        if amount == "few":
+            wanted = FEW if makes else {*FEW, *LOOKING, "forge_inspect_scene"}
             shown = [t for t in tools_in("core") if t.name in wanted]
-        shown = [*shown, *self.extra()]
-        if role in (None, "builder"):
-            return shown
-        if role in ("reviewer", "tester"):  # they judge what is there, and nobody waits for them
-            shown = [t for t in shown if t.input_model is not Questions]
-        if role == "lead":  # it hands out the work and does none of it
-            return [t for t in shown if risk_of(t) == "read"]
-        return [t for t in shown if risk_of(t) == "read" or t.name in LOOKING]
+        elif self._profile is not None:
+            shown = self._profile
+        else:
+            shown = [*choose(about), self._opener] if makes else all_tools()
+        return [t for t in [*shown, *self.extra()] if _may_use(role, t)]
 
     # --- a call of an agent ---------------------------------------------------------------
 
     async def call(self, turn: Turn, name: str, arguments: dict[str, Any]) -> ToolOutcome:
         try:
             tool_name, values = _unwrap(name, arguments)
-            extra = next((t for t in self.extra() if t.name == tool_name), None)
-            definition = extra or get_tool(tool_name)
-            if definition is None or definition.name == DISPATCHER:
-                raise ToolNotFound(f"There is no tool {_shorten(tool_name, 80)!r}.")
-            if name not in turn.tools or not self._allowed(turn, definition):
+            own_tools = [*self.extra(), self._opener]
+            extra = next((t for t in own_tools if t.name == tool_name), None)
+            definition = extra or _registered(tool_name)
+            if not self._allowed(turn, definition):
                 raise ToolNotFound(
                     f"{definition.name} is not available in your role.",
                     hint="Leave changes to the builder and describe what should change.",
                 )
             params = parse_arguments(definition, values)
+            opened = self._found(params) if isinstance(params, OpenTools) else []
         except ForgeError as exc:  # the model's own mistake; it can read this and try again
             return ToolOutcome(f"{exc.message} {exc.hint or ''}".strip(), ok=False)
 
@@ -131,6 +163,10 @@ class Toolbox:
         )  # fmt: skip
         if isinstance(params, Questions):
             return await self._interview(turn, action, params)
+        if isinstance(params, OpenTools):
+            action.state, action.summary = "done", ", ".join([*params.kits, *params.tools])
+            turn.show_action(action)
+            return _open(turn, opened)
         if self._must_ask(turn, risk) and not await self._ask(turn, action):
             return ToolOutcome(
                 "The user did not allow this call. Do not repeat it; ask what they want instead.",
@@ -171,10 +207,16 @@ class Toolbox:
 
     @staticmethod
     def _allowed(turn: Turn, definition: ToolDefinition) -> bool:
-        if definition.name in turn.tools:
-            return True
-        # Reached through the dispatcher: only for those who may change things.
-        return DISPATCHER in turn.tools
+        """The dispatcher reaches every tool, and only those who may change things have it. A call
+        that names the tool itself, although it was not shown, means the same."""
+        return definition.name in turn.tools or DISPATCHER in turn.tools
+
+    @staticmethod
+    def _found(wanted: OpenTools) -> list[ToolDefinition]:
+        names = [name for kit in wanted.kits for name in KITS[kit].tools] + wanted.tools
+        if not names:
+            raise ValidationFailed("Name a kit or a tool.")
+        return [_registered(name) for name in dict.fromkeys(names)]
 
     @staticmethod
     def _must_ask(turn: Turn, risk: Risk) -> bool:
@@ -276,9 +318,7 @@ class Toolbox:
 
     async def call_as_user(self, name: str, arguments: dict[str, Any]) -> ToolResult[Any]:
         """A button in the app. Pressing it is the permission."""
-        definition = get_tool(name)
-        if definition is None or definition.name == DISPATCHER:
-            raise ToolNotFound(f"There is no tool {_shorten(name, 80)!r}.")
+        definition = _registered(name)
         params = parse_arguments(definition, arguments)
 
         async def report(part: float, words: str) -> None:

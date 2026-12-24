@@ -119,7 +119,7 @@ def _yard(look: Look, team: Paint, dusk: Paint, deep: float, slots: int) -> list
     parts.append(block(15.6, 2, 3.2, 0, 11.2, 2.9, light, name="Lintel"))
     # some riches at the back wall
     for s in (-1, 1):
-        parts += moved(coins(9, 5, look.trim, 3 + s), (s * 8.6, 0.8, deep - 4.4))
+        parts += moved(coins(6, 5, look.trim, 3 + s), (s * 8.6, 0.8, deep - 4.4))
         parts += [
             block(4, 2.2, 2.8, s * 13.4, 0.8, deep - 3.8, look.wood[0], name="Chest"),
             block(4.3, 1.1, 3.1, s * 13.4, 3, deep - 3.8, look.wood[1], name="Chest"),

@@ -150,6 +150,9 @@ ignore = [
 "src/forge_studio/media/**" = ["S311"]  # chance for sounds and pictures, not for secrets
 "src/forge_studio/doctor.py" = ["PLC0415"]  # imports the worker backend only when it is checked
 
+[tool.ruff.format]
+exclude = ["src/forge_studio/maps/plants.py", "src/forge_studio/maps/themes/*"]  # tables of sizes
+
 [tool.ruff.lint.isort]
 known-first-party = ["forge_studio", "blender_runtime"]
 

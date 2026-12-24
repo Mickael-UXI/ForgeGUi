@@ -143,6 +143,8 @@ def _square(kit: Kit, square: float, far: float, say: dict[str, str]) -> None:
     kit.spot("Sell", "shop", square - 10.5, -WALK - 2, 0.35, 180)
     # the prize on its steps, before the mountain
     kit.put("Dais", "Square", builds.dais(look, 30, 4, 26), (0.0, 0.2, -far + 40), 180)
+    for x, z in ((-19, 41), (19, 41), (-21, 18), (21, 18)):
+        kit.put("Lamp", "Props", look.lamp(look), (x, 0.2, -far + z), 0, model="Lamp")
     kit.put("Prize", "Landmarks", look.prize(look), (0.0, 4.4, -far + 26), 180)
 
 

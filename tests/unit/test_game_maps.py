@@ -123,26 +123,39 @@ def test_the_way_to_every_gate_is_ten_studs_wide(game: str, theme: str) -> None:
     assert not [p.name for p in gates if not near(walk, seen, p.at[0], p.at[2], 8)]
 
 
-@pytest.mark.parametrize(("game", "theme"), EVERY)
-def test_no_two_colours_fight_for_one_face(game: str, theme: str) -> None:
-    plan = plan_map(Wish(game=game, theme=theme))
+def fights(plan: Plan) -> Iterator[tuple[tuple[Thing, Part], tuple[Thing, Part], str]]:
+    """Pairs of parts whose faces lie in one plane, in two colours, where one can see it. Such a
+    face flickers in every engine."""
     straight = [(t, p) for t, p in standing(plan) if p.straight]
     low = np.array([[p.at[i] - p.box[i] / 2 for i in range(3)] for _, p in straight])
     high = np.array([[p.at[i] + p.box[i] / 2 for i in range(3)] for _, p in straight])
-    found = []
-    for axis, face in ((axis, face) for axis in range(3) for face in (low, high)):
+    solid = np.array([p.paint.finish != "glass" for _, p in straight])
+    for axis, side in ((axis, side) for axis in range(3) for side in (-1, 1)):
+        face = low if side < 0 else high
         others = [i for i in range(3) if i != axis]
         order = np.argsort(face[:, axis])
-        if axis == 1 and face is low:  # nobody sees what a thing stands on
+        if axis == 1 and side < 0:  # only a fish sees the island from below
             order = order[low[order, 1] > STEP]
         for here, i in enumerate(order):
             for j in order[here + 1 :]:
                 if face[j, axis] - face[i, axis] > 0.012:
                     break
-                shared = np.minimum(high[i], high[j]) - np.maximum(low[i], low[j])
-                if (shared[others] > 0.1).all() and straight[i][1].paint != straight[j][1].paint:
-                    names = [f"{straight[k][0].name}/{straight[k][1].name}" for k in (i, j)]
-                    found.append((names, "xyz"[axis], round(float(face[i, axis]), 2)))
+                a, b = np.maximum(low[i], low[j]), np.minimum(high[i], high[j])
+                if straight[i][1].paint == straight[j][1].paint or not (b - a)[others].min() > 0.1:
+                    continue
+                spots = a + (b - a) * np.array(np.meshgrid(*[(0.1, 0.5, 0.9)] * 3)).T.reshape(-1, 3)
+                spots[:, axis] = face[i, axis] + side * 0.05  # just before it: is it covered there?
+                inside = (low[solid] < spots[:, None]) & (spots[:, None] < high[solid])
+                if not inside.all(axis=2).any(axis=1).all():
+                    yield straight[i], straight[j], ("-" if side < 0 else "+") + "xyz"[axis]
+
+
+@pytest.mark.parametrize(("game", "theme"), EVERY)
+def test_no_two_colours_fight_for_one_face(game: str, theme: str) -> None:
+    found = [
+        (f"{a.name}/{p.name}{p.size}", f"{b.name}/{q.name}{q.size}", where)
+        for (a, p), (b, q), where in fights(plan_map(Wish(game=game, theme=theme)))
+    ]
     assert not found, found[:12]
 
 

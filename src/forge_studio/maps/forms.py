@@ -8,7 +8,7 @@ import random
 from collections.abc import Sequence
 from typing import Any
 
-from forge_studio.maps.parts import Paint, Part, Vec, ball, bar, block, moved
+from forge_studio.maps.parts import Paint, Part, Vec, ball, bar, block, moved, tube
 
 
 def spike(w: float, h: float, d: float, x: float, y: float, z: float, paint: Paint,
@@ -31,6 +31,22 @@ def limb(points: Sequence[Vec], widths: Sequence[float], paint: Paint, *, flat: 
         bar(a, b, w, w * flat, paint, over * w, **more)
         for (a, b), w in zip(itertools.pairwise(points), widths, strict=True)
     ]
+
+
+def leaf(long: float, wide: float, at: Vec, around: float, lift: float, paint: Paint,
+         thick: float = 0.35, **more: Any) -> Part:  # fmt: skip
+    """A flat leaf that begins wide at ``at`` and ends in a point. It goes out ``around``, from +x
+    to +z, and rises by ``lift`` degrees."""
+    a, b = math.radians(around), math.radians(lift)
+    out = long / 2 * math.cos(b)
+    middle = (at[0] + out * math.cos(a), at[1] + long / 2 * math.sin(b), at[2] + out * math.sin(a))
+    return Part("wedge", (thick, long, wide), middle, paint, (0.0, -around, lift - 90.0), **more)
+
+
+def star(wide: float, deep: float, x: float, y: float, z: float, paint: Paint, **more: Any) -> list[Part]:  # fmt: skip
+    """Five points that look to the front. ``y`` is its middle."""
+    out = wide / 2
+    return [p for i in range(5) for p in spike(deep, out, 0.65 * out, x, y, z, paint, 90, 72 * i, **more)]  # fmt: skip
 
 
 def shade(paint: Paint, by: float) -> Paint:
@@ -57,6 +73,32 @@ def ring(count: int, wide: float, make: Any, start: float = 0.0) -> list[Part]:
         yaw = start + 360 * i / count
         out = moved(make(i), (0.0, 0.0, -wide / 2))
         made += moved(out, (0.0, 0.0, 0.0), yaw)
+    return made
+
+
+def cone(wide: float, h: float, x: float, y: float, z: float, paint: Paint, steps: int = 4, **more: Any) -> list[Part]:  # fmt: skip
+    """A pointed roof out of rings, each smaller than the one below it."""
+    return [
+        tube(wide * (1 - 0.86 * i / (steps - 1)), h / steps + 0.1, x, y + h * i / steps, z, paint, **more)
+        for i in range(steps)
+    ]  # fmt: skip
+
+
+def egg(w: float, h: float, d: float, x: float, y: float, z: float, paint: Paint,
+        turn: Vec = (0.0, 0.0, 0.0), **more: Any) -> Part:  # fmt: skip
+    """A ball with three sizes. ``y`` is its lowest point, before it is turned."""
+    return Part("ball", (w, h, d), (x, y + h / 2, z), paint, turn, **more)
+
+
+def arc(wide: float, thick: float, deep: float, count: int, x: float, y: float, z: float,
+        paints: Sequence[Paint], start: float = 0.0, end: float = 360.0, **more: Any) -> list[Part]:  # fmt: skip
+    """Blocks along a circle that stands and looks to the front. 0 degrees is up, 90 is at +x."""
+    step, out = (end - start) / count, wide / 2 - thick / 2
+    long, made = wide * math.tan(math.radians(abs(step) / 2)) + 0.06, []
+    for i in range(count):
+        a = math.radians(start + step * (i + 0.5))
+        at = (x + out * math.sin(a), y + out * math.cos(a), z)
+        made.append(Part("block", (long, thick, deep + 0.04 * (i % 2)), at, paints[i % len(paints)], (0.0, 0.0, -math.degrees(a)), **more))  # fmt: skip
     return made
 
 

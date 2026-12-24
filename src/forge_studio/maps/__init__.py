@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from forge_studio.maps.kit import Kit, Wish
-from forge_studio.maps.looks import LOOKS
 from forge_studio.maps.parts import Plan
 from forge_studio.maps.steal import steal
+from forge_studio.maps.themes import LOOKS
 
 _MAKERS = {"steal": steal}
 GAMES = tuple(_MAKERS)

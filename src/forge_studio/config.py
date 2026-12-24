@@ -133,6 +133,12 @@ class StudioSettings(_Section):
         description="The project's publishable (anon) key. It is meant to be public; never the "
         "secret or service_role key.",
     )
+    roblox_client: str = Field(
+        "",
+        pattern=r"^\d*$",
+        description="Public client id of your OAuth app at Roblox, for signing in there. Empty "
+        "leaves the way with an API key of one's own.",
+    )
 
 
 class GatewaySettings(_Section):

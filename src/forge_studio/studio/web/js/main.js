@@ -25,6 +25,7 @@ const AREAS = {
   interface: { icon: "screen", name: "Game screens", talk: true, load: () => import("./areas/interface.js") },
   covers: { icon: "picture", name: "Covers and pictures", talk: true, load: () => import("./areas/covers.js") },
   video: { icon: "film", name: "Videos", talk: true, load: () => import("./areas/video.js") },
+  roblox: { icon: "blocks", name: "Roblox", load: () => import("./areas/roblox.js") },
   code: { icon: "code", name: "Code", talk: true, load: () => import("./areas/code.js") },
   vault: { icon: "vault", name: "Obsidian vault", talk: true, load: () => import("./areas/vault.js") },
   market: { icon: "stall", name: "Marketplace", load: () => import("./areas/market.js") },
@@ -256,6 +257,7 @@ class App {
       if (this.area === "infinity" && !event.infinity.allowed) this.go("home"); // an administrator took it back
       if (allowed || event.infinity.allowed) this.composer.draw();
     } else if (event.kind === "limits") state.usage = event.limits;
+    else if (event.kind === "roblox") state.roblox = event.roblox;
     else if (event.kind === "blender_setup") state.blender_setup = event.setup;
     else if (event.kind === "achievement") {
       toast(t("Achievement: {name}", { name: achievementName(event) }), { action: h("button", { class: "button", onclick: () => this.go("journey") }, t("Open the journey")) });

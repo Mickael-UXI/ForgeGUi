@@ -45,6 +45,7 @@ jobs:
         env:  # repository variables, not secrets: the publishable key is made to be in an app
           FORGE_CLOUD_URL: ${{ vars.FORGE_CLOUD_URL }}
           FORGE_CLOUD_KEY: ${{ vars.FORGE_CLOUD_KEY }}
+          FORGE_ROBLOX_CLIENT: ${{ vars.FORGE_ROBLOX_CLIENT }}
       - name: installer and portable files
         run: |
           $version = python -c "import forge_studio; print(forge_studio.__version__)"

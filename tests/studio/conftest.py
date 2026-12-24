@@ -15,12 +15,20 @@ from forge_studio.studio.providers import PROVIDERS
 from forge_studio.studio.server import RunningStudio
 from tests.conftest import LAUNCHERS, make_settings
 from tests.protocol.test_transports import free_port
+from tests.studio.roblox_standin import CLIENT, Roblox, roblox_running
 from tests.studio.standins import ClaudeProgram, Vendor, vendor_running
 
 
 @pytest.fixture
 def vendor() -> Iterator[Vendor]:
     with vendor_running(free_port()) as running:
+        yield running
+
+
+@pytest.fixture
+def roblox(monkeypatch: pytest.MonkeyPatch) -> Iterator[Roblox]:
+    monkeypatch.setattr("forge_studio.roblox.open_cloud.WAITS_S", (0, 0, 0, 0))
+    with roblox_running(free_port()) as running:
         yield running
 
 
@@ -34,7 +42,7 @@ def no_real_accounts(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Never touch the developer's keys, password store or vendor settings."""
     keys = [p.variable for p in PROVIDERS.values() if p.variable]
     for name in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_BASE_URL",
-                 *keys):  # fmt: skip
+                 "ROBLOX_API_KEY", *keys):  # fmt: skip
         monkeypatch.delenv(name, raising=False)
     for name in (*PROXY_VARIABLES, "NO_PROXY", ANTHROPIC_VARIABLE):
         monkeypatch.delenv(name, raising=False)
@@ -99,18 +107,23 @@ class Window:
 
 @pytest.fixture
 async def window(
-    forge_home: Path, vendor: Vendor, program: ClaudeProgram, monkeypatch: pytest.MonkeyPatch
+    forge_home: Path,
+    vendor: Vendor,
+    roblox: Roblox,
+    program: ClaudeProgram,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> AsyncIterator[Window]:
     monkeypatch.setattr(support, "LATEST", f"{vendor.url}/releases/latest")
     monkeypatch.setenv(ANTHROPIC_VARIABLE, vendor.url)  # never knock at the real one
     opened: list[str] = []
     settings = make_settings(
         forge_home, LAUNCHERS[0] if LAUNCHERS else "auto",
-        studio={"claude_path": program.path, "max_steps": 6},
+        studio={"claude_path": program.path, "max_steps": 6, "roblox_client": CLIENT},
     )  # fmt: skip
     async with RunningStudio(
         settings, openai=vendor.endpoints, anthropic_url=f"{vendor.url}/anthropic",
-        open_browser=lambda url: opened.append(url) or True,
+        open_browser=lambda url: opened.append(url) or True, roblox_url=roblox.url,
+        bridge_ports=(free_port(),),
     ) as running:  # fmt: skip
         base = running.address.split("/?")[0]
         async with httpx2.AsyncClient(

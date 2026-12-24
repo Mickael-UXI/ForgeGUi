@@ -1,5 +1,6 @@
 """Build the executables with PyInstaller: ``python scripts/build_app.py [folder] [single]``.
 
+FORGE_ROBLOX_CLIENT is the public id of the owner's OAuth app at Roblox, for signing in there.
 FORGE_CLOUD_URL and FORGE_CLOUD_KEY (the publishable key) name the Supabase project that people sign
 in to. With them the finished app opens only after a sign-in; without them it has none.
 """
@@ -30,15 +31,20 @@ def commit_time() -> str:
 def online() -> Iterator[None]:
     """Put the project beside the program's code while it is packed, never into the repository."""
     url, key = (os.environ.get(f"FORGE_CLOUD_{name}", "").strip() for name in ("URL", "KEY"))
+    roblox = os.environ.get("FORGE_ROBLOX_CLIENT", "").strip()
     if not (url or key):
         print("No FORGE_CLOUD_URL: this app will have no sign-in.")
+    if not (url or key or roblox):
         yield
         return
+    if roblox and not roblox.isdecimal():
+        raise SystemExit("FORGE_ROBLOX_CLIENT is the public client id, which is a number.")
     sys.path.insert(0, str(ROOT / "src"))
     from forge_studio.studio.cloud import BUILT_IN, Place  # noqa: PLC0415 - only needed here
 
     Place(url.rstrip("/"), key)  # refuses a secret key
-    BUILT_IN.write_text(json.dumps({"url": url, "key": key}), encoding="utf-8")
+    about = {"url": url, "key": key, "roblox": roblox}
+    BUILT_IN.write_text(json.dumps(about), encoding="utf-8")
     try:
         yield
     finally:

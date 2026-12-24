@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx2
 import pytest
@@ -139,3 +141,18 @@ async def test_the_event_stream_of_a_message(window: Window) -> None:
     assert kinds[:4] == ["message", "conversation", "run", "message"]
     assert "text" in kinds
     assert kinds[-2:] == ["message", "run"]
+
+
+async def test_an_idle_connection_stays_open(window: Window) -> None:
+    """Clients let go of one after about five seconds. A server that does it at the same moment
+    cuts off the call that is just on its way."""
+    address = urlsplit(window.running.address)
+    reader, writer = await asyncio.open_connection(address.hostname, address.port)
+    for idle in (6, 0):
+        writer.write(f"GET /api/state HTTP/1.1\r\nHost: {address.netloc}\r\n\r\n".encode())
+        head = await reader.readuntil(b"\r\n\r\n")
+        length = re.search(rb"content-length: (\d+)", head, re.IGNORECASE)
+        assert length is not None
+        await reader.readexactly(int(length[1]))
+        await asyncio.sleep(idle)
+    writer.close()

@@ -4,12 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import functools
 import hmac
-import html
 import json
 import os
-import re
 import secrets
 import subprocess
 import sys
@@ -35,7 +32,7 @@ from forge_studio.catalog import risk_of
 from forge_studio.config import ForgeSettings
 from forge_studio.context import AppContext
 from forge_studio.errors import AccountError, ForgeError, NotFound, StudioError
-from forge_studio.gateway.server import _listen, _Server
+from forge_studio.gateway.server import KEEP_ALIVE_S, _listen, _Server
 from forge_studio.logging_setup import get_logger
 from forge_studio.media import audio, draw, poster, uikit
 from forge_studio.media.ambience import ELEMENTS, PLACES
@@ -71,6 +68,8 @@ from forge_studio.studio.infinity import INFINITY
 from forge_studio.studio.market_routes import add_market
 from forge_studio.studio.painting import PaintInput
 from forge_studio.studio.preferences import Preferences
+from forge_studio.studio.returned import BACK_TO_THE_APP, WEB, returned
+from forge_studio.studio.roblox_routes import add_roblox
 from forge_studio.studio.runs import Mode, To
 from forge_studio.studio.skills import MAX_PACK_BYTES
 from forge_studio.studio.support import report
@@ -79,7 +78,6 @@ from forge_studio.studio.vault import Vault
 from forge_studio.tools.registry import ToolDefinition
 
 log = get_logger("studio.server")
-WEB = Path(__file__).parent / "web"
 COOKIE = "forge_studio"
 # For the system browser after a sign-in. The callback checks the state it carries.
 PUBLIC = frozenset([CALLBACK_PATH, DISCORD_CALLBACK, "/static/callback.css"])
@@ -729,6 +727,7 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
         return Response(data, media_type=kind, headers={"Cache-Control": "private, max-age=60"})
 
     add_market(route, studio)
+    add_roblox(route, studio)
 
     @route("/api/accounts/{agent}/key", "PUT")
     async def save_key(request: Request) -> None:
@@ -943,38 +942,6 @@ async def _event_stream(studio: Studio, after: int) -> AsyncIterator[bytes]:
             yield f"id: {event.seq}\ndata: {body}\n\n".encode()
 
 
-SIGN_IN_PAGE = """<!doctype html><html lang="{language}"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width"><title>Forge Studio</title>
-<link rel="stylesheet" href="/static/callback.css">
-<main><h1>{title}</h1><p>{text}</p></main></html>"""
-BACK_TO_THE_APP = "You can close this tab and go back to Forge Studio."
-
-
-@functools.cache
-def _portuguese() -> dict[str, str]:
-    """The page's own translations, for the one page that runs no script."""
-    lines = (WEB / "js" / "pt.js").read_text(encoding="utf-8").splitlines()
-    pairs = (re.fullmatch(r'  ("(?:[^"\\]|\\.)*"): ("(?:[^"\\]|\\.)*"),', line) for line in lines)
-    return {json.loads(pair[1]): json.loads(pair[2]) for pair in pairs if pair}
-
-
-def _returned(studio: Studio, request: Request, title: str, text: str) -> Response:
-    """The page the system browser shows. It never repeats anything from the address."""
-    chosen = studio.preferences.value.language
-    if chosen == "auto":
-        chosen = "pt" if request.headers.get("accept-language", "").startswith("pt") else "en"
-    words = _portuguese() if chosen == "pt" else {}
-    page = SIGN_IN_PAGE.format(
-        language="pt-BR" if chosen == "pt" else "en",
-        title=html.escape(words.get(title, title)), text=html.escape(words.get(text, text)),
-    )  # fmt: skip
-    headers = {
-        "Content-Security-Policy": "default-src 'none'; style-src 'self'",
-        "Referrer-Policy": "no-referrer", "Cache-Control": "no-store",
-    }  # fmt: skip
-    return HTMLResponse(page, headers=headers)
-
-
 async def _finish_sign_in(studio: Studio, request: Request) -> Response:
     result: dict[str, Any] = {"ok": True}
     title, text = "ChatGPT is connected", BACK_TO_THE_APP
@@ -987,7 +954,7 @@ async def _finish_sign_in(studio: Studio, request: Request) -> Response:
         title, text = exc.message, exc.hint or ""
     studio.tell_accounts()  # first, so that the page knows the account when it reads the result
     studio.hub.publish("sign_in", **result)
-    return _returned(studio, request, title, text)
+    return returned(studio, request, title, text)
 
 
 async def _finish_cloud_sign_in(studio: Studio, request: Request) -> Response:
@@ -997,7 +964,7 @@ async def _finish_cloud_sign_in(studio: Studio, request: Request) -> Response:
         await studio.cloud.finish(dict(request.query_params))
     except ForgeError as problem:
         title, text = problem.message, problem.hint or ""
-    return _returned(studio, request, title, text)
+    return returned(studio, request, title, text)
 
 
 def _reveal(path: Path) -> None:
@@ -1058,7 +1025,8 @@ class RunningStudio:
                 uvicorn.Config(
                     StudioGuard(web, self.studio, key), log_config=None, access_log=False,
                     log_level=self._settings.logging.level.lower(), server_header=False,
-                    proxy_headers=False, timeout_graceful_shutdown=CLOSE_CONNECTIONS_AFTER_S,
+                    proxy_headers=False, timeout_keep_alive=KEEP_ALIVE_S,
+                    timeout_graceful_shutdown=CLOSE_CONNECTIONS_AFTER_S,
                 )
             )  # fmt: skip
             serving = asyncio.create_task(server.serve(sockets=[listener]))

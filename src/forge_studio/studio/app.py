@@ -6,11 +6,15 @@ import asyncio
 import os
 import time
 import webbrowser
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
+
+from starlette.requests import Request
+from starlette.responses import FileResponse, Response
+from starlette.routing import Route
 
 from forge_studio import __version__
 from forge_studio.backends.discovery import probe_version
@@ -19,6 +23,8 @@ from forge_studio.errors import AccountError, ForgeError, NotFound, StudioError
 from forge_studio.logging_setup import get_logger
 from forge_studio.models.media import MediaFile
 from forge_studio.projects.store import now_iso
+from forge_studio.roblox.open_cloud import API as ROBLOX
+from forge_studio.roblox.open_cloud import OpenCloud
 from forge_studio.studio.accounts.chatgpt import ChatGptPlan, Endpoints
 from forge_studio.studio.accounts.claude_code import ClaudeCode
 from forge_studio.studio.accounts.keys import ApiKey
@@ -33,8 +39,11 @@ from forge_studio.studio.accounts.reach import (
     way_of_app,
     way_of_claude_code,
 )
+from forge_studio.studio.accounts.roblox import CALLBACK_PATH as ROBLOX_CALLBACK
+from forge_studio.studio.accounts.roblox import RobloxAccount, client_of
 from forge_studio.studio.attachments import Attachments, files_of
 from forge_studio.studio.blender_setup import SOURCE, BlenderSetup
+from forge_studio.studio.bridge import PORTS, Bridge
 from forge_studio.studio.cloud import Cloud, Place, place_of
 from forge_studio.studio.conversations import AGENT_NAMES, VENDORS, Agent, ConversationStore
 from forge_studio.studio.desk import (
@@ -51,6 +60,7 @@ from forge_studio.studio.engines.claude_code import ClaudeCodeEngine
 from forge_studio.studio.enhance import Improved, Wish, improve, say_hello
 from forge_studio.studio.events import EventHub
 from forge_studio.studio.folders import Folder, remove_folder
+from forge_studio.studio.game import Game
 from forge_studio.studio.infinity import INFINITY, Chain
 from forge_studio.studio.journey import Journey
 from forge_studio.studio.limits import LimitBook
@@ -59,12 +69,16 @@ from forge_studio.studio.painting import PaintInput, paint, paint_tool
 from forge_studio.studio.preferences import PreferenceFile, Preferences
 from forge_studio.studio.providers import LOCAL_HOSTS, PROVIDERS
 from forge_studio.studio.reasoning import estimate
+from forge_studio.studio.returned import BACK_TO_THE_APP, WEB, returned
+from forge_studio.studio.roblox_tools import upload_tool
 from forge_studio.studio.runs import Runs, members
 from forge_studio.studio.skills import SkillShelf
 from forge_studio.studio.stage import Stage
+from forge_studio.studio.studio_link import StudioLink
 from forge_studio.studio.support import newer_version
 from forge_studio.studio.toolbox import Toolbox
 from forge_studio.studio.turn import Turn
+from forge_studio.studio.uploads import Uploads, shown
 from forge_studio.studio.vault import Vault, known_vaults
 from forge_studio.studio.versions import Versions, Which
 from forge_studio.tools.registry import ToolDefinition
@@ -131,6 +145,8 @@ class Studio:
         open_browser: Any = webbrowser.open,
         cloud_place: Place | None = None,
         blender_source: str = SOURCE,
+        roblox_url: str = ROBLOX,
+        bridge_ports: Sequence[int] = PORTS,
     ) -> None:
         settings = app.settings.studio
         folder = private_folder(app.home)
@@ -161,7 +177,7 @@ class Studio:
         self.toolbox.extra = self._own_tools
         self.toolbox.on_extra_change = lambda: self.hub.publish("files")
         self.toolbox.on_export = lambda: self.journey.count("exports")
-        self.toolbox.on_media = lambda: self.hub.publish("media")
+        self.toolbox.on_media = self._media_changed
         self.toolbox.on_progress = lambda tool, part, words: self.hub.publish(
             "progress", tool=tool, part=round(part, 3), words=words
         )
@@ -192,6 +208,26 @@ class Studio:
         self.cloud = Cloud(folder, place, self.tell_cloud)
         self.market = Market(self.cloud, folder / "market", app.home / "downloads")
         self.staff = Staff(self.cloud, self.market)
+        self.roblox = RobloxAccount(folder, client_of(settings.roblox_client), roblox_url)
+        self.uploads = Uploads(
+            app, self.roblox, OpenCloud(self.roblox.headers, roblox_url),
+            folder / "uploads.json", self.tell_roblox,
+        )  # fmt: skip
+        self.link = StudioLink(
+            folder / "studio_plugin.json",
+            self._open_bridge,
+            bridge_ports,
+            self.tell_roblox,
+        )
+        self.game = Game(self)
+        self.bridge = Bridge(
+            [
+                *self.link.routes(),
+                Route(ROBLOX_CALLBACK, self._roblox_returned),
+                Route("/static/callback.css", lambda _: FileResponse(WEB / "callback.css")),
+            ],
+            bridge_ports,
+        )
         self._ending: asyncio.Task[None] | None = None
         self.blender_setup = BlenderSetup(
             app.home, lambda now: self.hub.publish("blender_setup", setup=now),
@@ -200,6 +236,7 @@ class Studio:
 
     async def start(self) -> None:
         self.stage.start()
+        await self.link.start()
         work = [self._check_vendors(), self.check_updates()]
         if self.cloud.configured:
             work.append(self.cloud.keep())
@@ -220,6 +257,8 @@ class Studio:
         await asyncio.gather(*self._checking, return_exceptions=True)
         await self.blender_setup.cancel()
         await self.runs.stop()
+        await self.link.close()
+        await self.bridge.close()
         await self.stage.stop()
         self.detour.ignore(False)
 
@@ -504,6 +543,10 @@ class Studio:
             tools += attachment_tools(self.app, self.files, run.conversation.id)
         if self.keys["chatgpt"].source():
             tools.append(paint_tool(self.keys["chatgpt"], self.chatgpt.endpoints.api))
+        if self.roblox.via:
+            tools.append(upload_tool(self.uploads))
+        if self.link.connected:
+            tools += self.game.tools()
         if self.vault is not None and chosen.vault.agents:
             tools += vault_tools(self.vault)
         if self.code is not None and chosen.code.agents:
@@ -514,7 +557,7 @@ class Studio:
 
     async def paint(self, params: PaintInput) -> MediaFile:
         file, _, _ = await paint(self.app, self.keys["chatgpt"], params, self.chatgpt.endpoints.api)
-        self.hub.publish("media")
+        self._media_changed()
         return file
 
     def _extras_in_words(self) -> tuple[str, str]:
@@ -523,6 +566,8 @@ class Studio:
             place += f"- The user's Obsidian vault {self.vault.name!r} is open: the vault_ tools.\n"
         if self.code is not None and chosen.code.agents:
             place += f"- The user's code folder {self.code.root.name!r} is open: the code_ tools.\n"
+        if self.link.connected:
+            place += "- A game is open in the user's Roblox Studio: the roblox_ tools reach it.\n"
         return self.skills.in_words(), place
 
     def accounts(self) -> dict[str, Any]:
@@ -584,6 +629,43 @@ class Studio:
     async def sign_in_discord(self) -> dict[str, Any]:
         address = await self.cloud.start(self.port)
         return {"opened": bool(self._open_browser(address)), "address": address}
+
+    # --- Roblox ---------------------------------------------------------------------------
+
+    def _media_changed(self) -> None:
+        self.hub.publish("media")
+        active, shown = self.app.projects.active, self.stage.state["project"]
+        if active is not None and (shown is None or shown["slug"] != active.slug):
+            self.stage.changed()  # the first file of all makes a project by itself
+
+    def roblox_state(self) -> dict[str, Any]:
+        return {
+            "account": self.roblox.state(), "link": self.link.state(),
+            "uploads": [shown(u) for u in self.uploads.all()],
+        }  # fmt: skip
+
+    def tell_roblox(self) -> None:
+        self.hub.publish("roblox", roblox=self.roblox_state())
+
+    def open_page(self, address: str) -> bool:
+        return bool(self._open_browser(address))
+
+    async def _open_bridge(self) -> int:
+        return await self.bridge.open()
+
+    async def sign_in_roblox(self) -> dict[str, Any]:
+        address = self.roblox.start(await self.bridge.open())
+        return {"opened": bool(self._open_browser(address)), "address": address}
+
+    async def _roblox_returned(self, request: Request) -> Response:
+        """The browser comes back from Roblox, to the door that keeps its address."""
+        title, text = "Roblox is connected", BACK_TO_THE_APP
+        try:
+            await self.roblox.finish(dict(request.query_params))
+        except ForgeError as problem:
+            title, text = problem.message, problem.hint or ""
+        self.tell_roblox()
+        return returned(self, request, title, text)
 
     def choose(self, value: Preferences) -> None:
         old = self.preferences.value
@@ -653,6 +735,7 @@ class Studio:
             "usage": self.book.state(),
             "infinity": self.chain.state(),
             "folders": self.folders(),
+            "roblox": self.roblox_state(),
             "home": str(self.app.home),
         }
 

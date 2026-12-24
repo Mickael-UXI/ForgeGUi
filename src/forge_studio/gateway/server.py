@@ -36,6 +36,7 @@ log = get_logger("gateway")
 FIRST_CLIENT = "default"
 BEAT_S = 1.0
 CLOSE_CONNECTIONS_AFTER_S = 5
+KEEP_ALIVE_S = 75  # longer than clients do, or a call could meet a connection that just closes
 
 
 @dataclass(frozen=True)
@@ -181,6 +182,7 @@ async def serve(settings: ForgeSettings, exposure: Exposure, announce: Announce)
             # X-Forwarded-For is whatever the caller wrote; believing it would let one caller pose
             # as many addresses and get around the limit on refused requests.
             proxy_headers=False,
+            timeout_keep_alive=KEEP_ALIVE_S,
             timeout_graceful_shutdown=CLOSE_CONNECTIONS_AFTER_S,
         )
     )

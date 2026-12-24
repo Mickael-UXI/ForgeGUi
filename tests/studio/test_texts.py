@@ -122,6 +122,29 @@ def test_the_words_about_providers_and_the_servers_messages_have_a_translation()
 MESSAGES = {"StudioError", "NotFound"}
 
 
+def test_what_the_roblox_parts_say_has_a_translation() -> None:
+    """These errors reach the page from outside of the studio's own folder too."""
+    said, kinds = set(), {*MESSAGES, "AccountError", "ValidationFailed", "_Busy", "LostAnswer"}
+    parts = [
+        *(STUDIO.parent / "roblox").glob("*.py"), STUDIO / "accounts/roblox.py", STUDIO / "uploads.py",
+        STUDIO / "studio_link.py", STUDIO / "game.py", STUDIO / "bridge.py",
+    ]  # fmt: skip
+    for path in parts:
+        for call in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(call, ast.Call) and getattr(call.func, "id", "") in kinds:
+                values = [*call.args, *(k.value for k in call.keywords if k.arg == "hint")]
+                said |= {v.value for v in values if isinstance(v, ast.Constant)}
+            if isinstance(call, ast.Call) and getattr(call.func, "id", "") in (
+                "_tool",
+                "ToolDefinition",
+            ):
+                titles = [*call.args[1:2], *(k.value for k in call.keywords if k.arg == "title")]
+                said |= {v.value for v in titles if isinstance(v, ast.Constant)}
+    said = {s for s in said if isinstance(s, str)}
+    assert len(said) > 40
+    assert said - _portuguese() == set()
+
+
 def test_every_shipped_skill_has_a_name_in_both_languages() -> None:
     code = (WEB / "js/areas/skills.js").read_text(encoding="utf-8")
     named = dict(re.findall(r'"([\w-]+)": "(Roblox: [^"]+)"', code))

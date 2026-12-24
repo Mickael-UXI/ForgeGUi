@@ -653,6 +653,61 @@ meter::-moz-meter-bar { background: var(--accent); border-radius: 3px; }
 
 /* --- narrow --- */
 
+/* --- Roblox: a cable between the two programs --- */
+
+.roblox { overflow-y: auto; background: var(--void); }
+.roblox-in { max-width: 900px; margin: 0 auto; padding: var(--s5) var(--s5) 70px; display: grid; gap: var(--s5); }
+.roblox-in > * { min-width: 0; }
+.roblox h1 { font-size: 30px; line-height: 1.15; font-weight: 680; font-stretch: 112%; }
+.roblox h2 { font-size: 18px; font-weight: 660; font-stretch: 108%; margin-bottom: var(--s2); }
+.roblox header p { max-width: 56ch; margin-top: 4px; color: var(--ash); }
+.roblox .bad { color: var(--hot); } .roblox .good { color: var(--good); }
+.cable .ends { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+.cable .program { display: grid; justify-items: center; align-content: center; gap: 7px; width: 132px; height: 96px; border: 1px solid var(--edge); border-radius: 14px; background: var(--pane); font-size: 14px; }
+.cable .program .icon { width: 34px; height: 26px; stroke-width: 1.1; color: var(--ash); }
+.cable .on .program { border-color: var(--edge-up); } .cable .on .program .icon { color: var(--chalk); }
+.cable .wire { display: block; width: 100%; height: 80px; overflow: hidden; }
+.wire path { fill: none; stroke-linecap: butt; }
+.wire .steel { stroke: var(--edge-up); stroke-width: 11; }
+.wire .bore { stroke: var(--pane); stroke-width: 8; }
+.wire .heat { stroke: none; stroke-width: 4; }
+.wire.on .heat { stroke: url(#temper); }
+.wire .plug { fill: var(--raise); stroke: var(--edge-up); stroke-width: 1.5; }
+.wire.on .plug { fill: var(--lift-up); }
+.wire .pin { fill: var(--straw); }
+.cable .half { transition: transform .5s cubic-bezier(.3, 1.4, .5, 1); }
+.cable .wire:not(.on) .left { transform: translateX(-20px); } .cable .wire:not(.on) .right { transform: translateX(20px); }
+:root[data-motion=off] .cable .half { transition: none; }
+@media (prefers-reduced-motion: reduce) { .cable .half { transition: none; } }
+.cable-say { display: grid; justify-items: center; gap: 3px; margin-top: var(--s4); text-align: center; }
+.cable-say p { max-width: 60ch; color: var(--ash); text-wrap: balance; } .cable-say h2 { margin: 0; }
+.cable-say .row { justify-content: center; align-items: end; margin-top: var(--s3); }
+.roblox-in > section > * + * { margin-top: var(--s3); }
+.goes, .sent { border-bottom: 1px solid var(--edge); }
+.goes li, .sent li { display: flex; align-items: center; gap: var(--s3); min-height: 58px; padding: 9px 0; border-top: 1px solid var(--edge); }
+.goes li > div:not(.row), .sent li > div { flex: 1; min-width: 0; }
+.goes li > .icon, .sent li > .icon { flex: none; width: 20px; height: 20px; color: var(--ash); }
+.goes b, .sent b { font-weight: 600; overflow-wrap: anywhere; }
+.goes small, .sent small { display: block; color: var(--ash); font-size: 13.5px; }
+.sent small.good { color: var(--good); } .sent small.bad, .account-now small.bad { color: var(--hot); }
+.roblox .button .spin { margin-right: 2px; }
+.sent-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s2); } .sent-top h2 { margin: 0; }
+.uri { display: flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 9px; border: 1px solid var(--edge); border-radius: 8px; background: var(--pane); }
+.uri:hover { border-color: var(--edge-up); } .uri code { font: 13px var(--mono); } .uri .icon { color: var(--ash); }
+.account-now { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
+.account-now > .icon { color: var(--good); } .account-now > div { flex: 1; min-width: 200px; } .account-now small { display: block; color: var(--ash); font-size: 13.5px; }
+.roblox details { margin-top: var(--s3); } .roblox summary { cursor: pointer; font-weight: 560; }
+.key-steps { display: grid; gap: 5px; margin: var(--s3) 0; padding-left: 22px; list-style: decimal; max-width: 66ch; }
+.key-form { align-items: end; max-width: 560px; margin-top: var(--s3); } .key-form .field { flex: 1; }
+.choose-files { display: grid; max-height: min(380px, 46vh); overflow-y: auto; border: 1px solid var(--edge); border-radius: 10px; padding: 5px; }
+.choose-files label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 9px; border-radius: 7px; }
+.choose-files label:hover { background: var(--lift-up); } .choose-files span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choose-files img { width: 34px; height: 34px; object-fit: contain; border-radius: 5px; } .choose-files label > .icon { width: 34px; height: 18px; color: var(--ash); } .choose-files small { color: var(--ash); font-size: 13px; }
+@media (max-width: 700px) {
+  .cable .program { width: 96px; height: 78px; font-size: 13px; text-align: center; }
+  .goes li, .sent li { flex-wrap: wrap; } .goes li > .row, .sent li > .button { margin-left: 32px; }
+}
+
 /* --- ForgeInfinity: a loop of steel on which the services sit --- */
 
 .infinity { overflow-y: auto; background: var(--void); }

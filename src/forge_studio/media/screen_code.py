@@ -12,6 +12,7 @@ from forge_studio.media import draw, screen, uikit
 from forge_studio.media.icons import ICONS, icon
 from forge_studio.media.screen import DEVICES, EDGE, HEAD, Node
 from forge_studio.media.uikit import Look
+from forge_studio.roblox.luau import quoted
 
 _CODE = Path(__file__).parent / "code"
 # Roblox has none of our fonts; these are its own that look the most alike.
@@ -44,15 +45,7 @@ def _lua(value: Any) -> str:
         return f"{round(value, 2):g}"
     if isinstance(value, list | tuple):
         return "{ " + ", ".join(map(_lua, value)) + " }"
-    out = ['"']
-    for char in str(value):
-        if char in '"\\':
-            out.append("\\" + char)
-        elif ord(char) < 32 or ord(char) == 127:
-            out.append(f"\\{ord(char):03d}")
-        else:
-            out.append(char)
-    return "".join(out) + '"'
+    return quoted(str(value))
 
 
 def _table(fields: dict[str, Any]) -> str:

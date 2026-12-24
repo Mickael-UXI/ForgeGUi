@@ -1,0 +1,18 @@
+"""Maps for games: bases to steal from, zones, plots, stages, arenas. Plans only; see ``parts``."""
+
+from __future__ import annotations
+
+from forge_studio.maps.kit import Kit, Wish
+from forge_studio.maps.looks import LOOKS
+from forge_studio.maps.parts import Plan
+from forge_studio.maps.steal import steal
+
+_MAKERS = {"steal": steal}
+GAMES = tuple(_MAKERS)
+THEMES = tuple(LOOKS)
+__all__ = ["GAMES", "THEMES", "Plan", "Wish", "plan_map"]
+
+
+def plan_map(wish: Wish) -> Plan:
+    """What is where in the map that is wished for. The same wish gives the same map."""
+    return _MAKERS[wish.game](Kit(wish, LOOKS[wish.theme]))

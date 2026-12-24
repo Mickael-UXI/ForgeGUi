@@ -144,6 +144,7 @@ ignore = [
 # blender_runtime runs inside Blender's own interpreter (3.10 in Blender 4.0, 3.11 in 4.2-4.5,
 # 3.13 in 5.x) and prints to the process stdout/stderr by design.
 "blender_runtime/**" = ["UP", "T20", "S", "PLC0415", "PLW0603"]
+"src/forge_studio/maps/**" = ["S311"]  # the same seed has to give the same map again
 "src/forge_studio/cli/**" = ["T20", "PLC0415"]  # prints user output; imports lazily for fast --help
 "src/forge_studio/clients/**" = ["PLC0415"]  # same reason
 "src/forge_studio/media/**" = ["S311"]  # chance for sounds and pictures, not for secrets

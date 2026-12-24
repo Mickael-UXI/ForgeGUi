@@ -1,0 +1,202 @@
+"""Maps for games, as plans: what is where, before Blender or Roblox make anything of it."""
+
+from __future__ import annotations
+
+import math
+from collections import Counter, deque
+from collections.abc import Iterator
+
+import numpy as np
+import pytest
+
+from forge_studio.maps import GAMES, THEMES, Wish, plan_map
+from forge_studio.maps.parts import Part, Plan, Thing
+
+STEP = 2.0  # studs that a figure walks up without a jump
+EVERY = [(game, theme) for game in GAMES for theme in THEMES]
+
+
+def standing(plan: Plan) -> Iterator[tuple[Thing, Part]]:
+    """Each part where it stands in the world."""
+    for thing in plan.walk():
+        yield from ((thing, part) for part in thing.placed())
+
+
+def corners(part: Part) -> np.ndarray:
+    """The outline seen from above, for a part that stands upright."""
+    a, (w, _, d), (x, _, z) = math.radians(part.turn[1]), part.size, part.at
+    turn = np.array([[math.cos(a), math.sin(a)], [-math.sin(a), math.cos(a)]])
+    return np.array([(w, d), (-w, d), (-w, -d), (w, -d)]) / 2 @ turn.T + (x, z)
+
+
+class Walk:
+    """Where a figure can go, on a grid of one stud."""
+
+    def __init__(self, plan: Plan, room: float) -> None:
+        self.half = np.array([plan.width / 2, plan.depth / 2])
+        self.free = np.ones((int(plan.width) + 1, int(plan.depth) + 1), bool)
+        x, z = np.meshgrid(*(np.arange(n) - h for n, h in zip(self.free.shape, self.half, strict=True)), indexing="ij")  # fmt: skip
+        for _, part in standing(plan):
+            low, high = part.low, part.high
+            if part.ghost or low >= 5 or high <= STEP:
+                continue
+            a = math.radians(part.turn[1])
+            dx, dz = x - part.at[0], z - part.at[2]
+            across = dx * math.cos(a) - dz * math.sin(a)
+            along = dx * math.sin(a) + dz * math.cos(a)
+            w, d = part.flat
+            self.free &= ~((abs(across) < w / 2 + room) & (abs(along) < d / 2 + room))
+
+    def cell(self, x: float, z: float) -> tuple[int, int]:
+        return round(x + self.half[0]), round(z + self.half[1])
+
+    def reached(self, x: float, z: float) -> np.ndarray:
+        seen = np.zeros_like(self.free)
+        start = self.cell(x, z)
+        assert self.free[start], "it starts inside of something"
+        seen[start], rest = True, deque([start])
+        while rest:
+            i, j = rest.popleft()
+            for k, m in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+                inside = 0 <= k < seen.shape[0] and 0 <= m < seen.shape[1]
+                if inside and self.free[k, m] and not seen[k, m]:
+                    seen[k, m] = True
+                    rest.append((k, m))
+        return seen
+
+
+def near(walk: Walk, seen: np.ndarray, x: float, z: float, reach: int) -> bool:
+    i, j = walk.cell(x, z)
+    return bool(seen[max(i - reach, 0) : i + reach + 1, max(j - reach, 0) : j + reach + 1].any())
+
+
+def test_a_map_to_steal_in_has_its_belt_its_bases_and_a_start() -> None:
+    plan = plan_map(Wish(game="steal", theme="dragon", places=8, slots=8))
+    names = {thing.name for thing in plan.walk()}
+    assert {"Belt", "BeltStart", "BeltEnd", "Spawn", "Shop", "Sell", "Rebirth"} <= names
+    bases = [t for t in plan.walk() if t.folder == "Bases"]
+    assert [b.name for b in bases] == [f"Base{i}" for i in range(1, 9)]
+    for number, base in enumerate(bases, 1):
+        assert base.attributes == {"PlotId": number, "Slots": 8}
+        inside = Counter(child.name for child in base.children)
+        assert all(inside[f"Slot{i}"] == 1 for i in range(1, 9))
+        assert inside["Gate"] == inside["Lock"] == inside["Sign"] == 1
+
+
+@pytest.mark.parametrize("places", [2, 5, 6, 8, 12])
+@pytest.mark.parametrize("slots", [4, 7, 12])
+def test_as_many_bases_and_slots_as_wished(places: int, slots: int) -> None:
+    plan = plan_map(Wish(game="steal", places=places, slots=slots))
+    bases = [t for t in plan.walk() if t.folder == "Bases"]
+    assert len(bases) == places
+    assert all(sum(c.name.startswith("Slot") for c in b.children) == slots for b in bases)
+
+
+def test_the_same_wish_gives_the_same_map_and_another_seed_only_other_plants() -> None:
+    one, two, other = (plan_map(Wish(seed=s)) for s in (4, 4, 5))
+    assert one.as_json() == two.as_json() != other.as_json()
+    assert one.places == other.places
+
+
+@pytest.mark.parametrize(("game", "theme"), EVERY)
+def test_every_place_can_be_walked_to(game: str, theme: str) -> None:
+    if game == "obby":
+        pytest.skip("its places are jumped to; another test measures the jumps")
+    plan = plan_map(Wish(game=game, theme=theme))
+    walk = Walk(plan, room=1.5)
+    spawn = plan.place("Spawn")
+    seen = walk.reached(spawn.at[0], spawn.at[2])
+    lost = [p.name for p in plan.places if not near(walk, seen, p.at[0], p.at[2], 4)]
+    assert not lost
+
+
+@pytest.mark.parametrize(("game", "theme"), EVERY)
+def test_the_way_to_every_gate_is_ten_studs_wide(game: str, theme: str) -> None:
+    if game == "obby":
+        pytest.skip("it has no gates")
+    plan = plan_map(Wish(game=game, theme=theme))
+    walk = Walk(plan, room=5)
+    spawn = plan.place("Spawn")
+    seen = walk.reached(spawn.at[0], spawn.at[2])
+    gates = [p for p in plan.places if p.kind == "gate"]
+    assert gates
+    assert not [p.name for p in gates if not near(walk, seen, p.at[0], p.at[2], 8)]
+
+
+@pytest.mark.parametrize(("game", "theme"), EVERY)
+def test_no_two_colours_fight_for_one_face(game: str, theme: str) -> None:
+    plan = plan_map(Wish(game=game, theme=theme))
+    straight = [(t, p) for t, p in standing(plan) if p.straight]
+    low = np.array([[p.at[i] - p.box[i] / 2 for i in range(3)] for _, p in straight])
+    high = np.array([[p.at[i] + p.box[i] / 2 for i in range(3)] for _, p in straight])
+    found = []
+    for axis, face in ((axis, face) for axis in range(3) for face in (low, high)):
+        others = [i for i in range(3) if i != axis]
+        order = np.argsort(face[:, axis])
+        if axis == 1 and face is low:  # nobody sees what a thing stands on
+            order = order[low[order, 1] > STEP]
+        for here, i in enumerate(order):
+            for j in order[here + 1 :]:
+                if face[j, axis] - face[i, axis] > 0.012:
+                    break
+                shared = np.minimum(high[i], high[j]) - np.maximum(low[i], low[j])
+                if (shared[others] > 0.1).all() and straight[i][1].paint != straight[j][1].paint:
+                    names = [f"{straight[k][0].name}/{straight[k][1].name}" for k in (i, j)]
+                    found.append((names, "xyz"[axis], round(float(face[i, axis]), 2)))
+    assert not found, found[:12]
+
+
+@pytest.mark.parametrize(("game", "theme"), EVERY)
+def test_a_map_is_full_but_not_too_heavy(game: str, theme: str) -> None:
+    plan = plan_map(Wish(game=game, theme=theme))
+    parts = [p for _, p in standing(plan)]
+    assert 700 < len(parts) < 6000  # each has 12 triangles or more, and phones have to draw them
+    assert len({p.paint for p in parts}) >= 14
+    assert all(0.05 <= s <= 2048 for p in parts for s in p.size)
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_no_place_on_the_ground_is_bare(theme: str) -> None:
+    """The furthest that one can be from everything that stands there."""
+    plan = plan_map(Wish(game="steal", theme=theme))
+    x0, z0, x1, z1 = plan.floor
+    spots = np.array([p.at[::2] for _, p in standing(plan) if p.high > 0.9 and p.low < 6])
+    for x in np.arange(x0 + 6, x1 - 6, 6):
+        for z in np.arange(z0 + 6, z1 - 6, 6):
+            assert np.hypot(*(spots - (x, z)).T).min() < 24, (x, z)
+
+
+@pytest.mark.parametrize(("game", "theme"), EVERY)
+def test_what_grows_stands_on_the_ground(game: str, theme: str) -> None:
+    plan = plan_map(Wish(game=game, theme=theme))
+    floors = [p for t, p in standing(plan) if t.folder in ("Ground", "Cliffs") and p.straight]
+    x = np.array([[p.at[0] - p.box[0] / 2, p.at[0] + p.box[0] / 2] for p in floors])
+    z = np.array([[p.at[2] - p.box[2] / 2, p.at[2] + p.box[2] / 2] for p in floors])
+    top = np.array([p.high for p in floors])
+    for thing in plan.walk():
+        if thing.folder != "Plants":
+            continue
+        px, py, pz = thing.at
+        under = (x[:, 0] <= px) & (px <= x[:, 1]) & (z[:, 0] <= pz) & (pz <= z[:, 1])
+        assert under.any(), thing.name
+        assert abs(top[under] - py).min() < 0.5, (thing.name, thing.at)
+
+
+def test_each_theme_has_a_landmark_of_its_own() -> None:
+    marks = {}
+    for theme in THEMES:
+        plan = plan_map(Wish(game="steal", theme=theme))
+        marks[theme] = [t for t in plan.walk() if t.folder == "Landmarks"]
+        assert marks[theme], theme
+    shapes = {t: tuple(p.shape + str(p.size) for m in ms for p in m.parts) for t, ms in marks.items()}  # fmt: skip
+    assert len(set(shapes.values())) == len(THEMES)
+
+
+def test_the_signs_speak_the_language_of_the_wish() -> None:
+    def signs(language: str) -> set[str]:
+        plan = plan_map(Wish(game="steal", language=language, title="Steal a Dragon"))
+        return {p.text for _, p in standing(plan) if p.text}
+
+    english, portuguese = signs("en"), signs("pt")
+    assert {"SHOP", "SELL"} <= english and {"LOJA", "VENDER"} <= portuguese
+    assert "STEAL A DRAGON" in english & portuguese

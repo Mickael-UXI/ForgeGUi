@@ -33,7 +33,7 @@ Apps that are built for a community also have a [marketplace](docs/market.md), w
 moderators.
 
 There are also whole maps (island, forest, village, mountains, canyon), 22 props, models of your own built from up to 200 shaped parts, videos with nine camera moves, a code editor,
-and 50 skills that teach the agents how to do a job well, nine of them about making the whole game: plan, code, saving, shop, economy, enemies. The tools make all of it by rules on your
+and 51 skills that teach the agents how to do a job well, nine of them about making the whole game: plan, code, saving, shop, economy, enemies. The tools make all of it by rules on your
 computer, not with an AI model; only **Draw with AI** in the covers area asks OpenAI for a picture, with your own API key.
 
 ## Install
@@ -52,7 +52,7 @@ Then open **Settings, Accounts** and connect one:
 
 - **Claude**: your plan through the installed Claude Code, or an API key
 - **ChatGPT**: your plan through "Sign in with ChatGPT", or an API key
-- **17 other connections**: free plans such as Groq, Gemini and OpenRouter, models on your own computer with Ollama or
+- **21 other connections**: free plans such as Groq, Gemini and OpenRouter, services such as DeepSeek and OpenCode, models on your own computer with Ollama or
   LM Studio, or any server that speaks OpenAI's format
 
 The app speaks English and Portuguese. [The guide of the app](docs/studio.md) explains accounts, teams, limits and what to do

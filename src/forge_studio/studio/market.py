@@ -468,7 +468,8 @@ class Staff:
         return {"people": [
             {**self._market._person(r), "role": r["role"], "since": r["created_at"],
              "ban": _lasting(r["banned_until"], r["ban_reason"], now),
-             "mute": _lasting(r["muted_until"], r["mute_reason"], now)}
+             "mute": _lasting(r["muted_until"], r["mute_reason"], now),
+             "infinity": r.get("infinity") is True}
             for r in rows
         ], "more": len(rows) == PEOPLE_ON_A_PAGE}  # fmt: skip
 
@@ -484,6 +485,10 @@ class Staff:
         await self._cloud.ask(
             "POST", "/rest/v1/rpc/set_role", body={"person": person, "new_role": role}
         )
+
+    async def give_infinity(self, person: str, allowed: bool) -> None:
+        await self._cloud.ask("POST", "/rest/v1/rpc/give_infinity",
+                              body={"person": person, "allowed": allowed})  # fmt: skip
 
     async def reports(self) -> list[dict[str, Any]]:
         """The open reports, those about the same thing together."""

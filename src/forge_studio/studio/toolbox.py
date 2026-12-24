@@ -20,7 +20,8 @@ from forge_studio.logging_setup import get_logger
 from forge_studio.models.common import ToolResult
 from forge_studio.profiles import DISPATCHER, META, tools_in
 from forge_studio.security.secrets import redact
-from forge_studio.studio.conversations import ActionPart, Conversation, Role
+from forge_studio.studio.conversations import ActionPart, Conversation, Question, Role
+from forge_studio.studio.desk import Questions
 from forge_studio.studio.folders import by_agent
 from forge_studio.studio.preferences import ToolAmount
 from forge_studio.studio.turn import Image, ToolOutcome, Turn
@@ -36,6 +37,7 @@ Decision = Literal["allow", "allow_edits", "refuse"]
 MAX_ARGUMENT_CHARS = 2000
 MAX_IMAGE_BYTES = 4_000_000
 FEW = frozenset(META)
+MAX_ANSWER_CHARS = 4000
 USER = "studio"  # the name of the person's own calls in the logs
 # Looking is all a planner and a reviewer may do. These write a file, but never touch the scene.
 LOOKING = frozenset(
@@ -67,6 +69,7 @@ class Toolbox:
         self.app = app
         self._shown = tools_in(profile)
         self._waiting: dict[str, asyncio.Future[Decision]] = {}
+        self._asked: dict[str, tuple[int, asyncio.Future[list[str]]]] = {}  # number of questions
         self.on_change: Callable[[], None] = lambda: None  # the scene may look different now
         # The Studio's own tools, for what is open beside the scene.
         self.extra: Callable[[], list[ToolDefinition]] = list
@@ -93,6 +96,8 @@ class Toolbox:
         shown = [*shown, *self.extra()]
         if role in (None, "builder"):
             return shown
+        if role in ("reviewer", "tester"):  # they judge what is there, and nobody waits for them
+            shown = [t for t in shown if t.input_model is not Questions]
         if role == "lead":  # it hands out the work and does none of it
             return [t for t in shown if risk_of(t) == "read"]
         return [t for t in shown if risk_of(t) == "read" or t.name in LOOKING]
@@ -124,6 +129,8 @@ class Toolbox:
                 json.dumps(redact(values), indent=2, ensure_ascii=False), MAX_ARGUMENT_CHARS
             ),
         )  # fmt: skip
+        if isinstance(params, Questions):
+            return await self._interview(turn, action, params)
         if self._must_ask(turn, risk) and not await self._ask(turn, action):
             return ToolOutcome(
                 "The user did not allow this call. Do not repeat it; ask what they want instead.",
@@ -201,6 +208,33 @@ class Toolbox:
         if waiting is None or waiting.done():
             raise NotFound("This question was already answered.")
         waiting.set_result(decision)
+
+    async def _interview(self, turn: Turn, action: ActionPart, asked: Questions) -> ToolOutcome:
+        """Show the questions in the conversation and wait for the user's words."""
+        answer: asyncio.Future[list[str]] = asyncio.get_running_loop().create_future()
+        self._asked[action.id] = len(asked.questions), answer
+        action.questions = [Question(**q.model_dump()) for q in asked.questions]
+        action.state = "waiting"
+        turn.show_action(action)
+        try:
+            action.answers = await answer
+        except asyncio.CancelledError:
+            action.state, action.summary = "refused", "Stopped before you answered."
+            turn.show_action(action)
+            raise
+        finally:
+            del self._asked[action.id]
+        action.state = "done"
+        turn.show_action(action)
+        return ToolOutcome(f"The user answered:\n{action.interview}", ok=True)
+
+    def answer_questions(self, action_id: str, answers: list[str]) -> None:
+        number, waiting = self._asked.get(action_id, (0, None))
+        if waiting is None or waiting.done():
+            raise NotFound("This question was already answered.")
+        if len(answers) != number:
+            raise ValidationFailed("Give one answer for each question. It may be empty.")
+        waiting.set_result([_shorten(a.strip(), MAX_ANSWER_CHARS) for a in answers])
 
     # --- pictures -------------------------------------------------------------------------
 

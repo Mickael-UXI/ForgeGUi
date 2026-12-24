@@ -175,13 +175,22 @@ class AccountError(StudioError):
     """An AI account is not connected, was refused or reached a limit.
 
     ``action`` tells the app which button helps: "connect", "manage_usage" or None.
+    ``back_at`` is when a limit ends, in seconds since 1970, if the service said so.
     """
 
     code = "ACCOUNT_ERROR"
 
-    def __init__(self, message: str, *, action: str | None = None, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        message: str,
+        *,
+        action: str | None = None,
+        back_at: float | None = None,
+        **kwargs: Any,
+    ) -> None:
         super().__init__(message, **kwargs)
         self.action = action
+        self.back_at = back_at
 
 
 class JobNotFound(NotFound):

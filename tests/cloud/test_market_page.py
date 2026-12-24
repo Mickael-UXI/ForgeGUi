@@ -14,7 +14,7 @@ from forge_studio.studio import support
 from tests.cloud.conftest import sign_in
 from tests.cloud.platform import Database, Platform
 from tests.cloud.test_market import GLB, offered, picture, promote
-from tests.studio.conftest import Window
+from tests.studio.conftest import Window, shot
 
 playwright = pytest.importorskip("playwright.async_api", reason="playwright is not installed")
 pytestmark = pytest.mark.browser
@@ -199,6 +199,33 @@ async def test_staff_hides_and_bans_and_the_log_says_so(
     assert db.sql("select file_bytes from app_limits") == str(10 * 2**20)
 
 
+async def test_an_administrator_gives_and_takes_forge_infinity(
+    locked: Window, page: Any, platform: Platform
+) -> None:
+    db, expect = platform.db, playwright.expect
+    lia = db.person("Lia")
+    await expect(page.locator(".rail")).not_to_contain_text("ForgeInfinity")
+    promote(db, db.sql("select id from profiles where name = 'Mika'"), "admin")
+    await locked.post("/api/cloud/retry")
+    await area(page, "ForgeInfinity")
+    await expect(page.locator(".infinity-now")).to_contain_text("Claude answers now")
+    await page.get_by_role("button", name="Choose people").click()
+    line = page.locator(".people li").filter(has_text="Lia")
+    await line.get_by_role("button").last.click()
+    await page.get_by_role("button", name="Let them use ForgeInfinity").click()
+    await expect(page.locator(".toasts")).to_contain_text("Lia can use ForgeInfinity now")
+    await expect(line).to_contain_text("May use ForgeInfinity")
+    await shot(page, "infinity_people")
+    assert db.sql(f"select infinity from standing where id = '{lia}'") == "t"
+    await line.get_by_role("button").last.click()
+    await page.get_by_role("button", name="Take ForgeInfinity away").click()
+    await expect(line).not_to_contain_text("May use ForgeInfinity")
+    await page.get_by_role("button", name="What was decided").click()
+    lines = page.locator(".record tbody tr")
+    await expect(lines.nth(0)).to_contain_text("Mika took ForgeInfinity from Lia")
+    await expect(lines.nth(1)).to_contain_text("Mika gave ForgeInfinity to Lia")
+
+
 async def test_a_muted_person_only_looks(locked: Window, page: Any, platform: Platform) -> None:
     db, expect = platform.db, playwright.expect
     offered(platform, db.person("Lia"), "Old lamp", "prompt")
@@ -255,9 +282,3 @@ async def test_the_owner_ends_an_old_version_and_the_app_asks_for_the_update(
     db.sql("update app_limits set oldest_version = ''")
     await page.get_by_role("button", name="Look again").click()
     await expect(page.locator("#write")).to_be_visible()
-
-
-async def shot(page: Any, name: str) -> None:
-    """Pictures to look at, only when somebody asks for them."""
-    if folder := os.environ.get("FORGE_TEST_SHOTS"):
-        await page.screenshot(path=f"{folder}/{name}.png")

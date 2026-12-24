@@ -135,7 +135,7 @@ async def test_the_event_stream_of_a_message(window: Window) -> None:
                 kinds.append(event["kind"])
                 if event["kind"] == "run" and event["run"] is None:
                     break
-    kinds = [k for k in kinds if k not in ("stage", "accounts")]
+    kinds = [k for k in kinds if k not in ("stage", "accounts", "infinity")]
     assert kinds[:4] == ["message", "conversation", "run", "message"]
     assert "text" in kinds
     assert kinds[-2:] == ["message", "run"]

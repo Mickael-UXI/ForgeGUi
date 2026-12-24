@@ -11,6 +11,7 @@ import re
 import time
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Literal
 
@@ -73,6 +74,19 @@ def _moment(text: str, now: float) -> float | None:
 def _number(text: str | None) -> int | None:
     try:
         return int(float(text)) if text else None
+    except ValueError:
+        return None
+
+
+def back_at(headers: Mapping[str, str]) -> float | None:
+    """When a refused request may be sent again, from ``retry-after``: seconds, or a date."""
+    said = headers.get("retry-after", "")
+    try:
+        return time.time() + max(float(said), 0)
+    except ValueError:
+        pass
+    try:
+        return parsedate_to_datetime(said).timestamp()
     except ValueError:
         return None
 
@@ -158,6 +172,13 @@ class LimitBook:
         self._file.days = {day: v for day, v in self._file.days.items() if day >= oldest}
         write_private_json(self._path, self._file.model_dump(mode="json"))
         self._hub.publish("limits", limits=self.state())
+
+    def back_at(self, agent: str) -> float | None:
+        """When the last of the limits ends that this agent has reached now."""
+        now = time.time()
+        found = self._file.windows.get(agent, {}).values()
+        ends = [w.resets_at for w in found if w.state == "reached" and w.resets_at]
+        return max((end for end in ends if end > now), default=None)
 
     def by_level(self, agent: str, model: str | None) -> dict[str, dict[str, int]]:
         found = self._file.levels.get(f"{agent} {model or ''}", {})

@@ -16,8 +16,14 @@ from forge_studio.adapters_nonmcp.schemas import to_openai_chat
 from forge_studio.errors import AccountError
 from forge_studio.logging_setup import get_logger
 from forge_studio.studio.accounts.reach import NO_CONNECTION
-from forge_studio.studio.engines.base import Brief, Thinking
-from forge_studio.studio.limits import windows_in
+from forge_studio.studio.engines.base import (
+    DECLINED,
+    UNFINISHED,
+    Brief,
+    Thinking,
+    declines,
+)
+from forge_studio.studio.limits import back_at, windows_in
 from forge_studio.studio.providers import Provider
 from forge_studio.studio.reasoning import Level, Price, from_efforts, nearest, other_levels
 from forge_studio.studio.turn import Image, ToolOutcome, Turn
@@ -216,7 +222,11 @@ class ChatEngine:
         turn.add_usage(*used)
         if ended == "length":
             raise AccountError(f"{self._provider.name} stopped early (length).",
-                               hint="Ask it to continue, or ask for a smaller step.")  # fmt: skip
+                               hint="Ask it to continue, or ask for a smaller step.",
+                               code=UNFINISHED)  # fmt: skip
+        if ended == "content_filter":
+            raise AccountError(f"{self._provider.name} declined this request.",
+                               hint="Say it differently.", code=DECLINED)  # fmt: skip
         if ended is None and not text and not calls:
             raise AccountError(f"The connection to {self._provider.name} ended early.",
                                hint="Try again.")  # fmt: skip
@@ -243,6 +253,7 @@ class ChatEngine:
             wait = exc.response.headers.get("retry-after", "")
             return AccountError(
                 f"You reached a limit of {name}.", code="USAGE_LIMIT",
+                back_at=back_at(exc.response.headers),
                 hint=f"Try again in {wait} seconds." if wait.isdecimal()
                 else "Wait a little, or go on with another provider.",
             )  # fmt: skip
@@ -254,6 +265,7 @@ class ChatEngine:
             f"{name} could not answer: {str(said or exc.message)[:300]}",
             hint="Not every model can use tools or read this much. Try another model, or give it "
             "fewer tools under Accounts.",
+            code=DECLINED if declines(exc.code) else None,
         )
 
 

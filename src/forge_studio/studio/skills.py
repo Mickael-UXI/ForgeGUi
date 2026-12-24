@@ -56,6 +56,7 @@ READABLE = frozenset(
         ".sh",
     ]
 )
+ASKS_FIRST = "forge-ask-first"
 _SAFE_PATH = re.compile(r"[\w][\w .()\-]*(?:/[\w][\w .()\-]*)*")
 _NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 _PARTS = re.compile(r"\A---\r?\n(.*?)\r?\n---[ \t]*\r?\n(.*)\Z", re.S)
@@ -198,6 +199,15 @@ class SkillShelf:
         if not _NAME.fullmatch(name) or not (self._own / name / "SKILL.md").is_file():
             raise StudioError("Only your own skills can be removed.", hint="Turn it off instead.")
         shutil.rmtree(self._own / name)
+
+    def interview(self) -> str:
+        """How to ask before building, as an order. It counts also when the skill is turned off,
+        because the user chose it for this message."""
+        skill = next(s for s in self.all() if s.name == ASKS_FIRST)
+        return (
+            "The user chose 'Ask first' for this message. Follow these instructions now, before "
+            f"you make or change anything:\n\n{skill.body}"
+        )
 
     def in_words(self) -> str:
         """For the instructions of an agent."""

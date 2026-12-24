@@ -69,6 +69,7 @@ class Vendor:
         self.fails_with: tuple[int, dict[str, Any]] | None = None
         self.stream_failure: str | None = None
         self.strict = False  # refuses fields that it does not know
+        self.names_no_models = False  # its list of models
         self.blind = False  # refuses every picture
         self.revoked: list[str] = []
         self.valid_access: set[str] = set()
@@ -247,6 +248,8 @@ class Vendor:
     # --- those who copy Chat Completions -----------------------------------------------------
 
     async def chat_models(self, _: Request) -> Response:
+        if self.names_no_models:
+            return JSONResponse({"error": {"message": "Not found"}}, 404)
         data = [{"id": i, "object": "model", "created": 1, "owned_by": "x"}
                 for i in ("big", "small:free")]  # fmt: skip
         return JSONResponse({"object": "list", "data": data})

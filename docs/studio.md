@@ -82,6 +82,42 @@ in `~/.claude/settings.json` under `env`, then in the variables of the computer 
 The strip between the scene and the conversation shows the turns: straw for Claude, blue for ChatGPT, violet while it waits
 for you.
 
+## How they work
+
+| | What happens |
+|---|---|
+| **Direct** | They answer once |
+| **Ask first** | You get up to four questions with ready answers, then a plan, and nothing is built before your yes. At the end they ask what could be better |
+| **Ultra Code** | One divides the work, several do it at the same time, two others check it |
+| **Persistent** | You confirm what has to be true, and they work and check until it is. Nobody asks you anything on the way |
+
+Agents may also ask in Direct and Ultra Code when something only you can know would change the result. **Decide for me** leaves it to them,
+and so does an answer that you leave empty.
+
+**The wand** beside the send button improves your prompt before anybody works on it. You get a longer text in parts, what was added, and
+questions. Edit it, answer, choose **More detail** or write what should be different, as often as you like. Nothing is sent to the
+conversation until you choose **Use this one** and send it yourself. Each try is one question to the service that you chose, and counts there.
+
+## ForgeInfinity
+
+Here the services that you connected take turns. When one reaches its limit or does not answer, the next one goes on with the same work:
+it reads the conversation and looks at what was already built. The conversation shows who stopped, why, and who went on.
+
+- **Who may use it.** Administrators, and the people whom they let in: **Moderation, People**, the menu beside a person, **Let them use
+  ForgeInfinity**. Everybody else does not see the area. It needs an app with a [sign-in](cloud.md).
+- **The order.** Drag the services, or use the arrows. The switch takes one out.
+- **Money.** Services that are paid by use are off at first. An answer from them costs what they charge.
+- **A rest.** A service that ran out is left alone until its limit ends, or for a while when it does not say when. **Try it now** ends the
+  rest.
+- **No is no.** When a service declines a request because of what it is about, the next one is not asked.
+
+**It uses one account of your own for each service.** Signing in with several accounts of the same service to add up their free limits is
+not offered: it goes around the limits, which the terms of [Anthropic](https://www.anthropic.com/legal/aup) and
+[OpenAI](https://openai.com/policies/terms-of-use/) forbid, and people can lose the accounts. More services do the same job within the
+rules. The limits themselves stay: when all have run out, the area says who is back first.
+
+A service that is not in the list can be added under **Accounts, Your own server** when it speaks OpenAI's format.
+
 ## Give them files
 
 Use the **+** at the message box, drop files or a folder on the window, or paste a picture. Up to 60 files go with a message, each

@@ -120,7 +120,7 @@ async def test_the_improver_changes_the_prompt_and_nothing_else(
     )
     better = await window.post("/api/improve", text="a chair", agent="own")
     assert better == {"text": "A pine chair, 0.9 m tall.",
-                      "changes": ["Added a size", "Named the wood"]}  # fmt: skip
+                      "changes": ["Added a size", "Named the wood"], "questions": []}  # fmt: skip
     assert "tools" not in vendor.requests[-1][1]
     assert (await window.get("/api/state"))["conversations"] == []
 

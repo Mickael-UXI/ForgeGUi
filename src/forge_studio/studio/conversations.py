@@ -31,12 +31,22 @@ Agent = Annotated[str, AfterValidator(_known)]
 Role = Literal["lead", "planner", "builder", "reviewer", "tester"]
 FixReason = Literal["error", "not_asked", "looks", "incomplete", "other"]
 TITLE_CHARS = 60
+LEFT_TO_YOU = "(Left to you. Choose what fits best and say what you chose.)"
+_LISTED = re.compile(r"^(?:[-*•]\s+|\d+[.)]\s+)")
 _ID = re.compile(r"^[0-9A-Z]{26}$")
 
 
 class TextPart(BaseModel):
     kind: Literal["text"] = "text"
     text: str = ""
+
+
+class Question(BaseModel):
+    """Something that only the user can know. They choose an option, or write their own words."""
+
+    question: str
+    options: list[str] = Field(default_factory=list)
+    many: bool = False  # more than one option may be chosen
 
 
 class ActionPart(BaseModel):
@@ -52,6 +62,14 @@ class ActionPart(BaseModel):
     summary: str = ""
     image: str | None = None  # id of a preview the tool made
     ms: int | None = None  # how long it took, without the wait for the user
+    questions: list[Question] = Field(default_factory=list)  # that it asks the user
+    answers: list[str] = Field(default_factory=list)  # one for each; empty: the agent decides
+
+    @property
+    def interview(self) -> str:
+        """What was asked and answered, for an agent."""
+        return "\n".join(f"- {q.question}\n  {a or LEFT_TO_YOU}" for q, a in
+                         zip(self.questions, self.answers, strict=False))  # fmt: skip
 
 
 Sort = Literal["picture", "video", "sound", "text", "model", "roblox", "other"]
@@ -98,18 +116,20 @@ class Problem(BaseModel):
     hint: str | None = None
     action: str | None = None
     agent: str | None = None
+    next: str | None = None  # who goes on in its place, in ForgeInfinity
 
 
 class Message(BaseModel):
     id: str = Field(default_factory=new_ulid)
     author: str  # "you" or an agent; files keep the names of agents that are gone
-    to: str | None = None  # of the user's messages: an agent, both or team
+    to: str | None = None  # of the user's messages: an agent, both, team or infinity
     role: Role | None = None
     round: int | None = None
     model: str | None = None
     level: Level | None = None  # how hard it thought, when the model could be told
     fix_of: str | None = None  # the user's message whose result this one wants corrected
     reason: FixReason | None = None  # what was wrong with it
+    ask_first: bool = False  # the user wants questions and a plan before anything is built
     task: str | None = None  # title of the task that this turn does
     tasks: list[Task] = Field(default_factory=list)  # of the lead
     parts: list[Part] = Field(default_factory=list)
@@ -280,7 +300,10 @@ def visible(conversation: Conversation) -> list[Message]:
 
 
 def title_from(text: str) -> str:
-    line = next((line.strip() for line in text.splitlines() if line.strip()), "New conversation")
+    lines = [line.strip() for line in text.splitlines() if line.strip()] or ["New conversation"]
+    # An improved prompt begins with a heading such as "Goal"; what it is about stands below.
+    headed = len(lines) > 1 and (lines[0].startswith("#") or _LISTED.match(lines[1]))
+    line = _LISTED.sub("", lines[1] if headed else lines[0])
     if len(line) <= TITLE_CHARS:
         return line
     return line[:TITLE_CHARS].rsplit(" ", 1)[0].rstrip(" ,.;:") + "…"

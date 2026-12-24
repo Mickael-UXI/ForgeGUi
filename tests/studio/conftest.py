@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from typing import Any
@@ -119,3 +120,28 @@ async def window(
             found = Window(running, http, opened)
             await found.prefer(toured=True)
             yield found
+
+
+async def shot(page: Any, name: str) -> None:
+    """Pictures to look at, only when somebody asks for them."""
+    if folder := os.environ.get("FORGE_TEST_SHOTS"):
+        await page.screenshot(path=f"{folder}/{name}.png")
+
+
+@pytest.fixture
+def let_in(window: Window, monkeypatch: pytest.MonkeyPatch) -> Window:
+    """What an administrator does for somebody."""
+    monkeypatch.setattr(type(window.studio.cloud), "infinity", True)
+    return window
+
+
+@pytest.fixture
+async def chain(let_in: Window, vendor: Vendor) -> Window:
+    """The own server first, then the plan of ChatGPT, then Claude Code."""
+    address = f"{vendor.url}/chat/v1"
+    await let_in.sign_in_chatgpt()
+    await let_in.prefer(
+        providers={"own": {"address": address, "model": "big"}},
+        infinity={"order": ["own", "chatgpt", "claude"], "use": {}},
+    )
+    return let_in

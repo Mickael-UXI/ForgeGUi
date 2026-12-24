@@ -1,7 +1,8 @@
 // The message box: who answers, with which model, what to mention, and the improver.
 
-import { VENDORS, isReady, members, nameOf, readyOnes, teamInWords, tint } from "./agents.js";
+import { VENDORS, answersNow, isReady, members, nameOf, readyOnes, teamInWords, tint } from "./agents.js";
 import { get, post } from "./api.js";
+import { Better } from "./better.js";
 import { byId, fill, h, icon, menuIn, toggleMenu } from "./dom.js";
 import { t } from "./i18n.js";
 import { Files } from "./files.js";
@@ -10,6 +11,7 @@ import { ember, still } from "./sprites.js";
 
 const MODES = {
   talk: { icon: "chat", name: "Direct", about: "They answer once. The team plans, builds and reviews." },
+  ask: { icon: "help", name: "Ask first", about: "They ask you a few questions, show a plan and build after your yes." },
   ultra: { icon: "bolt", name: "Ultra Code", about: "One agent divides the work, several do it at the same time, two others check it." },
   goal: { icon: "flag", name: "Persistent", about: "You confirm what has to be true. They work and check until it is." },
 };
@@ -19,10 +21,11 @@ const STEP = 6; // pixels of a step of the small walkers
 export class Composer {
   constructor(app) {
     this.app = app;
-    this.root = byId("composer");
+    this.improved = h("div"); // stays when the box is drawn again, because the user writes in it
+    this.root = h("div");
+    fill(byId("composer"), this.improved, this.root);
     this.models = {}; // agent and connection -> list
     this.chosen = null;
-    this.better = null; // {before, text, changes}
     this.sitters = [];
     this.walks = { left: { x: 0, to: 0, rest: 20 }, right: { x: 0, to: 0, rest: 34 } }; // along the edge of the box
     this.cheer = 0;
@@ -34,8 +37,8 @@ export class Composer {
   }
 
   get to() {
-    const { accounts } = this.app.state;
-    if (this.chosen) return this.chosen;
+    const { accounts, infinity } = this.app.state;
+    if (this.chosen && (this.chosen !== "infinity" || infinity.allowed)) return this.chosen;
     if (accounts.claude.ready && accounts.chatgpt.ready) return "team";
     return readyOnes(accounts)[0] ?? "claude";
   }
@@ -87,14 +90,13 @@ export class Composer {
       oninput: () => this.typed(),
       onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.send(); } } });
     write.value = text;
-    const who = run ? members(run.to, this.app.state.preferences) : [];
+    const who = run ? members(run.to, this.app.state) : [];
     const heat = !run || run.paused ? "box" : who.length > 1 ? "box hot" : `box hot by-${tint(who[0])}`;
     this.sitters = alone && empty ? ["left", "right"].map((side) => {
       const canvas = h("canvas", { class: `sitter ${side}`, width: 66, height: 60, "aria-hidden": "true" });
       return { side, canvas };
     }) : [];
     fill(this.root, ...[
-      this.drawBetter(),
       h("div", { class: `${heat}${this.app.chat.asking ? " asking" : ""}` }, this.sitters.map((s) => s.canvas), this.files.row, write,
         h("div", { class: "bar-row" },
           h("div", { class: "menu-holder" }, this.plus = h("button", { class: "quiet square", title: t("Attach or mention"), "aria-label": t("Attach or mention"), "aria-haspopup": "true", "aria-expanded": "false",
@@ -117,19 +119,20 @@ export class Composer {
 
   whoButton() {
     const names = { team: t("Team"), both: t("Both") };
-    const { accounts, preferences } = this.app.state;
+    const { accounts, preferences, infinity } = this.app.state;
     const open = (e) => {
       const line = (id, about) => h("button", { "aria-current": this.to === id && "true", onclick: () => this.choose(id) },
         h("i", { class: `dot ${tint(id)}` }), h("span", {}, names[id] ?? nameOf(id), about && h("small", {}, about)));
       const missing = Object.keys(VENDORS).filter((a) => !accounts[a].ready);
       const others = accounts.providers.filter((p) => p.ready);
       toggleMenu(e.currentTarget, [
+        infinity.allowed && [line("infinity", t("Goes on with the next service when one runs out.")), h("hr")],
         line("team", teamInWords(preferences.team)), line("both", t("Claude answers first, then ChatGPT.")), h("hr"),
         Object.keys(VENDORS).filter((a) => accounts[a].ready).map((a) => line(a)), others.map((p) => line(p.id)),
         missing.map((a) => h("button", { onclick: () => this.app.openAccounts() }, h("i", { class: "dot off" }), h("span", {}, nameOf(a)), h("span", { class: "last" }, t("Connect")))),
         h("hr"), h("button", { onclick: () => this.app.openAccounts("team") }, icon("team"), h("span", {}, t("Change the team"))),
         h("button", { onclick: () => this.app.openAccounts("providers") }, icon("plus"), h("span", {}, t("Connect another provider"))),
-      ].flat(), { up: this.app.area !== "home" || this.app.chat.messages.length > 0 });
+      ].flat(2), { up: this.app.area !== "home" || this.app.chat.messages.length > 0 });
     };
     return h("div", { class: "menu-holder" }, h("button", { class: "pick", id: "who", "aria-label": t("Who answers: {name}", { name: names[this.to] ?? nameOf(this.to) }), "aria-haspopup": "true", "aria-expanded": "false", onclick: open },
       h("i", { class: `dot ${tint(this.to)}` }), h("b", {}, names[this.to] ?? nameOf(this.to)), icon("down")));
@@ -137,6 +140,10 @@ export class Composer {
 
   modelButton() {
     if (this.to === "team" || this.to === "both") return null;
+    if (this.to === "infinity") {
+      const now = answersNow(this.app.state.infinity);
+      return h("button", { class: "pick yields", title: t("Who comes after whom"), onclick: () => this.app.go("infinity") }, h("span", {}, now ? t("{name} answers", { name: nameOf(now) }) : t("Nobody is ready")), icon("right"));
+    }
     const { accounts, preferences } = this.app.state;
     if (!isReady(accounts, this.to)) return h("button", { class: "pick yields", onclick: () => this.app.openAccounts() }, h("span", {}, t("Connect {name}", { name: nameOf(this.to) })));
     const now = this.modelOf(this.to);
@@ -199,7 +206,7 @@ export class Composer {
   drawUnder() {
     if (!this.under) return;
     const { accounts, preferences, stage, folders } = this.app.state;
-    const plan = members(this.to, preferences).includes("chatgpt") && accounts.chatgpt.via === "account" && accounts.chatgpt.ready;
+    const plan = members(this.to, this.app.state).includes("chatgpt") && accounts.chatgpt.via === "account" && accounts.chatgpt.ready;
     const alone = this.app.area === "home";
     const place = folders.code?.path ?? folders.vault?.path;
     fill(this.under, ...[
@@ -307,7 +314,7 @@ export class Composer {
       this.files.clear();
       if (this.mode === "goal") this.mode = "talk"; // what comes next is a remark, not another goal
       byId("write").value = "";
-      this.better = null;
+      fill(this.improved);
       this.grow();
       app.chat.box.scrollTop = app.chat.box.scrollHeight;
     }).finally(() => { this.sending = false; });
@@ -323,26 +330,20 @@ export class Composer {
   async improve() {
     const before = this.text.trim();
     if (!before) return byId("write").focus();
-    const { accounts, preferences } = this.app.state;
-    const agent = [this.to === "team" ? preferences.team.planner ?? preferences.team.builder : this.to, ...readyOnes(accounts)].find((a) => a && isReady(accounts, a));
+    const { accounts, preferences, infinity } = this.app.state;
+    const agent = [this.to === "infinity" ? answersNow(infinity) : this.to === "team" ? preferences.team.planner ?? preferences.team.builder : this.to, ...readyOnes(accounts)].find((a) => a && isReady(accounts, a));
     if (!agent) return this.app.openAccounts();
     this.improving = true;
     this.draw();
     const found = await this.app.attempt(() => post("/api/improve", { text: before, agent }));
     this.improving = false;
-    this.better = found ? { ...found, before, agent } : null;
     this.draw();
+    if (!found) return undefined;
+    const better = new Better(this.app, before, agent, found, (text) => {
+      fill(this.improved);
+      this.write(text ?? this.text);
+    });
+    fill(this.improved, better.el);
     return undefined;
-  }
-
-  drawBetter() {
-    if (!this.better) return null;
-    const { text, changes, before, agent } = this.better;
-    const done = (value) => () => { this.better = null; this.draw(); if (value !== undefined) this.write(value); };
-    return h("section", { class: "better", "aria-label": t("Improved prompt") },
-      h("header", {}, icon("wand"), t("{name} improved your prompt", { name: nameOf(agent) })),
-      h("div", { class: "sides" }, h("div", {}, before), h("div", {}, text)),
-      changes.length > 0 && h("ul", {}, changes.map((c) => h("li", {}, c))),
-      h("div", { class: "row end" }, h("button", { class: "button", onclick: done() }, t("Keep mine")), h("button", { class: "button main", onclick: done(text) }, t("Use this one"))));
   }
 }

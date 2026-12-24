@@ -47,6 +47,10 @@ LOOK_EVERY_S = 600
 LOOK_AGAIN_S = 60  # while there is no connection
 AVATAR_BYTES = 1_000_000
 VERSION = re.compile(r"\d{1,4}(\.\d{1,4}){1,3}")
+# What is kept about somebody on this computer, for the days without internet.
+STANDING = frozenset(
+    ["role", "banned_until", "ban_reason", "muted_until", "mute_reason", "infinity"]
+)
 SESSION = "FORGE_STUDIO_SESSION"  # its name in the password store
 # Answers of Supabase after which only a new sign-in helps. Anything else may pass by itself.
 ENDED = frozenset(
@@ -264,6 +268,14 @@ class Cloud:
         return self.configured and is_older(__version__, self._oldest)
 
     @property
+    def infinity(self) -> bool:
+        """Whether an administrator let this person use ForgeInfinity. They may themselves."""
+        who = self._person
+        return self.inside and who is not None and (
+            who.get("role") == "admin" or who.get("infinity") is True
+        )  # fmt: skip
+
+    @property
     def _banned(self) -> bool:
         return self._person is not None and _ends(self._person.get("banned_until")) > time.time()
 
@@ -294,6 +306,7 @@ class Cloud:
                 "picture": str(int(self._picture.stat().st_mtime))
                 if self._picture.is_file() else None,
                 "muted": {"reason": who.get("mute_reason")} if muted else None,
+                "infinity": self.infinity,
             },
             "offline": self._offline,
             "days_left": max(1, round(self._left_s / DAY_S))
@@ -433,9 +446,9 @@ class Cloud:
         """Read the profile and whether the person is banned or muted."""
         if not re.fullmatch(r"[0-9a-fA-F-]{36}", id_):
             raise _strange("no user id")
-        fields = "role,banned_until,ban_reason,muted_until,mute_reason"
+        # All that there is: a database that has not got the newest rules yet knows less.
         found = await self._ask(
-            "GET", f"/rest/v1/profiles?id=eq.{id_}&select=name,avatar_url,standing({fields})"
+            "GET", f"/rest/v1/profiles?id=eq.{id_}&select=name,avatar_url,standing(*)"
         )
         rows = found.get("rows")
         if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
@@ -447,7 +460,7 @@ class Cloud:
         old = self._person or {}
         self._person = {
             "id": id_, "name": str(row.get("name") or "")[:40], "avatar_url": row.get("avatar_url"),
-            **(standing or {}), "seen": time.time(),
+            **{k: v for k, v in (standing or {}).items() if k in STANDING}, "seen": time.time(),
         }  # fmt: skip
         write_private_json(self._person_file, self._person)
         self._offline = None

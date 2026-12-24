@@ -38,6 +38,7 @@ from forge_studio.studio.blender_setup import SOURCE, BlenderSetup
 from forge_studio.studio.cloud import Cloud, Place, place_of
 from forge_studio.studio.conversations import AGENT_NAMES, VENDORS, Agent, ConversationStore
 from forge_studio.studio.desk import (
+    ask_tool,
     attachment_tools,
     code_tools,
     skill_copy_tool,
@@ -47,9 +48,10 @@ from forge_studio.studio.desk import (
 from forge_studio.studio.door import DOOR_PATH, AgentDoor
 from forge_studio.studio.engines.base import Brief, Engine, Thinking
 from forge_studio.studio.engines.claude_code import ClaudeCodeEngine
-from forge_studio.studio.enhance import Improved, improve, say_hello
+from forge_studio.studio.enhance import Improved, Wish, improve, say_hello
 from forge_studio.studio.events import EventHub
 from forge_studio.studio.folders import Folder, remove_folder
+from forge_studio.studio.infinity import INFINITY, Chain
 from forge_studio.studio.journey import Journey
 from forge_studio.studio.limits import LimitBook
 from forge_studio.studio.market import Market, Staff
@@ -57,7 +59,7 @@ from forge_studio.studio.painting import PaintInput, paint, paint_tool
 from forge_studio.studio.preferences import PreferenceFile, Preferences
 from forge_studio.studio.providers import LOCAL_HOSTS, PROVIDERS
 from forge_studio.studio.reasoning import estimate
-from forge_studio.studio.runs import Runs
+from forge_studio.studio.runs import Runs, members
 from forge_studio.studio.skills import SkillShelf
 from forge_studio.studio.stage import Stage
 from forge_studio.studio.support import newer_version
@@ -163,9 +165,14 @@ class Studio:
         self.toolbox.on_progress = lambda tool, part, words: self.hub.publish(
             "progress", tool=tool, part=round(part, 3), words=words
         )
+        self.chain = Chain(
+            lambda: self.preferences.value, self._ready_ones, self.book,
+            lambda: self.cloud.infinity, self.tell_infinity,
+        )  # fmt: skip
         self.runs = Runs(
             self.conversations, self.hub, self.toolbox, self.engine, lambda: self.preferences.value,
-            self._scene_in_words, self.book, self._extras_in_words,
+            self._scene_in_words, self.book, self.chain, self._extras_in_words,
+            self.skills.interview,
             lambda: self.code.root if self.code else None, self.files, max_steps=settings.max_steps,
             max_tokens=settings.max_tokens_per_run,
         )  # fmt: skip
@@ -246,6 +253,7 @@ class Studio:
     def new_way(self, agent: Agent) -> None:
         """After a new key or sign-in: what was found before says nothing any more."""
         self._reach.pop(agent, None)
+        self.chain.wake(agent)
         self.tell_accounts()
 
     async def _look(self, agent: Agent) -> dict[str, Any]:
@@ -402,6 +410,13 @@ class Studio:
             "ready": reachable and bool(chosen.model), "reach": self._reach.get(agent),
         }  # fmt: skip
 
+    def who_answers(self, to: str) -> list[Agent]:
+        """Who takes part when a message goes to ``to``; in ForgeInfinity who is first now."""
+        if to == INFINITY:
+            self.chain.check()
+            return self.chain.available()[:1]
+        return members(to, self.preferences.value)
+
     async def thinking(self, agents: list[Agent]) -> list[dict[str, Any]]:
         """For the reasoning meter: the levels of each agent's model and what an answer costs."""
         found = []
@@ -417,12 +432,12 @@ class Studio:
             })  # fmt: skip
         return found
 
-    async def improve(self, agent: Agent, text: str) -> Improved:
+    async def improve(self, agent: Agent, wish: Wish) -> Improved:
         """The prompt improver. It answers with text and changes nothing."""
         engine = await self.engine(agent)
         about = f"The scene now: {self._scene_in_words()}"
         model = self.preferences.value.model_of(agent)
-        better = await improve(engine, agent, model, text, about, self.book)
+        better = await improve(engine, agent, model, wish, about, self.book)
         if not better.text:
             raise StudioError(f"{AGENT_NAMES[agent]} gave no answer.", hint="Try again.")
         return better
@@ -480,8 +495,11 @@ class Studio:
 
     def _own_tools(self) -> list[ToolDefinition]:
         chosen = self.preferences.value
-        tools = [skill_tool(self.skills)] if self.skills.active() else []
         run = self.runs.current
+        # Nobody sits beside a persistent run, so a question would only stop it.
+        tools = [] if run is not None and run.mode == "goal" else [ask_tool()]
+        if self.skills.active():
+            tools.append(skill_tool(self.skills))
         if run is not None and any(files_of(m) for m in run.conversation.messages):
             tools += attachment_tools(self.app, self.files, run.conversation.id)
         if self.keys["chatgpt"].source():
@@ -532,8 +550,18 @@ class Studio:
             "providers": [self._provider_state(id_) for id_ in PROVIDERS],
         }  # fmt: skip
 
+    def _ready_ones(self) -> list[Agent]:
+        """Those that are connected and have a model, whatever their connection is like now."""
+        state = self.accounts()
+        providers = [p["id"] for p in state["providers"] if p["ready"]]
+        return [a for a in VENDORS if state[a]["ready"]] + providers
+
     def tell_accounts(self) -> None:
         self.hub.publish("accounts", accounts=self.accounts())
+        self.tell_infinity()
+
+    def tell_infinity(self) -> None:
+        self.hub.publish("infinity", infinity=self.chain.state())
 
     def sign_in_chatgpt(self, account: str | None) -> dict[str, Any]:
         address = self.chatgpt.start(self.port, account)
@@ -549,6 +577,7 @@ class Studio:
 
     def tell_cloud(self) -> None:
         self.hub.publish("cloud", cloud=self.person())
+        self.tell_infinity()
         if self.locked and self.runs.current is not None:
             self._ending = asyncio.create_task(self.runs.stop())
 
@@ -567,13 +596,14 @@ class Studio:
             )  # fmt: skip
             if changed or old.direct != value.direct:
                 self._reach.pop(agent, None)
+                self.chain.wake(agent)
         if (old.vault.path, old.code.path) != (value.vault.path, value.code.path):
             self._open_folders()
             self.hub.publish("folders", folders=self.folders())
         self.hub.publish("preferences", preferences=value.model_dump())
         others = {"level", "tabs", "look", "toured"}  # say nothing about accounts
         if old.model_dump(exclude=others) != value.model_dump(exclude=others):
-            self.tell_accounts()
+            self.tell_accounts()  # and who is next in ForgeInfinity
 
     def keep_tabs(self, tabs: list[str]) -> None:
         """Quietly: the page that asked already shows them."""
@@ -621,6 +651,7 @@ class Studio:
                 "max_tokens": self.app.settings.studio.max_tokens_per_run,
             },
             "usage": self.book.state(),
+            "infinity": self.chain.state(),
             "folders": self.folders(),
             "home": str(self.app.home),
         }

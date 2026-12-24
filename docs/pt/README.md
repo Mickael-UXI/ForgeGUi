@@ -53,10 +53,42 @@ Abra **Configurações, Contas** e conecte pelo menos uma:
 | Claude, chave de API | Cole uma chave do Claude Console | Cobrado por uso |
 | ChatGPT, seu plano | **Continuar com o ChatGPT** e permita no navegador | O que o seu plano inclui |
 | ChatGPT, chave de API | Cole uma chave da plataforma da OpenAI | Cobrado por uso |
-| Outras 17 | Planos grátis como Groq, Gemini e OpenRouter, ou modelos no seu computador com Ollama e LM Studio | Depende da conta |
+| Outras 21 | Planos grátis como Groq, Gemini e OpenRouter, serviços como DeepSeek e OpenCode, ou modelos no seu computador com Ollama e LM Studio | Depende da conta |
 
 As chaves ficam no cofre de senhas do sistema, nunca em um arquivo do app. O app não troca a forma de pagamento sozinho: quando um
 plano chega ao limite, ele para e avisa.
+
+## Jeitos de trabalhar
+
+| | O que acontece |
+|---|---|
+| **Direto** | Respondem uma vez |
+| **Perguntar antes** | Você recebe até quatro perguntas com respostas prontas, depois um plano, e nada é feito antes do seu sim. No fim perguntam o que pode melhorar |
+| **Ultra Code** | Um divide o trabalho, vários fazem ao mesmo tempo, dois outros verificam |
+| **Persistente** | Você confirma o que precisa ser verdade, e eles trabalham e verificam até ser. Ninguém pergunta nada no caminho |
+
+**A varinha**, ao lado do botão de enviar, melhora o seu prompt antes de alguém trabalhar nele. Você recebe um texto maior, dividido em
+partes, o que foi acrescentado, e perguntas. Edite, responda, escolha **Mais detalhes** ou escreva o que deve mudar, quantas vezes
+quiser. Nada vai para a conversa até você escolher **Usar este** e enviar. Cada tentativa é uma pergunta ao serviço escolhido, e conta lá.
+
+## ForgeInfinity
+
+Aqui os serviços que você conectou se revezam. Quando um chega ao limite ou não responde, o próximo continua o mesmo trabalho: ele lê a
+conversa e olha o que já foi feito. A conversa mostra quem parou, por quê, e quem continuou.
+
+- **Quem pode usar.** Administradores e as pessoas que eles liberam: **Moderação, Pessoas**, o menu ao lado da pessoa, **Liberar o
+  ForgeInfinity**. Os outros não veem a área. Precisa de um app com [login](#ligar-a-parte-online).
+- **A ordem.** Arraste os serviços ou use as setas. A chave tira um deles.
+- **Dinheiro.** Serviços pagos por uso começam desligados. Uma resposta deles custa o que eles cobram.
+- **Descanso.** Um serviço que acabou fica em paz até o limite dele terminar. **Tentar agora** termina o descanso.
+- **Não é não.** Quando um serviço recusa um pedido por causa do assunto, o próximo não é perguntado.
+
+**É uma conta sua para cada serviço.** Entrar com várias contas do mesmo serviço para somar os limites grátis não existe aqui: isso
+contorna os limites, o que as regras da [Anthropic](https://www.anthropic.com/legal/aup) e da
+[OpenAI](https://openai.com/policies/terms-of-use/) proíbem, e as pessoas podem perder as contas. Mais serviços fazem o mesmo papel dentro
+das regras. Os limites continuam existindo: quando todos acabam, a área mostra quem volta primeiro.
+
+Um serviço que não está na lista entra em **Contas, Seu próprio servidor**, se ele fala o formato da OpenAI.
 
 ## Mandar arquivos para a IA
 
@@ -99,7 +131,7 @@ A área **Moderação** aparece para moderadores e administradores.
 | Decidir sobre denúncias, publicações em espera ou escondidas e comentários | sim | sim |
 | Silenciar e banir membros | sim | sim |
 | Silenciar e banir moderadores | não | sim |
-| Dar e tirar cargos, mudar os limites, encerrar versões antigas | não | sim |
+| Dar e tirar cargos, liberar o ForgeInfinity, mudar os limites, encerrar versões antigas | não | sim |
 
 - **Silenciado**: olha, baixa, curte e denuncia, mas não publica nem comenta.
 - **Banido**: sai da conta e não usa o app; o que publicou deixa de aparecer.
@@ -152,8 +184,8 @@ supabase db push
 supabase functions deploy forge
 ```
 
-Rode os dois últimos de novo sempre que uma atualização mudar algo em `supabase/`. **Se você configurou isto antes de 24 de dezembro de
-2026, faça agora**: o marketplace e o fim das versões antigas precisam da parte mais nova.
+Rode os dois últimos de novo sempre que uma atualização mudar algo em `supabase/`. **Se você configurou isto antes de 25 de dezembro de
+2026, faça agora**: o marketplace, o fim das versões antigas e liberar pessoas no ForgeInfinity precisam da parte mais nova.
 
 **5. Supabase, os segredos da função.** Em *Edge Functions, Secrets*:
 

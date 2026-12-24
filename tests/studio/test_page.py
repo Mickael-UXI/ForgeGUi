@@ -10,6 +10,7 @@ import json
 import os
 import re
 import socket
+import time
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -17,11 +18,13 @@ from typing import Any
 import pytest
 from PIL import Image
 
+from forge_studio.errors import AccountError
 from forge_studio.studio.accounts import reach
 from forge_studio.studio.accounts.reach import Set, Way
 from tests.protocol.test_transports import free_port
-from tests.studio.conftest import Window
+from tests.studio.conftest import Window, shot
 from tests.studio.standins import ClaudeProgram, Say, Vendor
+from tests.studio.test_infinity import LIMIT
 
 playwright = pytest.importorskip("playwright.async_api", reason="playwright is not installed")
 pytestmark = [pytest.mark.blender, pytest.mark.browser]
@@ -239,19 +242,108 @@ async def test_the_3d_view_fills_its_place_on_sharp_screens(
     await sharp.close()
 
 
+BETTER = """\
+Goal
+- A pine chair for a child's room, seen from the front.
+
+What one sees
+- Seat 0.45 m high, 0.4 m wide, pine (#d9b27c), legs of 4 cm.
+- Back 0.9 m high with three slats.
+
+Right when
+- It is 0.9 m tall and stands on the floor.
+=== CHANGES ===
+- Added a size
+- Named the wood
+=== QUESTIONS ===
+? Who sits on it? | A child | A giant | Nobody, it is decoration
+? Old or new? | New, freshly oiled | Old and scratched
+"""
+
+
 async def test_a_better_prompt_is_offered_and_not_forced(
     window: Window, program: ClaudeProgram, page: Any
 ) -> None:
     expect = playwright.expect
-    program.steps({"text": "A pine chair, 0.9 m tall.\n=== CHANGES ===\n- Added a size"})
-    box = page.get_by_label("Message")
+    program.steps({"text": BETTER})
+    box = page.get_by_label("Message", exact=True)
     await box.fill("a chair")
     await page.get_by_role("button", name="Improve the prompt").click()
-    await expect(page.get_by_text("Claude improved your prompt")).to_be_visible()
-    await expect(page.get_by_text("Added a size")).to_be_visible()
+    panel = page.get_by_role("region", name="Improved prompt")
+    await expect(panel.get_by_text("Claude improved your prompt")).to_be_visible()
+    await expect(panel.get_by_text("Added a size")).to_be_visible()
     await expect(box).to_have_value("a chair")
-    await page.get_by_role("button", name="Use this one").click()
-    await expect(box).to_have_value("A pine chair, 0.9 m tall.")
+    await shot(page, "better")
+
+    again = panel.get_by_role("button", name="Improve it again")
+    await expect(again).to_be_disabled()  # nothing was said yet
+    text = panel.get_by_label("The improved prompt, which you can edit")
+    await text.fill("A pine chair, blue.")
+    await panel.get_by_text("A giant").click()
+    await panel.get_by_label("What should be different?").fill("with arms")
+    await shot(page, "better-answered")
+    window.studio.hub.publish("media")  # news from the server take nothing away
+    program.steps({"text": "A blue pine chair for a giant.\n=== CHANGES ===\n- Arms"})
+    await again.click()
+    await expect(text).to_have_value("A blue pine chair for a giant.")
+    asked = program.saw("last")["prompt"]
+    for words in ("A pine chair, blue.", "Who sits on it?\n  A giant", "with arms"):
+        assert words in asked
+
+    program.steps({"text": "A blue pine chair for a giant, 3 m tall."})
+    await panel.get_by_role("button", name="More detail").click()
+    await expect(text).to_have_value("A blue pine chair for a giant, 3 m tall.")
+    assert "Who sits on it?\n  A giant" in program.saw("last")["prompt"]  # still known
+    await panel.get_by_role("button", name="Use this one").click()
+    await expect(box).to_have_value("A blue pine chair for a giant, 3 m tall.")
+    await expect(panel).to_have_count(0)
+
+
+async def test_an_agent_asks_and_the_user_answers(
+    window: Window, program: ClaudeProgram, page: Any
+) -> None:
+    expect = playwright.expect
+    asks = {"questions": [
+        {"question": "Which style should the dragon have?",
+         "options": ["Chunky, like a toy", "Thin and elegant", "Blocks with studs"]},
+        {"question": "What must move?", "options": ["Tail", "Wings", "Jaw"], "many": True},
+        {"question": "What must it not look like?"},
+    ]}  # fmt: skip
+    program.steps(
+        {"text": "Before I plan it, three things.", "calls": [("ask_user", asks)]},
+        {"text": "Then I know enough."},
+    )
+    await page.get_by_role("button", name="How they work: Direct").click()
+    await page.locator(".menu button", has_text="Ask first").click()
+    await page.get_by_label("Message", exact=True).fill("A dragon for my game")
+    await page.keyboard.press("Enter")
+    card = page.get_by_role("group", name="Claude asks you")
+    await expect(card).to_be_visible(timeout=20_000)
+    assert "The user chose 'Ask first'" in program.saw("last")["prompt"]
+    answer = card.get_by_role("button", name="Answer", exact=True)
+    await expect(answer).to_be_disabled()
+    await card.get_by_text("Thin and elegant").click()
+    await card.get_by_text("Thin and elegant").click()  # taken back
+    await expect(answer).to_be_disabled()
+    await card.get_by_text("Thin and elegant").click()
+    await page.keyboard.press("ArrowUp")
+    await expect(card.get_by_label("Chunky, like a toy")).to_be_checked()
+    await card.get_by_text("Thin and elegant").click()  # it was chosen before, but not any more
+    await expect(card.get_by_label("Thin and elegant")).to_be_checked()
+    await card.get_by_text("Chunky, like a toy").click()
+    await card.get_by_text("Tail").click()
+    await card.get_by_text("Wings").click()
+    await shot(page, "asks")
+    own = card.get_by_label("Your own answer to: What must it not look like?")
+    await own.fill("a snake")
+    await own.press("Enter")
+    said = page.get_by_label("Your answers")
+    await expect(said).to_contain_text("Tail; Wings")
+    await expect(said).to_contain_text("a snake")
+    await expect(page.get_by_text("Then I know enough.")).to_be_visible()
+    await shot(page, "asked")
+    await page.reload()  # it stands in the conversation
+    await expect(page.get_by_label("Your answers")).to_contain_text("Chunky, like a toy")
 
 
 async def test_the_reasoning_meter_and_the_themes(window: Window, page: Any) -> None:
@@ -683,3 +775,85 @@ async def test_the_marketplace_says_what_is_missing_when_nobody_can_sign_in(page
     await expect(rail.get_by_role("button", name="Moderation")).to_have_count(0)
     await rail.get_by_role("button", name="Marketplace").click()
     await expect(page.get_by_text("The marketplace is not connected")).to_be_visible()
+
+
+async def test_nobody_sees_it_without_access(window: Window, page: Any) -> None:
+    rail = page.locator(".rail")
+    await playwright.expect(rail.get_by_role("button", name="ForgeInfinity")).to_have_count(0)
+    await page.locator("#who").click()
+    await playwright.expect(page.locator(".menu")).to_contain_text("Team")
+    await playwright.expect(page.locator(".menu")).not_to_contain_text("ForgeInfinity")
+
+
+async def test_the_order_is_changed_and_the_next_one_goes_on(
+    chain: Window, vendor: Vendor, page: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    expect = playwright.expect
+    await page.locator(".rail").get_by_role("button", name="ForgeInfinity").click()
+    rows = page.locator(".links > li")
+    await expect(rows).to_have_count(3)
+    await expect(page.locator(".infinity-now")).to_have_text(
+        "Another server answers now. When it runs out, ChatGPT goes on."
+    )
+    await shot(page, "infinity")
+    await page.get_by_role("button", name="Later: Another server").click()
+    await expect(rows.first).to_contain_text("ChatGPT")
+    await expect(page.get_by_role("button", name="Later: Another server")).to_be_focused()
+    assert chain.studio.preferences.value.infinity.order[:3] == ["chatgpt", "own", "claude"]
+    # With the mouse: the last one to the first place.
+    await rows.nth(2).drag_to(rows.nth(0), target_position={"x": 200, "y": 4})
+    await expect(rows.first).to_contain_text("Claude")
+    await expect(page.locator(".loop li.now")).to_contain_text("Claude")
+    await page.get_by_label("Claude takes part").uncheck()
+    await expect(page.locator(".loop li")).to_have_count(2)
+    assert chain.studio.preferences.value.infinity.use == {"claude": False}
+
+    # ChatGPT runs out in the middle; the own server has rested, Claude is off.
+    await page.get_by_label("Claude takes part").check()
+    vendor.fails_with = LIMIT
+    chain.studio.chain.ran_out(
+        "claude",
+        AccountError("You've hit your limit", code="USAGE_LIMIT", back_at=time.time() + 9000),
+    )
+    await expect(rows.first).to_contain_text("It is tried again at")
+    await page.get_by_role("button", name="Talk here").click()
+    await expect(page.locator("#who")).to_contain_text("ForgeInfinity")
+    await page.get_by_label("Message").fill("A red chair")
+    await page.keyboard.press("Enter")
+    note = page.locator(".handover")
+    await expect(note).to_contain_text("Another server goes on.")
+    await expect(page.locator(".problem")).to_contain_text("can be tried again at")
+    await shot(page, "infinity_talk")
+    await page.locator(".problem").get_by_role("button", name="Open ForgeInfinity").click()
+    await expect(page.locator(".infinity-now")).to_contain_text("All of them have run out.")
+    await expect(page.locator(".moves li")).to_have_count(1)
+    await shot(page, "infinity_empty")
+    vendor.fails_with = None
+    await rows.filter(has_text="Another server").get_by_role("button", name="Try it now").click()
+    await expect(page.locator(".loop li.now")).to_contain_text("Another server")
+
+    # An administrator takes the access back.
+    monkeypatch.setattr(type(chain.studio.cloud), "infinity", False)
+    chain.studio.tell_cloud()
+    await expect(page.locator("#area-infinity")).to_be_hidden()
+    await expect(page.locator("#who")).not_to_contain_text("ForgeInfinity")
+    await expect(page.locator(".rail")).not_to_contain_text(re.compile("ForgeInfinity"))
+
+
+async def test_a_model_is_named_by_hand_where_a_server_has_no_list(
+    window: Window, vendor: Vendor, page: Any
+) -> None:
+    expect = playwright.expect
+    vendor.names_no_models = True
+    await page.locator("#who").click()
+    await page.get_by_role("button", name="Connect another provider").click()
+    await expect(page.locator("#provider-opencode")).to_contain_text("OpenCode Zen")
+    own = page.locator("#provider-own")
+    await own.locator("summary").click()
+    await own.get_by_label("Address").fill(f"{vendor.url}/chat/v1")
+    await own.get_by_role("button", name="Use this address").click()
+    await own.get_by_label("Name of the model").fill(" big ")
+    await shot(page, "by_hand")
+    await own.get_by_role("button", name="Use this model").click()
+    await expect(own.locator("summary")).to_contain_text("big")
+    assert window.studio.preferences.value.provider("own").model == "big"

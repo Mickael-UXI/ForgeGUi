@@ -27,8 +27,8 @@ supabase functions deploy forge
 ```
 
 Run the last two again after an update of this repository that changes something in `supabase/`. `db push` applies only what is new.
-**If you set this up before 24 December 2026, do it now**: the marketplace and the end of old versions need the newest files there, and the
-function goes with them.
+**If you set this up before 25 December 2026, do it now**: the marketplace, the end of old versions and letting people into
+ForgeInfinity need the newest files there, and the function goes with them.
 
 **5. Supabase, the secrets of the function.** *Edge Functions, Secrets*:
 

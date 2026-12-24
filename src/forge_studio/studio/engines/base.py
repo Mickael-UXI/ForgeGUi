@@ -9,6 +9,16 @@ from forge_studio.studio.reasoning import Level, Levels, Price
 from forge_studio.studio.turn import Image, Turn
 from forge_studio.tools.registry import ToolDefinition
 
+# Codes of answers that ended although nothing is wrong with the account.
+DECLINED = "DECLINED"  # the model does not want to do it; nobody else is asked in its place
+UNFINISHED = "UNFINISHED"  # it reached the longest answer it may give
+
+
+def declines(reason: str | None) -> bool:
+    """Whether a service stopped an answer because of what it is about."""
+    words = ("content_filter", "content_policy", "policy_violation", "safety", "refusal")
+    return reason is not None and any(word in reason for word in words)
+
 
 @dataclass(frozen=True)
 class Brief:

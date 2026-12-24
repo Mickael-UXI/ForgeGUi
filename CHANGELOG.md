@@ -5,6 +5,18 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 
 ## [Unreleased]
 
+### Added
+- **ForgeInfinity.** An area where the services that you connected take turns: when one reaches its limit or does not answer, the next one
+  goes on with the same work, and the conversation shows who took over. You choose the order. It uses one account of your own for each
+  service, never several accounts of the same one, and services that cost money by use are off until you switch them on. Only
+  administrators and the people whom an administrator let in can see it.
+- **Four more services:** OpenCode Zen, OpenCode Go, Z.ai and Hugging Face. Where a service has no list of models, you can write the
+  model's name.
+- **Ask first,** a fourth way of working: the agent asks a few questions with ready answers, shows a plan and builds after your yes. The
+  new skill `forge-ask-first` holds how it does that. An agent can also ask in the other ways of working, except in Persistent.
+- **A better prompt improver.** It writes a longer prompt in parts (goal, what one sees, style, behaviour, technical, order, and when it is
+  right), asks what only you can know, and goes on until you like it: edit the text, answer, ask for more detail, or say what should change.
+
 ## [0.1.0] - 2026-12-23
 
 The first version.

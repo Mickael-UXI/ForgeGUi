@@ -33,6 +33,7 @@ if TYPE_CHECKING:
 MAX_SHOWN_CHARS = 40_000
 MAX_LISTED = 400
 MOMENTS = 12  # of a video, for an agent
+ASK = "ask_user"
 READS = ToolHints(read_only=True, idempotent=True)
 ADDS = ToolHints()
 CHANGES = ToolHints(destructive=True)
@@ -81,6 +82,20 @@ class SkillCopy(ToolInput):
                        "'assets/luau' for all that is in it.")  # fmt: skip
     into: str = Field("", max_length=300, description="Folder in the code folder. It is made when "
                       "it is missing; empty is the top.")  # fmt: skip
+
+
+class OneQuestion(ToolInput):
+    question: str = Field(min_length=3, max_length=400, description="One thing, in the user's "
+                          "language, ending with a question mark.")  # fmt: skip
+    options: list[Annotated[str, StringConstraints(min_length=1, max_length=160)]] = Field(
+        default_factory=list, max_length=6, description="Ready answers, the one you recommend "
+        "first. The user can always write something else, so do not add 'other'.",
+    )  # fmt: skip
+    many: bool = Field(False, description="Whether several options may be chosen together.")
+
+
+class Questions(ToolInput):
+    questions: list[OneQuestion] = Field(min_length=1, max_length=4)
 
 
 class Told(BaseModel):
@@ -352,6 +367,20 @@ def skill_copy_tool(shelf: SkillShelf, folder: Folder) -> ToolDefinition:
     return _tool("skill_copy_files", "Copy files of a skill", "Copies ready code of a skill, such "
                  "as a Luau kit with its pictures, into the user's code folder. It never replaces a file. Use it "
                  "instead of writing the same text again.", SkillCopy, ADDS, copy)  # fmt: skip
+
+
+def ask_tool() -> ToolDefinition:
+    """Questions to the user. :class:`forge_studio.studio.toolbox.Toolbox` shows them in the
+    conversation and waits, because only it knows which message they belong to."""
+
+    def nobody(_p: Questions) -> tuple[str, Told]:
+        raise StudioError("Only an agent in a conversation can ask the user something.")
+
+    return _tool(ASK, "Ask the user", "Shows the user up to four questions with ready answers and "
+                 "waits for what they say. Use it for what changes the result and only the user "
+                 "can know, and to show a plan and ask whether it is right. Say the plan as text "
+                 "before the call. Do not ask what you can look up.", Questions, READS,
+                 nobody)  # fmt: skip
 
 
 def skill_tool(shelf: SkillShelf) -> ToolDefinition:

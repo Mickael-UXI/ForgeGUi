@@ -10,7 +10,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator
 
-from forge_studio.errors import ForgeError, StudioError
+from forge_studio.errors import AccountError, ForgeError, StudioError
 from forge_studio.ids import new_ulid
 from forge_studio.logging_setup import get_logger
 from forge_studio.studio import crew, goals, ultra
@@ -31,6 +31,7 @@ from forge_studio.studio.conversations import (
 )
 from forge_studio.studio.engines.base import Brief, Engine
 from forge_studio.studio.events import EventHub
+from forge_studio.studio.infinity import GO_ON, INFINITY, Chain
 from forge_studio.studio.limits import LimitBook
 from forge_studio.studio.preferences import Preferences
 from forge_studio.studio.toolbox import Toolbox
@@ -41,13 +42,16 @@ MAX_MESSAGE_CHARS = 20_000
 
 
 def _known(to: str) -> str:
-    if to not in AGENT_NAMES and to not in ("both", "team"):
+    if to not in AGENT_NAMES and to not in ("both", "team", INFINITY):
         raise ValueError("there is nobody with this name")
     return to
 
 
-To = Annotated[str, AfterValidator(_known)]  # an agent, both or team
-Mode = Literal["talk", "ultra", "goal"]
+To = Annotated[str, AfterValidator(_known)]  # an agent, both, team or infinity
+Mode = Literal["talk", "ask", "ultra", "goal"]
+
+
+Ask = Callable[[Agent, str], Awaitable[tuple[Message | None, "AccountError | None"]]]
 
 
 @dataclass
@@ -63,6 +67,7 @@ class Run:
 
 
 def members(to: To, preferences: Preferences) -> list[Agent]:
+    """Who takes part. ForgeInfinity is asked again before each turn: see :meth:`Runs.turn`."""
     if to == "both":
         return list(VENDORS)
     if to == "team":
@@ -83,7 +88,9 @@ class Runs:
         preferences: Callable[[], Preferences],
         scene: Callable[[], str],
         book: LimitBook,
+        chain: Chain,
         extras: Callable[[], tuple[str, str]],
+        interview: Callable[[], str],
         code_folder: Callable[[], Path | None],
         files: Attachments,
         *,
@@ -97,7 +104,9 @@ class Runs:
         self._preferences = preferences
         self._scene = scene
         self._book = book
+        self._chain = chain
         self._extras = extras  # the skills, and what is open beside the scene
+        self._interview = interview  # how an agent asks before it builds
         self.code_folder = code_folder
         self._files = files
         self._max_steps = max_steps
@@ -121,7 +130,7 @@ class Runs:
         if not parts:
             raise StudioError("Write a message first.")
         run = await self.begin(conversation, to, mode)
-        message = Message(author="you", to=to, parts=parts)
+        message = Message(author="you", to=to, parts=parts, ask_first=mode == "ask")
         conversation.messages.append(message)
         if not conversation.title:
             conversation.title = title_from(text.strip() or files[0])
@@ -133,7 +142,7 @@ class Runs:
         elif mode == "goal":
             work = goals.ask_for_criteria(self, run)
         else:
-            work = self.talk(run)
+            work = self.talk(run, self._interview() if mode == "ask" else "")
         self.go(run, work)
         return message
 
@@ -145,18 +154,20 @@ class Runs:
         attached = await asyncio.to_thread(self._files.parts, conversation.id, files)
         return [*([TextPart(text=text)] if text else []), *attached]
 
-    async def retry(self, conversation: Conversation, message: str, agent: Agent) -> None:
+    async def retry(self, conversation: Conversation, message: str, to: To) -> None:
         """Ask again after a turn that failed: the same agent, or another one that the user chose.
         A turn that said nothing is taken away; what was said or built stays."""
         last = conversation.messages[-1] if conversation.messages else None
         if last is None or last.id != message or last.status != "failed" or last.role:
             raise StudioError("This can no longer be tried again.", hint="Write a new message.")
-        run = await self.begin(conversation, agent, "talk")
+        asked = next((m for m in reversed(conversation.messages) if m.author == "you"), None)
+        ask_first = asked is not None and asked.ask_first
+        run = await self.begin(conversation, to, "ask" if ask_first else "talk")
         if not last.parts:
             conversation.messages.pop()
             self._store.save(conversation)
             self._hub.publish("message_gone", conversation=conversation.id, message=last.id)
-        self.go(run, self.talk(run))
+        self.go(run, self.talk(run, self._interview() if ask_first else ""))
 
     async def begin(
         self, conversation: Conversation, to: To, mode: Mode, most: int | None = None
@@ -178,8 +189,12 @@ class Runs:
         run = Run(new_ulid(), conversation, to, RunScope(allowed), preferences, mode)
         self.current = run
         try:
-            for agent in members(to, preferences):
-                run.engines[agent] = await self._engine_for(agent)
+            if to == INFINITY:
+                self._chain.check()
+                await self._next_link(run, set())
+            else:
+                for agent in members(to, preferences):
+                    run.engines[agent] = await self._engine_for(agent)
         except BaseException:  # nothing was said yet; the page keeps the text
             self.current = None
             raise
@@ -219,20 +234,25 @@ class Runs:
             self.current = None
             self._hub.publish("run", run=None)
 
-    async def talk(self, run: Run) -> None:
+    async def talk(self, run: Run, order: str = "") -> None:
+        """``order`` is for whoever comes first; the others read what came out of it."""
         if run.to == "team":
-            await self._team(run)
+            await self._team(run, order)
             return
-        for agent in run.engines:
-            if not await self.turn(run, agent):
+        for agent in list(run.engines):
+            if not await self.turn(run, agent, order=order):
                 break
+            order = ""
 
-    async def _team(self, run: Run) -> None:
+    async def _team(self, run: Run, order: str = "") -> None:
         team = run.preferences.team
-        if team.planner and not await self.turn(run, team.planner, "planner"):
-            return
+        if team.planner:
+            if not await self.turn(run, team.planner, "planner", order=order):
+                return
+            order = ""
         for number in range(1, team.rounds + 1):
-            built = await self.turn(run, team.builder, "builder", number)
+            built = await self.turn(run, team.builder, "builder", number, order=order)
+            order = ""
             if built is None or team.reviewer is None:
                 return
             review = await self.turn(run, team.reviewer, "reviewer", number)
@@ -252,11 +272,74 @@ class Runs:
     ) -> Message | None:
         """The finished message, or None when it ended in another way.
 
-        ``finish`` reads the answer before it is saved and shown for the last time."""
+        ``finish`` reads the answer before it is saved and shown for the last time.
+        In ForgeInfinity whoever comes first in the chain answers, and not ``agent``."""
+
+        async def ask(who: Agent, words: str) -> tuple[Message | None, AccountError | None]:
+            return await self._turn(run, who, role, number, order=words, task=task, finish=finish)
+
+        if run.to == INFINITY:
+            message = await self._along_the_chain(run, agent, role, number, order, ask)
+        else:
+            message, _ = await ask(agent, order)
+        return message if message is not None and message.status == "done" else None
+
+    async def _next_link(self, run: Run, tried: set[Agent]) -> Agent:
+        """The next one of the chain that can answer now, with its engine."""
+        while agent := next((a for a in self._chain.available() if a not in tried), None):
+            if agent in run.engines:
+                return agent
+            try:
+                run.engines[agent] = await self._engine_for(agent)
+                return agent
+            except AccountError as exc:
+                tried.add(agent)
+                self._chain.ran_out(agent, exc)
+        raise self._chain.nobody()
+
+    async def _along_the_chain(
+        self, run: Run, first: Agent, role: Role | None, number: int | None, order: str, ask: Ask,
+    ) -> Message | None:  # fmt: skip
+        """When one runs out, the next one goes on with the same work, each once at most."""
+        tried: set[Agent] = set()
+        words, last = order, None
+        while True:
+            try:
+                agent = await self._next_link(run, tried)
+            except AccountError as exc:
+                if last is None or last.problem is None:  # they ran out in the turns before
+                    last = Message(author=first, role=role, round=number, status="failed",
+                                   problem=Problem(code=exc.code, message=exc.message))  # fmt: skip
+                    run.conversation.messages.append(last)
+                assert last.problem is not None
+                last.problem.hint = exc.hint
+                self._store.save(run.conversation)
+                self.publish(run, last)
+                return last
+            if last is not None and last.problem is not None:
+                last.problem.next = agent
+                self._store.save(run.conversation)
+                self.publish(run, last)
+                self._chain.moved(last.author, agent)
+                gone = GO_ON.format(name=AGENT_NAMES[last.author], why=last.problem.message)
+                words = f"{gone}\n\n{order}".strip()
+            message, problem = await ask(agent, words)
+            if message is None or problem is None or not self._chain.passes_on(problem):
+                return message
+            tried.add(agent)
+            self._chain.ran_out(agent, problem)
+            last = message
+
+    async def _turn(
+        self, run: Run, agent: Agent, role: Role | None, number: int | None, *, order: str,
+        task: Task | None, finish: Callable[[Message], None],
+    ) -> tuple[Message | None, AccountError | None]:  # fmt: skip
+        """One answer of one agent, and what was wrong with its account if that ended it."""
         await run.scope.going.wait()
         if run.scope.spent:
-            return None
-        others = [a for a in run.engines if a != agent] or [
+            return None, None
+        together = [] if run.to == INFINITY else [a for a in run.engines if a != agent]
+        others = together or [
             m.author for m in run.conversation.messages if m.author not in ("you", agent)
         ]
         other = next((a for a in AGENT_NAMES if a in others), None)
@@ -275,7 +358,7 @@ class Runs:
             author=agent, role=role, round=number, status="working", task=task and task.title
         )
         if task is not None:
-            task.message = message.id
+            task.message, task.agent = message.id, agent
             messages = run.conversation.messages
             self.tell_tasks(next(m for m in messages if any(t is task for t in m.tasks)))
         run.conversation.messages.append(message)
@@ -285,6 +368,7 @@ class Runs:
             max_steps=run.preferences.limits.steps or self._max_steps,
             run_tool=self._toolbox.call, book=self._book,
         )  # fmt: skip
+        problem: AccountError | None = None
         try:
             await self._until_done(run.engines[agent], brief, turn)
             message.status = "done"
@@ -296,6 +380,7 @@ class Runs:
             raise
         except ForgeError as exc:
             message.status = "failed"
+            problem = exc if isinstance(exc, AccountError) else None
             message.problem = Problem(
                 code=exc.code, message=exc.message, hint=exc.hint,
                 action=getattr(exc, "action", None), agent=agent,
@@ -316,7 +401,7 @@ class Runs:
                 self._book.journey.limit_over()  # not for a key: its limits are often per minute
             self._book.finished(agent, message, brief.model)
             self.publish(run, message)
-        return message if message.status == "done" else None
+        return message, problem
 
     @staticmethod
     async def _until_done(engine: Engine, brief: Brief, turn: Turn) -> None:

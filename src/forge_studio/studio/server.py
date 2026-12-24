@@ -65,11 +65,13 @@ from forge_studio.studio.attachments import OPENABLE
 from forge_studio.studio.cloud import CALLBACK_PATH as DISCORD_CALLBACK
 from forge_studio.studio.conversations import AGENT_NAMES, Agent, Conversation, FixReason
 from forge_studio.studio.door import DOOR_PATH
+from forge_studio.studio.enhance import Wish
 from forge_studio.studio.folders import places
+from forge_studio.studio.infinity import INFINITY
 from forge_studio.studio.market_routes import add_market
 from forge_studio.studio.painting import PaintInput
 from forge_studio.studio.preferences import Preferences
-from forge_studio.studio.runs import Mode, To, members
+from forge_studio.studio.runs import Mode, To
 from forge_studio.studio.skills import MAX_PACK_BYTES
 from forge_studio.studio.support import report
 from forge_studio.studio.toolbox import Decision
@@ -124,7 +126,7 @@ class FixBody(Body):
 
 class RetryBody(Body):
     message: str
-    agent: Agent
+    agent: To  # one agent, or infinity
 
 
 class PauseBody(Body):
@@ -175,9 +177,22 @@ class BlenderBody(Body):
     path: str | None = Field(None, max_length=4000)
 
 
+class AnswersBody(Body):
+    answers: list[Annotated[str, Field(max_length=4000)]] = Field(max_length=10)
+
+
+class Answered(Body):
+    question: str = Field(max_length=1000)
+    answer: str = Field(max_length=4000)
+
+
 class ImproveBody(Body):
     text: str = Field(min_length=1, max_length=20_000)
     agent: Agent
+    better: str = Field("", max_length=40_000)
+    answers: list[Answered] = Field(default_factory=list, max_length=20)
+    more: str = Field("", max_length=4000)
+    longer: bool = False
 
 
 class FolderBody(Body):
@@ -555,11 +570,20 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
         body = await read(request, DecisionBody)
         studio.toolbox.answer(request.path_params["id"], body.decision)
 
+    @route("/api/questions/{id}", "POST")
+    async def answer_questions(request: Request) -> None:
+        body = await read(request, AnswersBody)
+        studio.toolbox.answer_questions(request.path_params["id"], body.answers)
+
     @route("/api/improve", "POST")
     async def improve(request: Request) -> dict[str, Any]:
         body = await read(request, ImproveBody)
-        better = await studio.improve(body.agent, body.text)
-        return {"text": better.text, "changes": better.changes}
+        better = await studio.improve(body.agent, Wish(
+            body.text, body.better, [(a.question, a.answer) for a in body.answers],
+            body.more.strip(), body.longer,
+        ))  # fmt: skip
+        return {"text": better.text, "changes": better.changes,
+                "questions": [q.model_dump() for q in better.questions]}  # fmt: skip
 
     # folders: `which` is "vault" or "code"
 
@@ -719,10 +743,15 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
     @route("/api/thinking/{to}")
     async def thinking(request: Request) -> dict[str, Any]:
         to = str(request.path_params["to"])
-        if to not in AGENT_NAMES and to not in ("both", "team"):
+        if to not in AGENT_NAMES and to not in ("both", "team", INFINITY):
             raise NotFound("There is no such account.")
-        agents = members(to, studio.preferences.value)
-        return {"agents": await studio.thinking(agents)}
+        return {"agents": await studio.thinking(studio.who_answers(to))}
+
+    @route("/api/infinity/{agent}/wake", "POST")
+    async def wake(request: Request) -> None:
+        """Do not wait any longer for this service."""
+        studio.chain.wake(agent_of(request))
+        studio.tell_infinity()
 
     @route("/api/accounts/{agent}/models")
     async def models(request: Request) -> dict[str, Any]:

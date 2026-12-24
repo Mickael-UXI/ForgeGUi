@@ -61,6 +61,7 @@ The area **Moderation** appears for people with one of these roles:
 | Mute and ban members | yes | yes |
 | Mute and ban moderators | no | yes |
 | Give and take roles | no | yes |
+| Let people use [ForgeInfinity](studio.md#forgeinfinity) | no | yes |
 | Change the limits, end old versions of the app | no | yes |
 
 Nobody can mute or ban an administrator or themselves. The first administrator is made by hand

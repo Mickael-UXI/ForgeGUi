@@ -32,5 +32,8 @@ function pattern(text) {
   return from ? text.replace(from, to) : text;
 }
 
+/** What a provider said, closed like a sentence, so that another one can follow it. */
+export const closed = (text) => (/[.!?…:]$/.test(text.trimEnd()) ? text : `${text.trimEnd()}.`);
+
 export const number = (value, digits = 0) => new Intl.NumberFormat(language, { maximumFractionDigits: digits }).format(value);
 export const short = (value) => new Intl.NumberFormat(language, { notation: "compact", maximumFractionDigits: 1 }).format(value);

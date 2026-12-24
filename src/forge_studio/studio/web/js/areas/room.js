@@ -81,7 +81,7 @@ export class Area {
     const { run, preferences, accounts } = this.app.state;
     const { turns } = this;
     const live = run && run.conversation === this.id;
-    const all = live ? members(run.to, preferences) : [...new Set([...turns.map((m) => m.author), ...readyOnes(accounts)])];
+    const all = live ? members(run.to, this.app.state) : [...new Set([...turns.map((m) => m.author), ...readyOnes(accounts)])];
     const shown = all.length ? all : Object.keys(VENDORS);
     return shown.slice(0, 8).map((agent) => {
       const message = turns.filter((m) => m.author === agent).at(-1);

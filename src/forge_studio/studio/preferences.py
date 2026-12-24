@@ -74,6 +74,14 @@ class UltraPreferences(_Section):
     parallel: int = Field(2, ge=1, le=4)  # how many agents work at the same time
 
 
+class InfinityPreferences(_Section):
+    """The chain of :mod:`forge_studio.studio.infinity`: who comes after whom, and who may take
+    part. Without a choice those take part that cannot cost money."""
+
+    order: list[str] = Field(default_factory=list, max_length=60)
+    use: dict[str, bool] = Field(default_factory=dict)
+
+
 class JourneyPreferences(_Section):
     zone: str = Field("auto", max_length=60, pattern=r"^[A-Za-z0-9_+\-/]+$")  # as "Europe/Lisbon"
     minutes: int = Field(30, ge=5, le=600)  # the goal of a day
@@ -86,6 +94,7 @@ class Preferences(_Section):
     providers: dict[str, ProviderPreferences] = Field(default_factory=dict)
     team: TeamPreferences = Field(default_factory=TeamPreferences)
     ultra: UltraPreferences = Field(default_factory=UltraPreferences)
+    infinity: InfinityPreferences = Field(default_factory=InfinityPreferences)
     limits: LimitPreferences = Field(default_factory=LimitPreferences)
     look: LookPreferences = Field(default_factory=LookPreferences)
     journey: JourneyPreferences = Field(default_factory=JourneyPreferences)

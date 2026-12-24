@@ -114,6 +114,8 @@ def _entry(message: Message) -> str:
             lines.append(part.text.strip())
         elif isinstance(part, FilePart):
             lines.append(in_words(part))
+        elif isinstance(part, ActionPart) and part.answers:
+            lines.append(f"[asked the user, who answered:\n{part.interview}]")
         elif isinstance(part, ActionPart):
             lines.append(f"[tool {part.tool}: {part.state}. {part.summary}]")
     if message.status == "stopped":

@@ -17,8 +17,14 @@ from forge_studio.adapters_nonmcp.schemas import to_openai
 from forge_studio.errors import AccountError
 from forge_studio.logging_setup import get_logger
 from forge_studio.studio.accounts.reach import NO_CONNECTION
-from forge_studio.studio.engines.base import Brief, Thinking
-from forge_studio.studio.limits import windows_in
+from forge_studio.studio.engines.base import (
+    DECLINED,
+    UNFINISHED,
+    Brief,
+    Thinking,
+    declines,
+)
+from forge_studio.studio.limits import back_at, windows_in
 from forge_studio.studio.reasoning import PRICES, nearest, openai_levels
 from forge_studio.studio.turn import Image, ToolOutcome, Turn
 
@@ -156,9 +162,11 @@ class OpenAIEngine:
                         )
                     elif event.type == "response.incomplete":
                         details = event.response.incomplete_details
+                        reason = details.reason if details else None
                         raise AccountError(
-                            f"ChatGPT stopped early ({details.reason if details else 'unknown'}).",
+                            f"ChatGPT stopped early ({reason or 'unknown'}).",
                             hint="Ask it to continue, or ask for a smaller step.",
+                            code=DECLINED if declines(reason) else UNFINISHED,
                         )
                     elif event.type == "error":
                         raise _from_code(event.code or "", event.message, self._plan)
@@ -206,11 +214,13 @@ def _from_code(code: str, message: str, plan: bool) -> AccountError:
         )
     if code == OUT_OF_CREDIT:
         return AccountError(
-            "This OpenAI API key has no credit left.", hint="Add credit at platform.openai.com."
-        )
+            "This OpenAI API key has no credit left.", hint="Add credit at platform.openai.com.",
+            code="USAGE_LIMIT",
+        )  # fmt: skip
     log.warning("OpenAI answered with %s", code or "an unnamed error")
     who = "ChatGPT" if plan else "OpenAI"
-    return AccountError(f"{who} could not answer: {(message or code or 'unknown error')[:300]}")
+    return AccountError(f"{who} could not answer: {(message or code or 'unknown error')[:300]}",
+                        code=DECLINED if declines(code) else None)  # fmt: skip
 
 
 def explain(exc: openai.OpenAIError, plan: bool) -> AccountError:
@@ -228,4 +238,7 @@ def explain(exc: openai.OpenAIError, plan: bool) -> AccountError:
                                 action="connect")  # fmt: skip
         return AccountError("OpenAI did not accept this API key.", hint="Check or replace it.",
                             action="connect")  # fmt: skip
-    return _from_code(code, message, plan)
+    error = _from_code(code, message, plan)
+    if isinstance(exc, openai.RateLimitError):  # whatever it calls it, it is used up for now
+        error.code, error.back_at = "USAGE_LIMIT", back_at(exc.response.headers)
+    return error

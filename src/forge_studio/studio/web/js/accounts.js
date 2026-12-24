@@ -184,7 +184,7 @@ export class Accounts {
   listed(agent, at) {
     if (!this.models[at]) {
       this.models[at] = [];
-      get(`/api/accounts/${agent}/models`).then(({ models }) => { this.models[at] = models; }, (error) => { this.models[at].problem = error; }).then(() => this.redraw());
+      get(`/api/accounts/${agent}/models`).then(({ models }) => { this.models[at] = Object.assign(models, { none: !models.length }); }, (error) => { this.models[at].problem = error; }).then(() => this.redraw());
     }
     return this.models[at];
   }
@@ -237,15 +237,22 @@ export class Accounts {
       const listed = this.listed(id, `${id} ${chosen.address ?? ""} ${source ?? ""}`);
       if (listed.problem) {
         parts.push(h("p", { class: "bad" }, t(listed.problem.message), " ", listed.problem.hint && t(listed.problem.hint)),
-          h("button", { class: "button", onclick: () => { this.forget(id); this.redraw(); } }, t("Try again")));
+          h("button", { class: "button", onclick: () => { this.forget(id); this.redraw(); } }, t("Try again")), this.byHand(id, chosen, change));
       } else {
-        parts.push(this.pick(id, listed, chosen.model, t("Choose a model"), (model) => change({ model })));
+        parts.push(listed.none ? this.byHand(id, chosen, change) : this.pick(id, listed, chosen.model, t("Choose a model"), (model) => change({ model })));
         parts.push(h("label", { class: "field" }, h("span", {}, t("Tools it may see")),
           h("select", { onchange: (e) => change({ tools: e.target.value }) }, [["few", t("A few, for small models")], ["core", t("The usual ones")], ["all", t("Many, for strong models")]]
             .map(([value, name]) => h("option", { value, selected: (chosen.tools ?? "few") === value }, name)))));
       }
     }
     return parts;
+  }
+
+  /** For a server that does not say which models it has. */
+  byHand(id, chosen, change) {
+    const name = h("input", { type: "text", id: `model-${id}`, value: chosen.model ?? "", spellcheck: "false", autocomplete: "off" });
+    return h("form", { class: "inline-form", onsubmit: (e) => { e.preventDefault(); change({ model: name.value.trim() || null }); } },
+      h("label", { class: "field" }, h("span", {}, t("Name of the model, as their site writes it")), name), h("button", { class: "button" }, t("Use this model")));
   }
 
   forget(id) {

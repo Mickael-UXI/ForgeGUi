@@ -1,8 +1,9 @@
 """AI providers beside Claude and ChatGPT: free ones, paid ones and models on this computer.
 
 All of them speak OpenAI's Chat Completions format. The addresses and variable names were checked
-against litellm 1.114.2 in December 2026; no request was sent to a provider. The app never names
-a model by itself, because lists change every month: it asks the provider which ones exist.
+against litellm 1.115.0 in December 2026, those of OpenCode against its documentation as well; no
+request was sent to a provider. The app never names a model by itself, because lists change every
+month: it asks the provider which ones exist, and the user writes the name where it does not say.
 """
 
 from __future__ import annotations
@@ -47,6 +48,17 @@ _ALL = (
              "https://console.mistral.ai/api-keys"),
     Provider("deepseek", "DeepSeek", "https://api.deepseek.com/v1", "paid", "DEEPSEEK_API_KEY",
              "https://platform.deepseek.com/api_keys"),
+    Provider("opencode", "OpenCode Zen", "https://opencode.ai/zen/v1", "paid", "OPENCODE_API_KEY",
+             "https://opencode.ai/auth",
+             "Models chosen by OpenCode, paid by use. A few of them speak a format that does not work here."),
+    Provider("opencode_go", "OpenCode Go", "https://opencode.ai/zen/go/v1", "paid",
+             "OPENCODE_GO_API_KEY", "https://opencode.ai/auth",
+             "OpenCode's monthly plan. A few of its models speak a format that does not work here."),
+    Provider("zai", "Z.ai", "https://api.z.ai/api/paas/v4", "paid", "ZAI_API_KEY",
+             "https://z.ai/manage-apikey/apikey-list", "The GLM models."),
+    Provider("huggingface", "Hugging Face", "https://router.huggingface.co/v1", "paid", "HF_TOKEN",
+             "https://huggingface.co/settings/tokens",
+             "Open models of many hosts with one key. Every account has a small credit each month."),
     Provider("xai", "Grok", "https://api.x.ai/v1", "paid", "XAI_API_KEY", "https://console.x.ai"),
     Provider("moonshot", "Kimi", "https://api.moonshot.ai/v1", "paid", "MOONSHOT_API_KEY",
              "https://platform.moonshot.ai/console/api-keys"),

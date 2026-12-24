@@ -10,8 +10,8 @@ import anthropic
 from forge_studio.adapters_nonmcp.schemas import to_anthropic
 from forge_studio.errors import AccountError
 from forge_studio.studio.accounts.reach import NO_CONNECTION
-from forge_studio.studio.engines.base import Brief, Thinking
-from forge_studio.studio.limits import windows_in
+from forge_studio.studio.engines.base import DECLINED, UNFINISHED, Brief, Thinking
+from forge_studio.studio.limits import back_at, windows_in
 from forge_studio.studio.reasoning import PRICES, Levels, claude_levels, from_efforts, nearest
 from forge_studio.studio.turn import Image, ToolOutcome, Turn
 
@@ -137,12 +137,13 @@ class AnthropicEngine:
 
 def _check_end(answer: BetaMessage) -> None:
     if answer.stop_reason == "refusal":
-        raise AccountError("Claude declined this request.", hint="Say it differently.")
+        raise AccountError("Claude declined this request.", hint="Say it differently.",
+                           code=DECLINED)  # fmt: skip
     if answer.stop_reason not in ("end_turn", "stop_sequence"):
         raise AccountError(
             f"Claude stopped early ({answer.stop_reason}).",
-            hint="Ask it to continue, or ask for a smaller step.",
-        )
+            hint="Ask it to continue, or ask for a smaller step.", code=UNFINISHED,
+        )  # fmt: skip
 
 
 def _picture(image: Image) -> dict[str, Any]:
@@ -169,7 +170,8 @@ def _explain(exc: anthropic.AnthropicError) -> AccountError:
                             action="connect")  # fmt: skip
     if isinstance(exc, anthropic.RateLimitError):
         return AccountError("Your Anthropic account reached its rate limit.",
-                            hint="Wait a little and try again.", code="USAGE_LIMIT")  # fmt: skip
+                            hint="Wait a little and try again.", code="USAGE_LIMIT",
+                            back_at=back_at(exc.response.headers))  # fmt: skip
     if isinstance(exc, anthropic.APIStatusError):
         body = exc.body if isinstance(exc.body, dict) else {}
         error = body.get("error")

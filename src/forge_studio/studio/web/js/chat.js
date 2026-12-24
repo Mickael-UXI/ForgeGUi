@@ -4,8 +4,9 @@ import { billed, nameOf, readyOnes, tint } from "./agents.js";
 import { get, post } from "./api.js";
 import { byId, dialog, fill, h, icon, toast } from "./dom.js";
 import { tiles } from "./files.js";
-import { number, t } from "./i18n.js";
+import { closed, number, t } from "./i18n.js";
 import { markdown } from "./markdown.js";
+import { answered, questionCard } from "./questions.js";
 import { showReport } from "./report.js";
 import { portrait } from "./sprites.js";
 import { FixBar, reasonInWords, visible } from "./versions.js";
@@ -212,7 +213,7 @@ export class Chat {
       const files = tiles(this.app, this.id, message.parts.filter((p) => p.kind === "file"));
       return { el: h("article", { class: "message you", "aria-label": t("You") }, message.fix_of && h("b", { class: "wrong" }, icon("pen"), reasonInWords(message.reason)), words && h("span", {}, words), files), parts: [] };
     }
-    const parts = message.parts.map((part) => this.part(part));
+    const parts = message.parts.map((part) => this.part(part, message.author));
     const holder = h("div", { class: "parts" }, parts);
     const role = roleInWords(message);
     const who = [portrait(message.author), h("b", {}, nameOf(message.author)), role && h("span", { class: "dim" }, message.task ? `${role}: ${message.task}` : role)];
@@ -259,8 +260,9 @@ export class Chat {
   drawPart(message, index) {
     const view = this.views.get(message.id);
     if (!view) return;
-    const fresh = this.part(message.parts[index]);
+    const fresh = this.part(message.parts[index], message.author);
     const old = view.parts[index];
+    if (old === fresh) return; // a question that the user is about to answer
     if (old) {
       if (old.open && fresh.tagName === "DETAILS") fresh.open = true;
       const focus = old.contains(document.activeElement);
@@ -272,8 +274,9 @@ export class Chat {
     view.el.querySelector(".waiting-text")?.remove();
   }
 
-  part(part) {
+  part(part, author) {
     if (part.kind === "text") return h("div", { class: "part body" }, markdown(part.text));
+    if (part.questions?.length) return part.state === "waiting" ? questionCard(part, author) : answered(part, author);
     if (part.state === "waiting") return this.question(part);
     const mark = part.state === "running" ? h("span", { class: "spin" })
       : part.state === "done" ? icon("check") : h("span", { class: part.state }, icon("close"));
@@ -333,16 +336,20 @@ export class Chat {
 
   problem(message) {
     const { problem, author, role } = message;
+    if (problem.next) return h("p", { class: "handover" }, icon("infinity"), h("span", {}, closed(t(problem.message)), " ", t("{name} goes on.", { name: nameOf(problem.next) })));
+    const endless = this.messages.findLast((m) => m.author === "you")?.to === "infinity" && this.app.state.infinity.allowed;
     const buttons = [];
     const alone = !role && message === this.messages.at(-1); // the team's turns follow each other
-    if (alone && problem.action === "retry") buttons.push(h("button", { class: "button main", onclick: (e) => this.retry(message, author, e) }, t("Try again")));
+    if (alone && endless) buttons.push(h("button", { class: "button main", onclick: (e) => this.retry(message, "infinity", e) }, t("Try again")),
+      h("button", { class: "button", onclick: () => this.app.go("infinity") }, icon("infinity"), t("Open ForgeInfinity")));
+    else if (alone && problem.action === "retry") buttons.push(h("button", { class: "button main", onclick: (e) => this.retry(message, author, e) }, t("Try again")));
     if (problem.action === "manage_usage") {
       buttons.push(h("a", { class: "button main", href: "https://chatgpt.com/settings/usage", target: "_blank", rel: "noreferrer noopener" }, t("Manage usage")));
     }
     if (problem.action) buttons.push(h("button", { class: "button", onclick: () => this.app.openAccounts() }, t("Open accounts")));
     const { accounts } = this.app.state;
     // Another account is only ever offered: it can cost money, so the user decides.
-    const other = readyOnes(accounts).find((a) => a !== author && (accounts[a] ?? accounts.providers.find((p) => p.id === a)).reach?.ok !== false);
+    const other = !endless && readyOnes(accounts).find((a) => a !== author && (accounts[a] ?? accounts.providers.find((p) => p.id === a)).reach?.ok !== false);
     if (other) {
       const paid = billed(accounts, other);
       buttons.push(h("button", { class: "button", title: paid ? t("Billed by use, with your API key.") : undefined,

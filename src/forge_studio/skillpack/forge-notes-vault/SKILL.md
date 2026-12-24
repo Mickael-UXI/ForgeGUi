@@ -1,7 +1,7 @@
 ---
 name: forge-notes-vault
 description: "Works with the notes in the user's Obsidian vault: finds what they wrote, links ideas, writes design notes and plans. Use when someone says my notes, my vault, Obsidian, write this down, or asks for a game design document or a devlog. Do not use when no vault is open in Forge Studio, or for code files."
-license: MIT
+license: Part of Forge Studio, see its LICENSE
 metadata:
   version: "1.0.0"
   area: studio

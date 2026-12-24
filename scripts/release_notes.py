@@ -12,22 +12,20 @@ HEAD = """\
 rights and no Python. You also need [Blender](https://www.blender.org/download/) 4.2 or newer, which is free; the app asks
 where it is if it does not find it.
 
-**Em português:** [como instalar e usar](docs/pt/README.md).
-
 | File | For |
 |---|---|
 | `ForgeStudio-Setup-{v}.exe` | The installer: the app, a Start menu entry, an uninstaller |
 | `ForgeStudio-{v}-windows-x64.zip` | The same without installing. Unpack it and start `ForgeStudio.exe` |
 | `forge-{v}-windows-x64.exe` | Only the `forge` command in one file, for terminals and AI clients |
-| `*.whl`, `*.tar.gz` | The Python package |
 | `ForgeStudio-windows.cdx.json` | The list of everything inside the Windows files (CycloneDX) |
 
 **These files are not signed.** Windows may show "Windows protected your PC" for a program it does not know. Compare the file
-with `SHA256SUMS.txt`, or check that this repository built it: `gh attestation verify FILE --repo Mickael-UXI/ForgeGUi`.
-Then choose *More info* and *Run anyway*, if you want to go on.
+with `SHA256SUMS.txt`: `Get-FileHash .\\ForgeStudio-Setup-{v}.exe`. Then choose *More info* and *Run anyway*, if you want to go on.
 
-This is an early version. What was tested, and what was not, is in the
-[support matrix](https://github.com/Mickael-UXI/ForgeGUi/blob/v{v}/docs/SUPPORT_MATRIX.md).
+**Em português:** baixe `ForgeStudio-Setup-{v}.exe` e abra. Se o Windows mostrar um aviso, compare o arquivo com `SHA256SUMS.txt`
+e escolha *Mais informações* e *Executar assim mesmo*, se quiser continuar.
+
+This is an early version. Forge Studio is free to use and not open source.
 
 """
 
@@ -48,8 +46,9 @@ def changes(wanted: str) -> str:
     return found[1].strip()
 
 
-def for_the_page(text: str, wanted: str) -> str:
-    """A release page breaks each line where the file does, and knows no paths inside of the repository."""
+def for_the_page(text: str) -> str:
+    """A release page breaks each line where the file does. Links to files of this repository become
+    plain text: it is private."""
     lines: list[str] = []
     for line in text.splitlines():
         goes_on = line.strip() and not re.match(r"\s*([-*|#]|\d+\.\s|\*\*)", line)
@@ -57,8 +56,7 @@ def for_the_page(text: str, wanted: str) -> str:
             lines[-1] += " " + line.strip()
         else:
             lines.append(line)
-    there = f"https://github.com/Mickael-UXI/ForgeGUi/blob/v{wanted}/"
-    return re.sub(r"\]\((?!\w+:|#)", f"]({there}", "\n".join(lines))
+    return re.sub(r"\[([^\]]*)\]\((?!\w+:|#)[^)]*\)", r"\1", "\n".join(lines))
 
 
 def main() -> None:
@@ -66,7 +64,7 @@ def main() -> None:
     if "--version" in sys.argv:
         print(now)
     else:
-        print(for_the_page(HEAD.format(v=now) + changes(now), now))
+        print(for_the_page(HEAD.format(v=now) + changes(now)))
 
 
 if __name__ == "__main__":

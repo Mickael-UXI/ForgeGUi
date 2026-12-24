@@ -1,7 +1,7 @@
 ---
 name: forge-covers-and-trailers
 description: Makes the picture and the film that bring people into a game - Roblox icon and thumbnail, YouTube cover, banner, short trailer for Shorts, Reels and TikTok. Use when someone asks for a thumbnail, cover, icon of the game, banner, trailer, teaser, gameplay clip or a video with music and captions. Do not use for pictures that only check a model, or for icons inside a game's interface.
-license: MIT
+license: Part of Forge Studio, see its LICENSE
 metadata:
   version: "1.0.0"
   area: scenes

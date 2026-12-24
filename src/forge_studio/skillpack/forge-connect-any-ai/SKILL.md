@@ -1,7 +1,7 @@
 ---
 name: forge-connect-any-ai
 description: Connects Forge to another AI program and finds out why a connection fails. Use when someone wants Forge inside Claude Desktop, Claude Code, Codex, Gemini CLI, VS Code, Cursor or ChatGPT, mentions MCP, stdio, a gateway or a tunnel, or says that the tools do not show up. Do not use for the accounts inside Forge Studio or for modelling.
-license: MIT
+license: Part of Forge Studio, see its LICENSE
 metadata:
   version: "1.0.0"
   area: connect

@@ -1,7 +1,7 @@
 ---
 name: forge-reference-picture
 description: Builds a model, a map, a screen or an icon after a picture, by measuring the picture first and comparing a render with it until it fits. Use when the user attaches a picture or a drawing and says "like this", "make this in 3D" or "this style", or when a result is told to look different from the picture. Do not use without a picture, or to rebuild a protected figure, a logo or a real person.
-license: MIT
+license: Part of Forge Studio, see its LICENSE
 metadata:
   version: "1.0.0"
   area: craft

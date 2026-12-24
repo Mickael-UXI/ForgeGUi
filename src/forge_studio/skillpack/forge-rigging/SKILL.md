@@ -1,7 +1,7 @@
 ---
 name: forge-rigging
 description: Gives a figure a skeleton and proves that the mesh follows it. Use when someone asks to rig a character, add bones or joints, fix weights, or says that an arm does not move or the mesh tears. Do not use for things without joints such as doors and wheels; they move as whole objects. Do not use for facial rigs.
-license: MIT
+license: Part of Forge Studio, see its LICENSE
 metadata:
   version: "1.0.0"
   area: animation

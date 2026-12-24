@@ -62,6 +62,8 @@ are rejected by the SDK **before** our code runs and come back as a plain SDK er
 
 ## Decision 4: license
 
+> Replaced by [ADR 0010](0010-closed-source.md) on 2026-12-24.
+
 MIT. Permissive, compatible with Blender (GPL) because we talk to it only through its public
 Python API in a separate process and ship none of its code. No code, asset or branding from any
 proprietary product is copied; "ForgeGUI-style tooling" is only the product category.

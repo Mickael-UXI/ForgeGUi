@@ -14,8 +14,9 @@
 
 ## Install
 
+There is no download for macOS yet. With access to this private repository, in its folder:
+
 ```bash
-git clone https://github.com/Mickael-UXI/ForgeGUi.git && cd ForgeGUi
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e .
 forge-studio-mcp doctor

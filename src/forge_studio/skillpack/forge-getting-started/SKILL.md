@@ -1,7 +1,7 @@
 ---
 name: forge-getting-started
 description: First steps with Forge Studio. Use when someone starts a new project, asks what Forge can do, or asks for "a simple 3D model" with no engine, style or budget named, or when Forge tools answer that there is no project or no Blender. Do not use for a job that names a specific stage such as UV, rigging or an engine export; the skill for that stage fits better.
-license: MIT
+license: Part of Forge Studio, see its LICENSE
 metadata:
   version: "1.1.0"
   area: start

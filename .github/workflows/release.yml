@@ -1,13 +1,14 @@
 # Prepares a release as a DRAFT. A person looks at it and publishes it on GitHub; nothing here does.
 #
-# Start it by hand (Actions > release > Run workflow), or by pushing a tag vX.Y.Z. Started by hand no tag is
-# needed: GitHub creates it when the draft is published, and that second run stops at the first job.
+# This repository is private, so nobody can download from it. The files go to a public repository that
+# holds no source code. For that the secret DOWNLOADS_TOKEN has to exist (docs/release.md); without it
+# the draft is made here, where only the owner sees it.
+#
+# No Python package is built: a wheel and a source archive hold the source code.
 name: release
 
 on:
   workflow_dispatch:
-  push:
-    tags: ["v*"]
 
 permissions:
   contents: read
@@ -15,6 +16,9 @@ permissions:
 concurrency:
   group: release
   cancel-in-progress: false
+
+env:
+  DOWNLOADS: Mickael-UXI/ForgeStudio
 
 jobs:
   version:
@@ -28,16 +32,14 @@ jobs:
       - uses: actions/checkout@v4
       - id: read
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.DOWNLOADS_TOKEN || github.token }}
+          PLACE: ${{ secrets.DOWNLOADS_TOKEN && env.DOWNLOADS || github.repository }}
         run: |
           tag="v$(python3 scripts/release_notes.py --version)"
           python3 scripts/release_notes.py > /dev/null # fails when the changelog has no entry
-          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
-            echo "::error::The tag is $GITHUB_REF_NAME but the package says $tag"; exit 1
-          fi
-          found=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\") | .html_url")
+          found=$(gh api "repos/$PLACE/releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\") | .html_url")
           if [ -n "$found" ]; then
-            echo "A release or draft of $tag exists already and is left alone: $found"
+            echo "::notice::A release or draft of $tag exists already and is left alone: $found"
             echo "wanted=no" >> "$GITHUB_OUTPUT"
           else
             echo "wanted=yes" >> "$GITHUB_OUTPUT"
@@ -49,66 +51,33 @@ jobs:
     if: needs.version.outputs.wanted == 'yes'
     uses: ./.github/workflows/windows.yml
 
-  python:
-    needs: version
-    if: needs.version.outputs.wanted == 'yes'
+  draft:
+    needs: [version, windows]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: pip install build twine cyclonedx-bom
-      - run: python -m build
-      - run: twine check --strict dist/*
-      - run: cyclonedx-py requirements packaging/requirements-windows.txt --output-format JSON -o dist/ForgeStudio-windows.cdx.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: python
-          path: dist/
-          if-no-files-found: error
-
-  draft:
-    needs: [version, windows, python]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
-    steps:
-      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: windows
           path: files
-      - uses: actions/download-artifact@v4
-        with:
-          name: python
-          path: files
+      - name: the list of what is inside
+        run: |
+          pip install cyclonedx-bom
+          cyclonedx-py requirements packaging/requirements-windows.txt --output-format JSON -o files/ForgeStudio-windows.cdx.json
       - run: cd files && sha256sum -- * | tee ../SHA256SUMS.txt && mv ../SHA256SUMS.txt .
-      - uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: files/*
       - name: create the draft
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.DOWNLOADS_TOKEN || github.token }}
+          PLACE: ${{ secrets.DOWNLOADS_TOKEN && env.DOWNLOADS || github.repository }}
           TAG: ${{ needs.version.outputs.tag }}
         run: |
           python3 scripts/release_notes.py > notes.md
-          gh release create "$TAG" files/* --draft --target "$GITHUB_SHA" --title "Forge Studio ${TAG#v}" --notes-file notes.md
-
-  # Off until the project is registered on PyPI with trusted publishing and the variable is set.
-  pypi:
-    needs: python
-    if: vars.PUBLISH_TO_PYPI == 'true' && github.ref_type == 'tag'
-    runs-on: ubuntu-latest
-    environment: pypi
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: python
-          path: files
-      - run: mkdir dist && mv files/*.whl files/*.tar.gz dist/
-      - uses: pypa/gh-action-pypi-publish@release/v1
+          gh release create "$TAG" files/* --repo "$PLACE" --draft --title "Forge Studio ${TAG#v}" --notes-file notes.md
+          if [ "$PLACE" != "$DOWNLOADS" ]; then
+            echo "::warning::The draft is in this private repository, where nobody else can download it. See docs/release.md."
+          fi

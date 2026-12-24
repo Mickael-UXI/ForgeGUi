@@ -1,21 +1,54 @@
-MIT License
+FORGE STUDIO LICENCE
+Copyright (c) 2026 Mickael-UXI. All rights reserved.
 
-Copyright (c) 2026 Forge Studio MCP contributors
+(Em português mais abaixo.)
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Forge Studio is not open source. Its source code is private. These terms are about the program
+that you get as an installer, a zip file or a single executable ("the app").
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. You may install and use the app free of charge, at home and at work, on as many of your own
+   computers as you like.
+2. What you make with the app is yours: models, animations, sounds, pictures, videos, screens and
+   scripts. You may use, change, publish and sell it, in games too. The same goes for ready-made
+   parts that the app puts into your projects, such as Luau modules, animation clips and textures.
+   Fonts keep their own licence, which stands beside them.
+3. You may not sell, rent, share or publish the app or parts of it, offer a changed version of it,
+   or take its source code out of it, except where the law gives you that right. To share the app,
+   pass on the address of its official downloads.
+4. Parts by others keep their own licences, and these terms take away none of the rights that those
+   licences give you. THIRD_PARTY_NOTICES.md names the parts.
+5. The files that run inside Blender are under the MIT licence: the folder blender_runtime, whose
+   LICENSE file holds the text, and every script of a skill that imports "bpy".
+6. The app is provided "as is", without warranty of any kind. As far as the law allows, the author
+   is not liable for damage that comes from using it. AI services that you connect have their own
+   terms and prices, which are between you and them.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Copies of the source code that were published before 24 December 2026 under the MIT licence stay
+under that licence. It does not cover anything newer.
+
+
+LICENÇA DO FORGE STUDIO
+Copyright (c) 2026 Mickael-UXI. Todos os direitos reservados.
+
+O Forge Studio não é de código aberto. O código-fonte é privado. Estes termos valem para o programa
+que você recebe como instalador, arquivo zip ou executável único ("o app").
+
+1. Você pode instalar e usar o app de graça, em casa e no trabalho, em quantos computadores seus
+   quiser.
+2. O que você faz com o app é seu: modelos, animações, sons, imagens, vídeos, telas e scripts. Você
+   pode usar, mudar, publicar e vender, em jogos também. O mesmo vale para as partes prontas que o
+   app coloca nos seus projetos, como módulos Luau, animações e texturas. As fontes têm a licença
+   delas, que fica ao lado de cada uma.
+3. Você não pode vender, alugar, repassar ou publicar o app ou partes dele, oferecer uma versão
+   alterada, nem extrair o código-fonte dele, salvo quando a lei der esse direito. Para compartilhar
+   o app, passe o endereço dos downloads oficiais.
+4. As partes feitas por outros têm as próprias licenças, e estes termos não tiram nenhum direito que
+   elas dão a você. O arquivo THIRD_PARTY_NOTICES.md diz quais são.
+5. Os arquivos que rodam dentro do Blender estão sob a licença MIT: a pasta blender_runtime, com o
+   texto no arquivo LICENSE dela, e todo script de skill que importa "bpy".
+6. O app é fornecido "como está", sem garantia de nenhum tipo. Até onde a lei permite, o autor não
+   responde por danos causados pelo uso. Os serviços de IA que você conecta têm termos e preços
+   próprios, que são entre você e eles.
+
+As cópias do código-fonte publicadas sob a licença MIT antes de 24 de dezembro de 2026 continuam sob
+essa licença. Ela não vale para nada mais novo.

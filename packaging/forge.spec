@@ -3,7 +3,9 @@
 #   single  one portable `forge` file, which unpacks itself at every start
 # No UPX: compressed executables are often taken for malware.
 import os
+import re
 import sys
+from importlib.metadata import PackageNotFoundError, files
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
@@ -16,7 +18,26 @@ WINDOWS = sys.platform == "win32"
 SINGLE = os.environ.get("FORGE_SHAPE") == "single"
 ICON = str(ROOT / "packaging/windows/forge.ico") if WINDOWS else None
 
+
+def licences() -> list[tuple[str, str]]:
+    """The licence texts of the libraries that go into the program: each asks for that."""
+    pinned = (ROOT / "packaging/requirements-windows.txt").read_text(encoding="utf-8")
+    found = []
+    for name in re.findall(r"^([A-Za-z0-9_.-]+)==", pinned, re.M):
+        try:
+            inside = files(name) or []
+        except PackageNotFoundError:  # belongs to Windows, and this is another system
+            continue
+        found += [
+            (str(file.locate()), f"licences/{name}")
+            for file in inside
+            if ".dist-info" in str(file) and re.search(r"licen[cs]e|copying|notice", file.name, re.I)
+        ]
+    return found
+
+
 datas = [
+    *licences(),
     *collect_data_files("forge_studio", excludes=["**/__pycache__/**"]),
     # With its Python scripts, which collect_data_files leaves out.
     (str(ROOT / "src/forge_studio/skillpack"), "forge_studio/skillpack"),
@@ -44,11 +65,11 @@ def version_file(name: str, description: str) -> str | None:
         return None
     numbers = (*(int(n) for n in __version__.split(".")[:3]), 0)
     strings = {
-        "CompanyName": "Forge Studio MCP contributors",
+        "CompanyName": "Mickael-UXI",
         "FileDescription": description,
         "FileVersion": __version__,
         "InternalName": name,
-        "LegalCopyright": "MIT License",
+        "LegalCopyright": "Copyright (c) 2026 Mickael-UXI. All rights reserved.",
         "OriginalFilename": f"{name}.exe",
         "ProductName": "Forge Studio",
         "ProductVersion": __version__,

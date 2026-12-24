@@ -27,8 +27,9 @@ fail inside Blender. Blender older than 4.2 works but cannot export STL (the too
 
 ## 2. Install and check
 
+There is no download for Linux yet. With access to this private repository, in its folder:
+
 ```bash
-git clone https://github.com/Mickael-UXI/ForgeGUi.git && cd ForgeGUi
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e .
 forge-studio-mcp doctor

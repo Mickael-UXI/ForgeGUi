@@ -20,8 +20,10 @@ if TYPE_CHECKING:
     from forge_studio.studio.app import Studio
 
 log = get_logger("studio.support")
-LATEST = "https://api.github.com/repos/Mickael-UXI/ForgeGUi/releases/latest"
-PAGES = "https://github.com/Mickael-UXI/ForgeGUi/releases/"
+# The public place of the finished files. The source code lives elsewhere and is private.
+DOWNLOADS = "Mickael-UXI/ForgeStudio"
+LATEST = f"https://api.github.com/repos/{DOWNLOADS}/releases/latest"
+PAGES = f"https://github.com/{DOWNLOADS}/releases/"
 NEWEST = PAGES + "latest"
 LOG_LINES = 40
 LINE_LENGTH = 600

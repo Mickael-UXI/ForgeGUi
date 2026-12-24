@@ -1,7 +1,7 @@
 ---
 name: forge-roblox-export
 description: Prepares meshes for Roblox Studio within its published limits and writes the import steps. Use when someone mentions Roblox, Studio, MeshPart, studs, SurfaceAppearance, or wants a Roblox map, prop or character file. Do not use for Unity, Unreal or web, for Luau scripts, or to upload anything to an account.
-license: MIT
+license: Part of Forge Studio, see its LICENSE
 metadata:
   version: "1.1.0"
   area: export

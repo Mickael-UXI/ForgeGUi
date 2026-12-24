@@ -1,7 +1,7 @@
 ---
 name: forge-low-poly-style
 description: Gives models a consistent low-poly look with few triangles, flat faces and a small palette. Use when someone says low poly, stylised, simple, cartoon, faceted, cosy, or wants assets that match in a small or mobile game. Do not use for realistic assets or for reducing the triangles of a finished detailed model; the LOD skill does that.
-license: MIT
+license: Part of Forge Studio, see its LICENSE
 metadata:
   version: "1.1.0"
   area: models

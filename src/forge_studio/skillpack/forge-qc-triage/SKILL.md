@@ -1,7 +1,7 @@
 ---
 name: forge-qc-triage
 description: Reads a quality report, orders the findings and repairs them one by one until only accepted warnings are left. Use when someone asks "is this ready?", "what is wrong with my model?", when a validation shows errors or many warnings, or before a delivery. Do not use to build something new, or for faults of the program itself; troubleshooting fits those.
-license: MIT
+license: Part of Forge Studio, see its LICENSE
 metadata:
   version: "1.0.0"
   area: craft

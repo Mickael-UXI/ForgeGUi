@@ -1,7 +1,7 @@
 ---
 name: forge-creatures-and-blocks
 description: Makes creatures, bosses, guardians and pets that move, and maps of studded blocks, from ready ones or from described pieces with joints and ready motions. Use when someone wants a monster, dragon, boss, pet, mascot, voxel or brick animal, or trees, houses and floors in the look of toy bricks. Do not use for people, weapons or furniture, or for smooth low-poly maps.
-license: MIT
+license: Part of Forge Studio, see its LICENSE
 metadata:
   version: "1.1.0"
   area: models

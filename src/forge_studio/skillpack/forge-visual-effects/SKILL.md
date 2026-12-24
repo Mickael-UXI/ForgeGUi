@@ -1,7 +1,7 @@
 ---
 name: forge-visual-effects
 description: Makes animated effect sheets such as explosions, fire, smoke, magic and hits for particle systems. Use when someone asks for VFX, an effect, a flipbook, sparks, a muzzle flash or a portal. Do not use for sound, for light in a 3D scene, or for simulated fluids and real fire.
-license: MIT
+license: Part of Forge Studio, see its LICENSE
 metadata:
   version: "1.1.0"
   area: 2d

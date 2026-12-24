@@ -1,7 +1,7 @@
 ---
 name: forge-animation
 description: Makes figures and objects move with ready-made cycles or own keyframes, and checks loops and timing. Use when someone asks for walk, run, idle, attack, dance, a spinning coin, an opening door, or says that a movement slides, jumps or looks stiff. Do not use to build the skeleton, or for effects such as smoke and fire.
-license: MIT
+license: Part of Forge Studio, see its LICENSE
 metadata:
   version: "1.1.0"
   area: animation

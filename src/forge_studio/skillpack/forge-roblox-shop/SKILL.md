@@ -1,7 +1,7 @@
 ---
 name: forge-roblox-shop
 description: Sells game passes, products and random items for Robux in a Roblox game, so that everything paid for arrives exactly once and the rules of Roblox are kept. Use when someone wants a shop, a game pass, a developer product, a VIP, eggs or crates for Robux, or says "I paid and got nothing". Do not use for prices in the game's own coins, which belong to forge-game-economy, or to push children into buying.
-license: MIT
+license: Part of Forge Studio, see its LICENSE
 metadata:
   version: "1.0.0"
   area: game

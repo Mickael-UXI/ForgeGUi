@@ -5,7 +5,7 @@
 Windows 10 or 11, 64-bit.
 
 1. Blender 4.2 or newer is needed and free. The app can install it for you, or get it from [blender.org](https://www.blender.org/download/).
-2. Download `ForgeStudio-Setup-X.Y.Z.exe` from the [releases](https://github.com/Mickael-UXI/ForgeGUi/releases) and run it.
+2. Download `ForgeStudio-Setup-X.Y.Z.exe` from the [releases](https://github.com/Mickael-UXI/ForgeStudio/releases) and run it.
    It installs for your user only and needs no administrator rights.
 3. Open **Forge Studio** from the Start menu and connect an account ([how](../studio.md#connect-your-accounts)).
 
@@ -27,9 +27,9 @@ browser. Uninstalling removes the program and keeps your projects in `%LOCALAPPD
 
 ## From source (PowerShell)
 
+For those who have access to this private repository, in its folder:
+
 ```powershell
-git clone https://github.com/Mickael-UXI/ForgeGUi.git
-cd ForgeGUi
 py -3.13 -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -e .

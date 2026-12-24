@@ -1,7 +1,7 @@
 ---
 name: forge-pbr-materials
 description: Sets up believable materials with correct metal, roughness and colour values and the right colour space for each map. Use when someone asks for a material, texture set, metal, wood, glass, glow, or says that something looks like plastic, too dark or too shiny. Do not use for unwrapping or for baking from a detailed model.
-license: MIT
+license: Part of Forge Studio, see its LICENSE
 metadata:
   version: "1.0.0"
   area: surfaces

@@ -34,6 +34,8 @@ KEPT = ("SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "TEMP", "TMP", "USERPR
 SYSTEM_PATH = r"C:\Windows\System32;C:\Windows" if sys.platform == "win32" else "/usr/bin:/bin"
 FEWEST_TOOLS = 87
 SKILLS = Path(__file__).parents[1] / "src/forge_studio/skillpack"
+# The source code is private. Blender and the skills need theirs as text; the rest is compiled.
+OPEN = ("blender_runtime", "skillpack")
 PRIVATE = [
     re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----\s+[A-Za-z0-9+/]{40}"),
     re.compile(rb"sk-ant-api\d\d-[A-Za-z0-9_-]{20}"),
@@ -137,7 +139,11 @@ class Checks:
     def contents(self, folder: Path) -> None:
         found = [p for p in _files(folder) if any(r.search(p.read_bytes()) for r in PRIVATE)]
         self.check("no keys inside", not found, found or "")
+        source = [p for p in folder.rglob("*.py") if not set(OPEN) & set(p.parts)]
+        self.check("no source code of ours", not source, source[:3] or "")
         for pack in folder.rglob("forge_studio/skillpack"):  # the single file hides its contents
+            texts = {p.name for p in (pack.parents[1] / "licences").iterdir()}
+            self.check("licences of the libraries", {"numpy", "mcp"} <= texts, len(texts))
             missing = _names(SKILLS) - _names(pack)
             self.check(
                 "skills are whole", not missing, sorted(missing) or f"{len(_names(pack))} files"

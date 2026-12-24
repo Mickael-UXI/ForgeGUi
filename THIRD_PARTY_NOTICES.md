@@ -1,6 +1,6 @@
 # Third-party notices
 
-Forge Studio MCP is MIT licensed. These files in the package come from others and keep their own licence:
+Forge Studio has [its own licence](LICENSE) and is not open source. These files in it come from others and keep their own licence:
 
 | What | Where | Licence |
 |---|---|---|

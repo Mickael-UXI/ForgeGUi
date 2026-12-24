@@ -53,7 +53,7 @@ not appear in the server's output.
 
 ## The online part
 
-Only for apps that were built with [one](cloud.md). The app is open source and anybody can change it, so the server trusts none of it.
+Only for apps that were built with [one](cloud.md). Whoever has the app can change it, so the server trusts none of it.
 
 | Rule | Where | Test |
 |---|---|---|
@@ -85,7 +85,8 @@ as verified.
   secrets as the originals; they keep the original's permissions and are not deleted for you.
 - **What people publish is not reviewed by a person** unless somebody reports it. The check finds keys, programs and wrong file
   types, not bad code or a skill with bad intentions.
-- A banned person can build the app without its lock. The server still refuses the account.
+- A program can be changed by whoever has it, so a banned person could take the lock out of the app. The server still refuses the
+  account.
 - `pip-audit` runs with every change and only informs. On 2026-12-23 it names
   [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) in Pillow 13.0.0, for which there is no fixed version yet. It
   is in the module `ImageMath`, which this project neither uses nor loads.

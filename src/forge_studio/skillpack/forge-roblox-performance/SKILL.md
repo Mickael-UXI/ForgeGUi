@@ -1,7 +1,7 @@
 ---
 name: forge-roblox-performance
 description: Finds what makes a Roblox game slow and repairs that first, with budgets for models from Forge, a script that counts a place, and the order in which to look. Use when someone says lag, low FPS, slow on the phone, heavy map, long loading or a server that gets slower, or before a map with many copies is built. Do not use for slow renders in Blender, for Unity or Unreal, or when only the number of triangles of one asset is asked.
-license: MIT
+license: Part of Forge Studio, see its LICENSE
 metadata:
   version: "1.0.0"
   area: game

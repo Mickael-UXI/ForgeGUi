@@ -1,7 +1,7 @@
 ---
 name: forge-uv-and-texel-density
 description: Unwraps meshes, measures the result and brings all parts to the same texture sharpness. Use when someone mentions UVs, unwrapping, seams, blurry or stretched textures, texel density, or when a check reports a uv rule. Do not use to choose colours or materials, or for models that only have plain colours and will never carry a texture.
-license: MIT
+license: Part of Forge Studio, see its LICENSE
 metadata:
   version: "1.0.0"
   area: surfaces

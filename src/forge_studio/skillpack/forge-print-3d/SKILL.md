@@ -1,7 +1,7 @@
 ---
 name: forge-print-3d
 description: "Prepares a model for a 3D printer: closed, thick enough, the right size, flat on the bed. Use when someone wants to print something, mentions STL, PLA, resin, a slicer, wall thickness or watertight. Do not use for game assets or renders; textures and colours do not matter here."
-license: MIT
+license: Part of Forge Studio, see its LICENSE
 metadata:
   version: "1.0.0"
   area: export

@@ -75,7 +75,7 @@ Discord gives Supabase the name, the picture and the e-mail address. The app nev
 - **Banned**: the app locks within ten minutes, or at the next start.
 - **Joining the server fails**: the app opens all the same and tells you why in the menu of your picture.
 
-The lock is in the app, and whoever has a program can change it: somebody can make one without the lock. What counts is guarded on the server,
+The lock is in the app, and the app is open source: somebody can build one without it. What counts is guarded on the server,
 where the rules of the database refuse a banned account.
 
 ## Tested, and not

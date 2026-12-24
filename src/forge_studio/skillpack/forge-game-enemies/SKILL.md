@@ -1,7 +1,7 @@
 ---
 name: forge-game-enemies
 description: Makes enemies for a Roblox game from the model to the behaviour, so that they see, chase, warn, strike, rest and go home, are fair to fight and cheap to run. Use when someone wants an enemy, a monster, a mob, a boss or an NPC that attacks, or when enemies get stuck, hit without warning, glide or make the server slow. Do not use for villagers that only talk, for the player's own weapons, or for pets that follow.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.0.0"
   area: game

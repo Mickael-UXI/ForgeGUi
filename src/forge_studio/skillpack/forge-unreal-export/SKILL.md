@@ -1,7 +1,7 @@
 ---
 name: forge-unreal-export
 description: Prepares files for Unreal Engine with collision names, normal maps in its dialect and the usual prefixes, and writes the import steps. Use when someone mentions Unreal, UE5, Nanite, a static mesh, UCX collision or sockets. Do not use for Unity, Roblox or Godot, or to make Blueprints.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.0.0"
   area: export

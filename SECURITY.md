@@ -2,12 +2,12 @@
 
 ## Reporting a vulnerability
 
-Please **do not open a public issue** for a security problem. Use the private vulnerability reporting of the
-[downloads page](https://github.com/Mickael-UXI/ForgeStudio/security) (Security tab, "Report a vulnerability"). Include the version
+Please **do not open a public issue** for a security problem. Use GitHub's private vulnerability
+reporting for this repository (Security tab, "Report a vulnerability"). Include the version
 (`forge-studio-mcp --version`), the platform, the steps to reproduce and the impact you expect.
 
-You can expect an acknowledgement within a few days and a fix or mitigation plan after triage. The
-program carries no warranty (see `LICENSE`).
+You can expect an acknowledgement within a few days and a fix or mitigation plan after triage. This
+is a volunteer project and carries no warranty (see `LICENSE`).
 
 ## Scope
 
@@ -20,7 +20,7 @@ and attacks that need an attacker who already has your user account or the HTTP 
 
 ## Supported versions
 
-Only the latest release receives fixes while the project is in alpha.
+Only the latest release on the default branch receives fixes while the project is in alpha.
 
 ## What the project already does and does not do
 

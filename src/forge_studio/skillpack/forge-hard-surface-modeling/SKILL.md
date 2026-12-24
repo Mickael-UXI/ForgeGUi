@@ -1,7 +1,7 @@
 ---
 name: forge-hard-surface-modeling
 description: Builds machines, weapons, furniture, crates and other things with flat faces and clean edges. Use when the request names something manufactured, asks for bevels, panels, holes, screws, sci-fi or industrial parts, or when a boolean left a bad mesh. Do not use for bodies, animals, plants or cloth.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.1.0"
   area: models

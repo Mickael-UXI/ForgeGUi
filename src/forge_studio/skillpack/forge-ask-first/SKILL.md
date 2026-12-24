@@ -1,7 +1,7 @@
 ---
 name: forge-ask-first
 description: Asks the user a few good questions, shows a plan and has it confirmed before anything is built, and asks again when the first result is there. Works even when the request looks complete. Use when the user switched on "Ask first", says "ask me", "let us plan it" or "is this good?", or when a wish leaves open what decides the result. Do not use for a small change with one obvious meaning, or when the user said to just build it.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.0.0"
   area: craft

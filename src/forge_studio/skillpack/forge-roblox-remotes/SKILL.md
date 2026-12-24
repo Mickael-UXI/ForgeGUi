@@ -1,7 +1,7 @@
 ---
 name: forge-roblox-remotes
 description: Builds the door between client and server in a Roblox game, so that a cheater can ask for anything and gets only what is allowed. Use when a RemoteEvent or RemoteFunction is written or read, when someone says exploit, hacker, cheat, "they give themselves money" or "is my game safe", or when a hit, purchase, trade or teleport is decided. Do not use for BindableEvents between scripts of the same side, or to help anybody cheat in a game.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.0.0"
   area: game

@@ -1,7 +1,7 @@
 ---
 name: forge-game-economy
 description: Balances the money of a game, with prices that grow, production, time away, odds of random items and a simulation of many hours in a moment. Use when someone asks what things should cost, says it is too easy, too slow or boring after an hour, wants eggs, crates, luck or pity, or fears inflation. Do not use for selling with real money, which belongs to forge-roblox-shop, or for the damage of weapons alone.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.0.0"
   area: game

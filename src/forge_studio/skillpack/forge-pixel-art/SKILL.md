@@ -1,7 +1,7 @@
 ---
 name: forge-pixel-art
 description: Draws pixel-art icons, items and small animated figures as sprite sheets. Use when someone asks for a sprite, pixel art, an icon, a tile, a 2D character or an animation in frames. Do not use for photos, large illustrations, logos of others, or renders of 3D models.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.0.0"
   area: 2d

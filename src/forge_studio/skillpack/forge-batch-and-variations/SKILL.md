@@ -1,7 +1,7 @@
 ---
 name: forge-batch-and-variations
 description: Makes sets of related assets that differ in a controlled way, names them, checks each and exports each. Use when someone asks for several versions, "ten different rocks", variations, a set, or many files at once. Do not use for one asset, or for spreading copies over a landscape; the environment skill does that.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.0.0"
   area: craft

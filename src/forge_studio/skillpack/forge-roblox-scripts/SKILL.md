@@ -1,7 +1,7 @@
 ---
 name: forge-roblox-scripts
 description: Sets up and writes the Luau code of a Roblox game, with a folder structure for Rojo, one start script on each side, strict types, numbers and words in one place, and connections that end. Use when someone starts a Roblox project, asks where a script belongs, wants existing code tidied, or has an error such as "attempt to index nil", "infinite yield possible" or a server that gets slower by the hour. Do not use for remotes, saving or selling alone, which have skills of their own, or for other engines.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.0.0"
   area: game

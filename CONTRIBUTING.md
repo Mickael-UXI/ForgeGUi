@@ -1,13 +1,12 @@
-# Working on Forge Studio
+# Contributing
 
-The source code is private ([why, and what stays open](docs/decisions/0010-closed-source.md)); do not pass it on. The two rules that matter most: **never claim something works unless you ran
+Thanks for helping. The two rules that matter most: **never claim something works unless you ran
 it**, and **security comes before features**.
 
 ## Setup
 
-In the folder of the repository:
-
 ```bash
+git clone https://github.com/Mickael-UXI/ForgeGUi.git && cd ForgeGUi
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,bpy]"      # drop ,bpy if you have a Blender 4.2+ executable instead
 pre-commit install               # optional: runs ruff, mypy and the docs check before each commit
@@ -53,4 +52,4 @@ not verify.
 
 ## Security issues
 
-Never in a public issue; see [`SECURITY.md`](SECURITY.md).
+Do not open a public issue; see [`SECURITY.md`](SECURITY.md).

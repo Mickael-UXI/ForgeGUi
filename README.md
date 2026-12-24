@@ -5,7 +5,7 @@ videos. Connect Claude, ChatGPT or another provider, say what you want, and watc
 
 ![Forge Studio: a village in the 3D view, and beside it the conversation in which two agents built and reviewed it](docs/images/studio.jpg)
 
-The same 87 tools are also a [Model Context Protocol](https://modelcontextprotocol.io) server, so Claude Code,
+The same 87 tools are also an open-source [Model Context Protocol](https://modelcontextprotocol.io) server, so Claude Code,
 Gemini CLI and other AI programs can use them without the app. The tools drive a real headless Blender and report what they
 measured: triangle counts, quality findings, file hashes, a re-import check of every GLB, glTF, FBX, OBJ and STL.
 
@@ -38,12 +38,11 @@ computer, not with an AI model; only **Draw with AI** in the covers area asks Op
 
 ## Install
 
-**To use the app on Windows,** get the installer from the [downloads](https://github.com/Mickael-UXI/ForgeStudio/releases/latest).
-
-**From this repository,** which is private: you need Python 3.11 or newer and [Blender](https://www.blender.org/download/) 4.2 or
-newer, which is free. In its folder:
+You need Python 3.11 or newer and [Blender](https://www.blender.org/download/) 4.2 or newer, which is free.
 
 ```bash
+git clone https://github.com/Mickael-UXI/ForgeGUi.git
+cd ForgeGUi
 python -m venv .venv && source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[studio]"
 forge studio
@@ -61,7 +60,8 @@ when something does not connect. Notes for each system: [Windows](docs/installat
 [macOS](docs/installation/macos.md), [Linux](docs/installation/linux.md). For an app of your own community, with a sign-in through
 Discord: [the online part](docs/cloud.md).
 
-The installer and a portable version for Windows are built and tried on every change ([how a release is made](docs/release.md)).
+On Windows you need none of this: the [releases](https://github.com/Mickael-UXI/ForgeGUi/releases/latest) have an installer and a
+portable version ([how a release is made](docs/release.md)).
 
 ## What is verified
 
@@ -147,9 +147,7 @@ Blender-backed tests run once per launcher found on the machine (binary and/or `
 with a reason, when none exists. See [`CONTRIBUTING.md`](CONTRIBUTING.md) and
 [`docs/writing-a-tool.md`](docs/writing-a-tool.md).
 
-## Licence
+## License
 
-Not open source: free to use, all rights reserved, see [`LICENSE`](LICENSE). What people make with it is theirs. The files that run
-inside Blender (`blender_runtime/` and the scripts of skills that import `bpy`) stay under the MIT licence, because Blender is GPL and
-asks for that; the rest talks to them over a local connection, from a separate process ([why](docs/decisions/0010-closed-source.md)).
-Parts by others: [notices](THIRD_PARTY_NOTICES.md).
+MIT, see [`LICENSE`](LICENSE). Blender is GPL and is only driven through its public Python API in a
+separate process. This project copies no code, assets or branding from any proprietary product.

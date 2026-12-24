@@ -65,11 +65,11 @@ def version_file(name: str, description: str) -> str | None:
         return None
     numbers = (*(int(n) for n in __version__.split(".")[:3]), 0)
     strings = {
-        "CompanyName": "Mickael-UXI",
+        "CompanyName": "Forge Studio MCP contributors",
         "FileDescription": description,
         "FileVersion": __version__,
         "InternalName": name,
-        "LegalCopyright": "Copyright (c) 2026 Mickael-UXI. All rights reserved.",
+        "LegalCopyright": "MIT License",
         "OriginalFilename": f"{name}.exe",
         "ProductName": "Forge Studio",
         "ProductVersion": __version__,

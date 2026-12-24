@@ -1,7 +1,7 @@
 ---
 name: forge-lighting-and-rendering
 description: Takes pictures of models and scenes that show what matters, from quick checks to a transparent icon or shop picture. Use when someone wants a render, preview, thumbnail, icon, turnaround or a nicer picture, or when a render is black, grainy or slow. Do not use to change the model or its materials.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.1.0"
   area: scenes

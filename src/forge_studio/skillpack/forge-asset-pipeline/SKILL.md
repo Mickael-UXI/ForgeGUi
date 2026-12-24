@@ -1,7 +1,7 @@
 ---
 name: forge-asset-pipeline
 description: Takes one asset from the request to a checked file for a game, stage by stage with a way back. Use when someone asks for a game-ready, finished or production asset, says "from start to finish", or wants a model exported for use and not only a look. Do not use for a sketch or placeholder, for sounds and sprites, or when only one stage such as UV or export is asked for.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.1.0"
   area: craft

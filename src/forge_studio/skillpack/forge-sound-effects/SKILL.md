@@ -1,7 +1,7 @@
 ---
 name: forge-sound-effects
 description: "Makes short sound effects for games and apps from numbers: coins, jumps, hits, lasers, doors, rain. Use when someone asks for a sound, SFX, a click, a pickup noise, or says that a sound is too sharp, too long or too dull. Do not use for music, for voices, or for recordings of real things."
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.1.0"
   area: sound

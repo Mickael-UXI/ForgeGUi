@@ -25,7 +25,7 @@ Blender 4.0.2 (distribution binary) and `bpy` 5.3.1 (PyPI module); mcp 2.3.0.
 | macOS with a real Blender | Implemented, unverified | no machine or CI job with Blender for it |
 | Docker image / compose | Implemented, unverified | `Dockerfile`, `docker-compose.yml`: **never built** (no Docker daemon available). The compose server settings were checked against the real config loader |
 | Built wheel installs and runs outside the repo | Verified | wheel built with `python -m build`, installed into a clean 3.12 venv, `doctor` and `scripts/smoke_test.py --mode binary` passed from a different directory |
-| GitHub Actions workflows | `ci.yml`, `windows.yml` and the earlier `release.yml` verified; the release into the public repository not | [CI run](https://github.com/Mickael-UXI/ForgeGUi/actions/runs/50910232653) of commit `a1559bf`: all 16 jobs succeeded |
+| GitHub Actions workflows | `ci.yml` verified; others not | [CI run](https://github.com/Mickael-UXI/ForgeGUi/actions/runs/50910232653) of commit `a1559bf`: all 16 jobs succeeded |
 | Test suite without any Blender (CI's no-Blender job) | Verified | `pytest -m "not blender"` on Python 3.12 with `blender` off `PATH` and no `bpy`: 479 passed, 5 skipped (the modules that need `bpy` skip themselves) |
 | `pre-commit` hooks | Verified | `pre-commit run --all-files` (ruff, ruff format, mypy --strict, docs check) |
 

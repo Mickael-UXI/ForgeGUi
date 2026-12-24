@@ -1,7 +1,7 @@
 ---
 name: forge-baking-high-to-low
 description: Moves the detail of a dense or procedural model into textures for a light one. Use when someone wants a normal map from a high-poly model, ambient occlusion, a procedural material turned into image files, or asks why a bake shows black spots or waves. Do not use when plain colours are enough, or for lighting baked into a whole scene.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.0.0"
   area: surfaces

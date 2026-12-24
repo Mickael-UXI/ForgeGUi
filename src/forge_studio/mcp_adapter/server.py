@@ -82,7 +82,7 @@ def build_server(
     server: MCPServer[AppContext] = MCPServer(
         SERVER_NAME,
         title="Forge Studio MCP",
-        description="3D creation toolkit for AI assistants, backed by headless Blender.",
+        description="Open-source 3D creation toolkit for AI assistants, backed by headless Blender.",
         instructions=instructions,
         version=__version__,
         tools=[build_tool(definition) for definition in listed],

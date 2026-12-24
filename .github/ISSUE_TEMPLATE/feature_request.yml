@@ -1,0 +1,20 @@
+name: Feature request
+description: Propose a tool or capability
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want Claude to be able to do, and why?
+    validations:
+      required: true
+  - type: textarea
+    id: shape
+    attributes:
+      label: Proposed tool(s) and inputs
+      description: Name (forge_<verb>_<noun>), parameters with limits, and what it returns.
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Engine
+      options: [procedural (deterministic Blender), ai (external provider), none (bookkeeping)]

@@ -1,7 +1,7 @@
 ---
 name: forge-code-beside-assets
 description: Reads and changes files in the code folder that is open in Forge Studio, so that scripts and assets fit together. Use when someone wants a script for something made here, asks to load a model, play a clip or a sheet in code, or says look at my code. Do not use when no folder is open, or to run programs.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.1.0"
   area: studio

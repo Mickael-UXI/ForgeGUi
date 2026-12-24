@@ -1,7 +1,7 @@
 ---
 name: forge-scenes-and-maps
 description: Turns a paragraph into a landscape or level with ground, plants, buildings, a path and a point to look at. Use when someone asks for a map, island, village, forest, level, diorama, or wants many things spread over a surface. Do not use for a single prop, for the inside of a building made of grid pieces, or only to set up a render.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.1.0"
   area: scenes

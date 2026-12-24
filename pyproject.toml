@@ -5,15 +5,14 @@ build-backend = "hatchling.build"
 [project]
 name = "forge-studio-mcp"
 dynamic = ["version"]
-description = "Lets AI assistants create, inspect, render and export 3D assets with Blender: a desktop app and an MCP server."
+description = "Open-source MCP server that lets AI assistants create, inspect, render and export 3D assets with Blender."
 readme = "README.md"
 requires-python = ">=3.11"
-license = "LicenseRef-Forge-Studio AND MIT"  # MIT: what runs inside Blender
-license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "blender_runtime/LICENSE"]
-authors = [{ name = "Mickael-UXI" }]
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+authors = [{ name = "Forge Studio MCP contributors" }]
 keywords = ["mcp", "model-context-protocol", "blender", "3d", "claude", "game-assets"]
 classifiers = [
-  "Private :: Do Not Upload",  # PyPI refuses a package that says so
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",
   "Programming Language :: Python :: 3",
@@ -83,8 +82,8 @@ forge = "forge_studio.cli.entry:main"
 forgegui = "forge_studio.cli.entry:main"
 
 [project.urls]
-Homepage = "https://github.com/Mickael-UXI/ForgeStudio"
-Issues = "https://github.com/Mickael-UXI/ForgeStudio/issues"
+Homepage = "https://github.com/Mickael-UXI/ForgeGUi"
+Issues = "https://github.com/Mickael-UXI/ForgeGUi/issues"
 
 [tool.hatch.version]
 path = "src/forge_studio/__init__.py"

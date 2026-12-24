@@ -1,7 +1,7 @@
 ---
 name: forge-build-from-parts
 description: Builds a finished stylised model in one call out of shaped parts, with bevels, colours and mirrored sides, and reads the findings. Use when someone wants a weapon, furniture, vehicle, machine, egg, trophy, toy or building that is not a ready-made prop, or says that a model looks like stacked cubes. Do not use for people and animals, or for one body that needs cuts.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.0.0"
   area: models

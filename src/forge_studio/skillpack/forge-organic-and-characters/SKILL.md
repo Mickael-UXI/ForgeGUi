@@ -1,7 +1,7 @@
 ---
 name: forge-organic-and-characters
 description: Makes people, animals and soft, rounded forms with believable proportions and a mesh that can bend. Use when someone asks for a character, a hero, an NPC, a creature, an animal, or an organic shape such as a plush toy. Do not use for clothes design, faces with expressions, likenesses of real people, or for things with hard edges.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.1.0"
   area: models

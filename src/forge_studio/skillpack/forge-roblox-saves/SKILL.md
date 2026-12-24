@@ -1,7 +1,7 @@
 ---
 name: forge-roblox-saves
 description: Saves the progress of players of a Roblox game so that nothing is lost, doubled or overwritten with nothing. Use when a game needs DataStore, ProfileStore-like session locks, autosave, codes or daily rewards, when the form of saved data changes, or when someone says "I lost my progress", "it reset" or "items are duplicated". Do not use for leaderboards of a single round, for settings that may be lost, or for saving Forge's own project files.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.0.0"
   area: game

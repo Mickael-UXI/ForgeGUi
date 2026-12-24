@@ -1,7 +1,7 @@
 ---
 name: forge-game-music
 description: Makes short looping background tunes with a mood, key and tempo. Use when someone asks for music, a soundtrack, a theme, a battle loop or a menu tune. Do not use for single effects, for songs with a voice, or to imitate a certain song or artist.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.1.0"
   area: sound

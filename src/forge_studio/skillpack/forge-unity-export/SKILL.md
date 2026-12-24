@@ -1,7 +1,7 @@
 ---
 name: forge-unity-export
 description: Prepares files for Unity with the right scale, level names, maps and skeleton, and writes the import steps. Use when someone mentions Unity, URP, HDRP, a prefab, LOD Group, mask map or Humanoid. Do not use for Roblox, Unreal or Godot, or to write C# scripts.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.0.0"
   area: export

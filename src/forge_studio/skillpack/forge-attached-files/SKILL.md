@@ -1,7 +1,7 @@
 ---
 name: forge-attached-files
 description: Works with files that the user hands over, such as a 3D model to repair or convert, a Roblox file to explain, a reference picture, a video or a sound. Use when a message has an attachment, names a path to a glb, fbx, obj, stl or blend file, or says "this file", "this model" or "like in the picture". Do not use for files that Forge made itself in this project, or to search the user's disk.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.0.0"
   area: craft

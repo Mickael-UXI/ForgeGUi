@@ -9,7 +9,7 @@ None of these appear in the MCP tool list until they work and are tested.
 | 3D models made by AI | Through the user's own account, with the cost shown and confirmed before each call, strict checks of what comes back, and always labelled `Engine: AI`. Pictures work this way already ([Forge Studio](studio.md)) |
 | Attached files | Reading what a PDF says; today the agents get its name and size only. Transcribing speech; sounds are only measured |
 | Marketplace | Payments, if the owner of the project wants them. Today everything is free and the app moves no money ([marketplace](market.md)) |
-| Release | A signed installer (without a certificate Windows warns about an unknown publisher), a page for the documentation, an update that installs itself (today the app only says that there is one) |
+| Release | A signed installer (without a certificate Windows warns about an unknown publisher), PyPI, a page for the documentation, an update that installs itself (today the app only says that there is one) |
 
 The multi-AI hub extension has its own list ([findings](hub-phase0-findings.md), ADRs 0005-0007). The `forge` command, the
 client adapters, the gateway and the tool profiles exist; still to come:

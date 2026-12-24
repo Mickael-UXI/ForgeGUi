@@ -1,7 +1,7 @@
 ---
 name: forge-game-interfaces
 description: Designs the screens of a game - menu, HUD, shop, inventory, settings, quests, reward - in one style, checks them for touch and reading, and gives sprites and code. Use when someone asks for a GUI, UI, HUD, menu, button, window or icon set, or says that a screen is ugly, crowded or hard to use. Do not use for web pages of a company or for the look of Forge itself.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.0.0"
   area: 2d

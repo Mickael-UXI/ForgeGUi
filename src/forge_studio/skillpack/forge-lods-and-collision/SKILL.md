@@ -1,7 +1,7 @@
 ---
 name: forge-lods-and-collision
 description: Makes lower-detail versions and simple collision shapes for a finished model. Use when someone asks for LODs, a cheaper version, fewer triangles, better frame rate, hitboxes, colliders or collision meshes. Do not use to give a model a low-poly look, or before the model itself is finished.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.0.0"
   area: models

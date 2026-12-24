@@ -14,13 +14,14 @@ Este guia tem o essencial. O [guia completo](../studio.md) e os outros documento
 
 ## Instalar
 
-**Para usar:** baixe o instalador em [Downloads](https://github.com/Mickael-UXI/ForgeStudio/releases/latest). Ele não pede Python nem
-direitos de administrador.
+**No Windows,** baixe `ForgeStudio-Setup-X.Y.Z.exe` na [versão mais nova](https://github.com/Mickael-UXI/ForgeGUi/releases/latest) e
+abra. Ele não pede Python nem direitos de administrador. O arquivo não é assinado, então o Windows pode mostrar um aviso.
 
-**A partir do código,** que é privado, para quem tem acesso a este repositório. Você precisa do Python 3.11 ou mais novo. Na pasta do
-projeto:
+**A partir do código,** você precisa do Python 3.11 ou mais novo.
 
 ```bash
+git clone https://github.com/Mickael-UXI/ForgeGUi.git
+cd ForgeGUi
 python -m venv .venv
 ```
 
@@ -145,7 +146,7 @@ O servidor aplica a decisão na hora. O app da pessoa fica sabendo quando abre d
 
 Em **Moderação, Limites, Versões antigas** o administrador diz qual é a versão mais antiga que ainda funciona. No começo, todas funcionam.
 
-1. Publique a versão nova na página de downloads, instale no seu computador e veja se está tudo certo.
+1. Publique a versão nova no GitHub, instale no seu computador e veja se está tudo certo.
 2. Clique em **Só a mais nova**, ou escreva uma versão, como `0.2.0`, e clique em **Exigir esta versão**.
 3. Quem está com um app mais antigo aberto recebe um aviso e termina o que está fazendo. Na próxima vez que abrir, aparece só uma tela que
    pede a atualização, com o botão para baixar. Projetos, conversas e configurações continuam no computador.
@@ -154,7 +155,7 @@ O app olha isso quando abre e a cada dez minutos, e guarda a resposta: ficar sem
 uma versão mais nova que a sua nem uma que ainda não foi publicada, para ninguém ficar de fora por engano. **Deixar todas funcionarem**
 desfaz.
 
-O que isto não faz: parar uma versão feita sem login, o `forge serve`, ou uma cópia que alguém alterou.
+O que isto não faz: parar uma versão feita sem login, o `forge serve`, ou uma cópia com o código alterado, porque o código é aberto.
 
 ## Ligar a parte online
 

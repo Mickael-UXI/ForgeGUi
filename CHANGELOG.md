@@ -6,10 +6,7 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 ## [Unreleased]
 
 ### Changed
-- **Forge Studio is no longer open source.** It stays free to use, and what you make with it is yours, to sell too. The terms are in
-  `LICENSE`. What runs inside Blender keeps the MIT licence, and so do copies of the code that were published before this change.
-- The app looks for newer versions on its new downloads page. Releases hold no Python package any more.
-- The app brings the licence texts of the libraries that it is made of.
+- The Windows files bring the licence texts of the libraries that they are made of.
 
 ### Added
 - **ForgeInfinity.** An area where the services that you connected take turns: when one reaches its limit or does not answer, the next one

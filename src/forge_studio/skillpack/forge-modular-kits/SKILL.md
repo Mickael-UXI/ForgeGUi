@@ -1,7 +1,7 @@
 ---
 name: forge-modular-kits
 description: Plans and builds sets of pieces that snap together on a grid, such as walls, floors, pipes and roads. Use when someone wants a modular kit, building blocks, tiles, a dungeon set, or pieces to assemble levels from. Do not use for one building in one piece, or for natural landscapes.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.0.0"
   area: models

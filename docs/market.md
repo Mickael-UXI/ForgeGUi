@@ -111,6 +111,6 @@ source, and the check stands in the app. What people do online is guarded by the
 
 ## What guards it
 
-Whoever has the app can change it, so nothing depends on it. The rules stand in the database (row level security on every table and on the
+The app is open source, so nothing depends on it. The rules stand in the database (row level security on every table and on the
 storage) and in the function on the server. `tests/cloud` tries to break them: reading other people's drafts, publishing without the
 check, exchanging a file while it is checked, giving oneself a role, writing while muted.

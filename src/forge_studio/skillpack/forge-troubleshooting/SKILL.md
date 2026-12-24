@@ -1,7 +1,7 @@
 ---
 name: forge-troubleshooting
 description: "Finds out why Forge fails and gives the next step: Blender missing, worker crashed, a call refused, slow or black renders, lost objects. Use when a tool answers with an error code, something hangs, or a person says that it does not work. Do not use for faults of the model such as bad UVs; the quality skill does that."
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.0.0"
   area: start

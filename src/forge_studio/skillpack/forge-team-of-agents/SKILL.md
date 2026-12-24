@@ -1,7 +1,7 @@
 ---
 name: forge-team-of-agents
 description: Divides a large wish between several AIs or agents, such as Claude and ChatGPT, so that their work fits together and is checked by another one. Use when someone asks for a whole game, map or pack at once, for two models working together, for Ultra Code or a team, or when agents overwrite each other. Do not use for one object or one file; a team only costs more there.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.0.0"
   area: craft

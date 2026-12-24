@@ -1,7 +1,7 @@
 ---
 name: forge-game-plan
 description: Turns the idea for a game into a plan that one person can build, with the loop, the first minute, a small first version and a list of every model, sound, picture and script it needs. Use when someone says "I want to make a game", brings a big idea or asks what to do first, or when a project has many pieces and no order. Do not use for a single asset, or when a plan exists already and only the next piece is wanted.
-license: Part of Forge Studio, see its LICENSE
+license: MIT
 metadata:
   version: "1.0.0"
   area: game

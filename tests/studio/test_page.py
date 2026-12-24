@@ -123,6 +123,7 @@ async def test_asking_first_is_for_one_wish_and_a_greeting_is_none(
     await page.keyboard.press("Enter")
     await expect(page.get_by_text("Hello!")).to_be_visible()
     await expect(mode).to_have_attribute("aria-label", re.compile("Ask first"))
+    await expect(page.get_by_role("button", name="Stop the agents")).to_be_hidden()
     program.steps({"text": "Which wood?"})
     await page.get_by_label("Message").fill("A chair")
     await page.keyboard.press("Enter")

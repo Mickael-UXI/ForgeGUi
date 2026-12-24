@@ -311,15 +311,16 @@ def _zone(kit: Kit, cell: Cell, aside: int, wide: float, deep: float) -> None:
     # what one breaks lies between the road and the front, and there is room to walk around it
     goods = _goods(look)
     first, last = cell.road + ROAD + 8, front - (9 if cell.row else 12)
-    left, right, columns = x - side + 11, x + side - 11, math.ceil(slots / 2)
-    if aside and cell.row:  # before the road of its upper zone
-        left, right = (x - ASIDE + 14, right) if aside > 0 else (left, x + ASIDE - 14)
-    pitch = (right - left) / columns
-    size = min(1.0, (pitch - 3.4) / 6.4)  # a figure fits between two of them
+    left, right = x - side + 15, x + side - 15  # beside the arches of the gates
+    if aside and cell.row:  # and beside the one over the ramp
+        left, right = (x - ASIDE + 24, right) if aside > 0 else (left, x + ASIDE - 24)
+    lines = 2 if (right - left) / math.ceil(slots / 2) >= 8.5 else 3
+    pitch, step = (right - left) / math.ceil(slots / lines), (last - first) / (lines - 1)
+    size = min(1.0, (min(pitch, step) - 3.4) / 6.4)  # a figure fits between two of them
     for i in range(slots):
-        column, line = i // 2, i % 2
-        at = left + (column + 0.5 + 0.22 * (2 * line - 1)) * pitch
-        z = first + (last - first) * line + rng.uniform(-1.6, 1.6)
+        column, line = divmod(i, lines)
+        at = left + (column + 0.5 + 0.22 * (2 * (line % 2) - 1)) * pitch
+        z = first + step * line + rng.uniform(-1.6, 1.6) * (3 - lines)
         name, parts = goods[(i + i // 4 + number) % len(goods)]
         yaw = rng.uniform(0, 360) if name == "Coins" else 180.0 + rng.uniform(-24, 24)
         kit.put(name, "Breakables", parts, (at, y, z), yaw, size, model=kit.named(name),

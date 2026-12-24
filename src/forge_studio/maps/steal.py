@@ -201,7 +201,7 @@ def _gardens(
         for z in (WALK + 9, WALK + deep * 0.5, WALK + deep - 8):
             kit.tuft(x + side * (builds.WIDE / 2 + gap / 2), row * z, 4, False, int(x > 0))
     goods = [("Crate", builds.crate(look)), ("Barrel", builds.barrel(look))]
-    for x, z in ((-square + 3.5, -WALK - 26), (square - 3.5, -WALK - 26)):
+    for x, z in ((-square + 3.5, z0 + 36), (square - 3.5, z0 + 36)):
         for i in range(5):
             name, parts = goods[(i + (x > 0)) % 2]
             kit.put(

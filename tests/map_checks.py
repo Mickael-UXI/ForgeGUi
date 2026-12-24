@@ -17,6 +17,7 @@ from forge_studio.maps.parts import Part, Place, Plan, Thing
 
 STEP = 2.0  # studs that a figure walks up without a jump
 TALL = 5.0  # a figure
+JOINED = {"Belt", "Portal"}  # one comes out of the other
 NOTHING = -99.0  # where there is no ground
 
 
@@ -131,23 +132,53 @@ def reach(up: float) -> float:
 # --- what flickers, and what stands in something else ---------------------------------------------
 
 
+def _corners(part: Part) -> np.ndarray:
+    """Seen from above, a little smaller than it is: what only touches is not stuck."""
+    a, (w, _, d) = math.radians(part.turn[1]), part.size
+    out = np.array([(x * max(w / 2 - 0.25, 0), z * max(d / 2 - 0.25, 0)) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))])  # fmt: skip
+    turn = np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]])
+    return out @ turn + np.array(part.at)[[0, 2]]
+
+
+def _meet(p: Part, q: Part) -> bool:
+    """Whether two upright blocks are in each other, however they are turned."""
+    if abs(p.at[1] - q.at[1]) >= (p.size[1] + q.size[1]) / 2 - 0.5:
+        return False
+    one, other = _corners(p), _corners(q)
+    for a, b in ((one, other), (other, one)):
+        for edge in (a[1] - a[0], a[2] - a[1]):
+            axis = np.array([-edge[1], edge[0]])
+            if (a @ axis).max() <= (b @ axis).min() or (b @ axis).max() <= (a @ axis).min():
+                return False
+    return True
+
+
 def stuck(plan: Plan) -> list[tuple[str, str]]:
     """Things that stand in each other, such as a lamp in a shop."""
     solid = [
-        (thing, [p for p in thing.placed() if p.straight and not p.ghost])
+        (thing, [p for p in thing.placed() if p.shape == "block" and not (p.turn[0] or p.turn[2] or p.ghost)])
         for thing in plan.walk()
         if thing.folder not in ("Ground", "Cliffs", "Plants", "Sky", "BaseParts") and not thing.backdrop
     ]  # fmt: skip
     solid = [(thing, parts) for thing, parts in solid if parts]
-    low = np.array([np.min([np.subtract(p.at, np.array(p.box) / 2) for p in ps], axis=0) for _, ps in solid])  # fmt: skip
-    high = np.array([np.max([np.add(p.at, np.array(p.box) / 2) for p in ps], axis=0) for _, ps in solid])  # fmt: skip
+
+    def around(part: Part) -> np.ndarray:
+        reach = math.hypot(*part.flat) / 2 if part.turn[1] % 90 else 0
+        return np.array((reach, part.size[1] / 2, reach) if reach else part.box) / (1 if reach else 2)  # fmt: skip
+
+    low = np.array([np.min([p.at - around(p) for p in ps], axis=0) for _, ps in solid])
+    high = np.array([np.max([p.at + around(p) for p in ps], axis=0) for _, ps in solid])
     found = []
     for i, j in itertools.combinations(range(len(solid)), 2):
         if (np.minimum(high[i], high[j]) - np.maximum(low[i], low[j])).min() < 0.5:
             continue
         (a, parts), (b, others) = solid[i], solid[j]
+        if {a.name, b.name} == JOINED:
+            continue
         for p, q in itertools.product(parts, others):
-            if all(abs(p.at[n] - q.at[n]) < (p.box[n] + q.box[n]) / 2 - 0.5 for n in range(3)):
+            if math.dist(p.at, q.at) < (math.hypot(*p.size) + math.hypot(*q.size)) / 2 and _meet(
+                p, q
+            ):
                 found.append((f"{a.name}/{p.name}", f"{b.name}/{q.name}"))
                 break
     return found

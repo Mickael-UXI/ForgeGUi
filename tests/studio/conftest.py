@@ -139,6 +139,7 @@ def let_in(window: Window, monkeypatch: pytest.MonkeyPatch) -> Window:
 async def chain(let_in: Window, vendor: Vendor) -> Window:
     """The own server first, then the plan of ChatGPT, then Claude Code."""
     address = f"{vendor.url}/chat/v1"
+    await let_in.studio.claude_code.check()  # the start asks it too, but waits for nobody
     await let_in.sign_in_chatgpt()
     await let_in.prefer(
         providers={"own": {"address": address, "model": "big"}},

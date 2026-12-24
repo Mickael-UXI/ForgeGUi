@@ -214,8 +214,8 @@ CROWDED = """() => {  // a workshop's choices that are cut at the side, or lie u
 async def test_every_area_fits_its_window(window: Window, page: Any, width: int) -> None:
     await page.set_viewport_size({"width": width, "height": 700})
     places = page.locator(".rail .place")
-    assert await places.count() == 14
-    for index in range(14):
+    assert await places.count() > 14
+    for index in range(await places.count()):
         await places.nth(index).click()
         wide = await page.evaluate("document.documentElement.scrollWidth")
         name = await places.nth(index).get_attribute("aria-label")
@@ -654,10 +654,8 @@ async def test_the_rail_shows_names_and_the_low_power_mode_stops_all_movement(
 ) -> None:
     expect = playwright.expect
     rail = page.locator("#rail")
-    assert (await rail.bounding_box())["width"] < 60  # no room for names in this window
-    await page.set_viewport_size({"width": 1500, "height": 850})
     await expect(rail.get_by_text("Sounds and music")).to_be_visible()
-    await page.get_by_role("button", name="Show only the pictures").click()
+    await page.get_by_role("button", name="Close the side bar").click()
     await expect(rail.get_by_text("Sounds and music")).to_have_count(0)
     assert window.running.studio.preferences.value.look.names is False
     await page.get_by_role("button", name="Sounds and music").click()

@@ -35,7 +35,7 @@ const AREAS = {
   settings: { icon: "gear", name: "Settings", load: () => import("./areas/settings.js") },
 };
 
-const ROOMY = matchMedia("(min-width: 1360px)"); // the names of the areas have room
+const PUSHES = matchMedia("(min-width: 1100px)"); // the open side bar moves the page; in a smaller window it lies over it
 
 class App {
   constructor() {
@@ -43,6 +43,7 @@ class App {
     this.areas = {}; // name -> the running area
     this.tour = null;
     this.talk = true; // whether the conversation is shown beside an area
+    this.drawer = false; // whether the side bar lies over the page
   }
 
   async start() {
@@ -54,9 +55,12 @@ class App {
     this.chat = new Chat(this);
     this.composer = new Composer(this);
     this.tabs = new Tabs(this);
+    this.fold = h("button", { class: "quiet square", id: "fold", onclick: () => this.openRail(!this.railOpen) }, icon("bar"));
     byId("app").hidden = false;
     this.drawRail();
-    ROOMY.addEventListener("change", () => this.drawRail());
+    PUSHES.addEventListener("change", () => this.closeDrawer() || this.drawRail());
+    document.addEventListener("pointerdown", (event) => !byId("rail").contains(event.target) && !this.fold.contains(event.target) && this.closeDrawer());
+    document.addEventListener("keydown", (event) => event.key === "Escape" && this.closeDrawer());
     this.listen(this.state.seq);
     this.pulse = new Pulse(this);
     const last = this.state.run?.conversation ?? this.tabs.open.at(-1) ?? null;
@@ -97,12 +101,32 @@ class App {
     root.classList.toggle("dots", dots);
   }
 
+  /** Whether the side bar shows the names of the areas. */
+  get railOpen() {
+    return PUSHES.matches ? this.state.preferences.look.names : this.drawer;
+  }
+
+  openRail(open) {
+    if (PUSHES.matches) return this.prefer({ look: { ...this.state.preferences.look, names: open } });
+    this.drawer = open;
+    return this.drawRail();
+  }
+
+  /** True when there was one to close. */
+  closeDrawer() {
+    if (!this.drawer) return false;
+    this.drawer = false;
+    this.drawRail();
+    return true;
+  }
+
   drawRail() {
     const { run } = this.state;
     const asking = this.chat.asking;
     const rail = byId("rail");
-    const names = ROOMY.matches && this.state.preferences.look.names;
-    const was = { wide: rail.offsetWidth, top: rail.querySelector("[aria-current]")?.offsetTop };
+    const names = this.railOpen;
+    const held = document.activeElement === this.fold;
+    const was = { wide: rail.offsetWidth, top: rail.querySelector("[aria-current]")?.offsetTop, over: rail.classList.contains("over") };
     const place = (name, about, mark) => h("button", { class: "place", title: !names && t(about.name), "aria-label": t(about.name), "data-area": name,
       "aria-current": this.area === name && "page", onclick: () => this.go(name) }, this.area === name && h("i", { class: "here" }), icon(about.icon), names && h("span", {}, t(about.name)), mark);
     const mark = asking ? h("span", { class: "mark", title: t("waits for you") }) : run ? h("span", { class: "mark busy", title: t("working") }) : null;
@@ -110,20 +134,25 @@ class App {
     const endless = this.state.infinity.allowed;
     const areas = Object.entries(AREAS).filter(([, about]) => (staff || !about.staff) && (endless || !about.infinity));
     const above = endless ? 8 : 7;
+    const fold = names ? t("Close the side bar") : t("Open the side bar");
+    for (const [name, value] of Object.entries({ title: fold, "aria-label": fold, "aria-expanded": String(names) })) this.fold.setAttribute(name, value);
     rail.setAttribute("aria-label", t("Areas"));
     rail.classList.toggle("names", names);
-    const fold = names ? t("Show only the pictures") : t("Show the names");
+    rail.classList.toggle("over", names && !PUSHES.matches);
     fill(rail,
       h("div", { class: "rail-top" },
         h("button", { class: "home", title: "Forge Studio", "aria-label": t("Start"), onclick: () => this.go("home") }, icon("anvil"), names && h("b", {}, "Forge Studio")),
-        ROOMY.matches && h("button", { class: "quiet small-square fold", title: fold, "aria-label": fold, "aria-expanded": String(names),
-          onclick: () => this.prefer({ look: { ...this.state.preferences.look, names: !names } }) }, icon(names ? "back" : "right"))),
-      place("home", { icon: "chat", name: "Conversation" }, this.area !== "home" && mark),
-      h("hr"),
-      areas.slice(0, above).map(([name, about]) => place(name, about, name === "room" && this.area !== "room" && mark)),
-      h("div", { class: "push" }),
-      areas.slice(above).map(([name, about]) => place(name, about)),
+        names && this.fold),
+      h("div", { class: "rail-areas" },
+        place("home", { icon: "chat", name: "Conversation" }, this.area !== "home" && mark),
+        h("hr"),
+        areas.slice(0, above).map(([name, about]) => place(name, about, name === "room" && this.area !== "room" && mark)),
+        h("div", { class: "push" }),
+        areas.slice(above).map(([name, about]) => place(name, about))),
       profileChip(this, names));
+    if (!names) byId("tabs").prepend(this.fold);
+    if (held) this.fold.focus();
+    rail.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
     if (!still()) this.slideRail(rail, was);
   }
 
@@ -138,7 +167,7 @@ class App {
     const grown = rail.offsetWidth - was.wide;
     if (!was.wide || !grown) return;
     const ease = { duration: 220, easing: "cubic-bezier(.2, .8, .3, 1)" };
-    document.querySelector(".frame").animate([{ transform: `translateX(${-grown}px)` }, { transform: "none" }], ease);
+    if (!was.over && !rail.classList.contains("over")) document.querySelector(".frame").animate([{ transform: `translateX(${-grown}px)` }, { transform: "none" }], ease);
     if (grown < 0) return;
     rail.animate([{ clipPath: `inset(0 ${grown}px 0 0 round 14px)` }, { clipPath: "inset(0 0 0 0 round 14px)" }], ease);
     for (const name of rail.querySelectorAll(".place > span, .profile > span, .home > b")) name.animate([{ opacity: 0, transform: "translateX(-10px)" }, { opacity: 1, transform: "none" }], ease);
@@ -147,6 +176,7 @@ class App {
   // --- areas ---
 
   async go(name, part) {
+    this.closeDrawer();
     if (this.area !== name) {
       this.areas[this.area]?.hide?.();
       this.area = name;

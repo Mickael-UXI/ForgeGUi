@@ -69,13 +69,30 @@ export function closeMenu(focus = false) {
   dispatchEvent(new Event("menuclosed"));
 }
 
+const [GAP, EDGE] = [6, 8]; // from a menu to its button, and to the edge of the window
+
+/** Over or under the button, where there is room, and never outside of the window. A menu over its
+ * button is held at its lower end, so that it grows upwards when its content does. */
+function placeMenu({ menu, button, right, up }) {
+  const at = button.getBoundingClientRect();
+  const [above, below] = [at.top, innerHeight - at.bottom].map((room) => room - GAP - EDGE);
+  menu.style.setProperty("--room", `${Math.max(above, below)}px`);
+  const [wide, high] = [menu.offsetWidth, menu.offsetHeight]; // without the movement of its opening
+  const over = up ? above >= high || above > below : below < high && above > below;
+  const left = Math.max(EDGE, Math.min(right ? at.right - wide : at.left, innerWidth - EDGE - wide));
+  menu.style.setProperty("--room", `${over ? above : below}px`);
+  Object.assign(menu.style, { left: `${left}px`, top: over ? "auto" : `${at.bottom + GAP}px`, bottom: over ? `${innerHeight - at.top + GAP}px` : "auto",
+    transformOrigin: `${Math.round(at.left + at.width / 2 - left)}px ${over ? "100%" : "0"}` });
+  menu.classList.toggle("up", over);
+}
+
 /** `find` adds a field that filters: a function that gets the words and returns the items. */
 export function toggleMenu(button, items, { right = false, up = false, wide = false, find = null, hint = "" } = {}) {
   const same = openMenu?.button === button;
   closeMenu();
-  if (same) return;
+  if (same || !button.isConnected) return;
   const list = [items].flat().filter(Boolean);
-  const menu = h("div", { class: `menu${right ? " right" : ""}${up ? " up" : ""}${wide ? " wide" : ""}` }, list);
+  const menu = h("div", { class: `menu${wide ? " wide" : ""}`, popover: "manual" }, list);
   if (find) {
     const field = h("input", { type: "search", placeholder: hint, "aria-label": hint, oninput: () => {
       fill(menu, field, ...[find(field.value.trim().toLowerCase())].flat(2).filter(Boolean));
@@ -83,10 +100,10 @@ export function toggleMenu(button, items, { right = false, up = false, wide = fa
     menu.prepend(field);
   }
   button.after(menu);
-  const [at, space] = [button.getBoundingClientRect(), menu.getBoundingClientRect().height + 8];
-  if (!up && at.bottom + space > innerHeight && at.top > innerHeight - at.bottom) menu.classList.add("up"); // the side with room
+  menu.showPopover(); // above everything, also above what would cut it off
+  placeMenu({ menu, button, right, up });
   button.setAttribute("aria-expanded", "true");
-  openMenu = { menu, button };
+  openMenu = { menu, button, right, up };
   menu.addEventListener("click", (event) => {
     if (event.target.closest("button, a")) closeMenu();
   });
@@ -107,6 +124,10 @@ document.addEventListener("pointerdown", (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeMenu(true);
 });
+addEventListener("resize", () => openMenu && placeMenu(openMenu));
+document.addEventListener("scroll", (event) => { // its button went somewhere else
+  if (openMenu && !openMenu.menu.contains(event.target)) placeMenu(openMenu);
+}, true);
 
 /** Ask for one line of text. Resolves with it, or with null. */
 export function askText(title, { label, value = "", go, close }) {

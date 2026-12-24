@@ -55,7 +55,7 @@ export class Tabs {
     const tab = (id) => h("div", { class: id === this.now ? "tab now" : "tab" },
       h("button", { title: this.title(id), "aria-current": id === this.now && "true", onclick: () => this.show(id) }, icon("chat"), h("span", {}, this.title(id))),
       h("button", { title: t("Close the tab"), "aria-label": t("Close “{name}”", { name: this.title(id) }), onclick: () => this.close(id) }, icon("close")));
-    fill(byId("tabs"),
+    fill(byId("tabs"), !app.railOpen && app.fold,
       h("div", { class: "menu-holder" }, h("button", { class: "quiet square", title: t("All conversations"), "aria-label": t("All conversations"), "aria-haspopup": "true", "aria-expanded": "false",
         onclick: (e) => this.menu(e.currentTarget) }, icon("dots"))),
       h("div", { class: "tab-list" }, this.open.map(tab),

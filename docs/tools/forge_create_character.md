@@ -47,6 +47,7 @@ Units: metres, Z-up (Blender); angles in degrees.
 | `left_hand` | `none` \| `sword` \| `katana` \| `greatsword` \| `pistol` \| `dagger` \| `axe` \| `hammer` \| `pickaxe` \| `spear` \| `staff` \| `wand` \| `torch` \| `lantern` \| `book` \| `shield` | no | `"none"` | What it holds. A shield sits on the lower arm. |
 | `colors` | object | no | `skin=None top=None bottom=None shoes=None hair=None eyes=None accent=None metal=None horns=None` | Hex or basic names; each has a default. |
 | `location` | list[number] (3 items) | no | `[0.0, 0.0, 0.0]` | Where the feet stand, metres. |
+| `rotation_deg` | number (≥ -360, ≤ 360) | no | `0.0` | Turns it around the vertical axis. At 0 it looks to -Y. |
 
 Unknown parameters are rejected. Arrays may also be sent as JSON strings (a client quirk we tolerate).
 

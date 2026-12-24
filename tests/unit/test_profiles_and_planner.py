@@ -75,6 +75,9 @@ def test_the_planner_only_recommends_real_tools() -> None:
          ["forge_bevel_edges", "forge_generate_uv", "forge_create_procedural_material",
           "forge_apply_material", "forge_bake_textures"], ["forge_boolean_operation"]),
         ("a wall with a window hole", ["forge_boolean_operation"], ["forge_bake_textures"]),
+        ("a map for a game to steal dragons on Roblox", ["forge_create_game_map"],
+         ["forge_create_map", "forge_create_terrain"]),
+        ("a map with an island", ["forge_create_map"], ["forge_create_game_map"]),
     ],
 )  # fmt: skip
 def test_plans_follow_the_words_in_a_sensible_order(

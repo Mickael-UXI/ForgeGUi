@@ -5,7 +5,7 @@ videos. Connect Claude, ChatGPT or another provider, say what you want, and watc
 
 ![Forge Studio: a village in the 3D view, and beside it the conversation in which two agents built and reviewed it](docs/images/studio.jpg)
 
-The same 87 tools are also an open-source [Model Context Protocol](https://modelcontextprotocol.io) server, so Claude Code,
+The same 88 tools are also an open-source [Model Context Protocol](https://modelcontextprotocol.io) server, so Claude Code,
 Gemini CLI and other AI programs can use them without the app. The tools drive a real headless Blender and report what they
 measured: triangle counts, quality findings, file hashes, a re-import check of every GLB, glTF, FBX, OBJ and STL.
 

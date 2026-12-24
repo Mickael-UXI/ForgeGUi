@@ -5,9 +5,9 @@
 **Create a map** · group: world
 
 ```text
-Builds a whole small place in one step: an island, forest, village, mountains or canyon with ground, water, plants, stones and buildings, all in one collection.
+Builds a whole small landscape in one step: an island, forest, village, mountains or canyon with ground, water, plants, stones and buildings, all in one collection.
 Engine: Procedural generation: deterministic Blender geometry, no AI involved.
-When to use: For a first playable level or a backdrop. The same seed gives the same map. Large and dense maps cost triangles; the answer says how many.
+When to use: For a landscape or a backdrop. For the map of a game with bases, shops and starts use forge_create_game_map. The same seed gives the same map. Large and dense maps cost triangles; the answer says how many.
 Returns: The ground, what was placed and how often, the total of objects and triangles, and the snapshot id.
 Units: metres, Z-up (Blender); angles in degrees.
 ```

@@ -99,7 +99,7 @@ and a question that wants nothing made is only answered.
 from where it stopped. When a conversation gets too long for a model, a fresh request goes on with the short of it. An agent that does the
 same thing again and again is told so, and stopped when that does not help.
 
-**An agent sees only the tools that fit.** Forge has 87, and a long list makes a model slow and choose worse. The app picks about 25 by
+**An agent sees only the tools that fit.** Forge has 88, and a long list makes a model slow and choose worse. The app picks about 25 by
 what your message, the criteria or the task is about, such as those for maps and creatures, and the agent can open more when it needs
 them. For a service of your own choice you can give it a few in Settings, Accounts, which suits small models.
 

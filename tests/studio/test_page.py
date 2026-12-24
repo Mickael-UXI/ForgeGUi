@@ -279,6 +279,30 @@ async def test_the_3d_view_fills_its_place_on_sharp_screens(
     await sharp.close()
 
 
+async def test_the_3d_view_looks_at_the_map_and_not_at_the_sea_around_it(
+    window: Window, page: Any
+) -> None:
+    made = await window.post("/api/tools/forge_create_game_map", arguments={
+        "game": "steal", "theme": "candy", "places": 2, "slots": 4, "density": 0, "size": "compact",
+    })  # fmt: skip
+    await page.get_by_role("button", name="3D studio").click()
+    await playwright.expect(page.get_by_text(re.compile("objects,"))).to_be_visible(timeout=60_000)
+    wide = await page.evaluate(
+        """async () => {
+          const { StageView } = await import("/static/js/stage.js");
+          const state = (await (await fetch("/api/state")).json()).stage;
+          const place = document.body.appendChild(document.createElement("div"));
+          place.style = "position: fixed; width: 300px; height: 200px";
+          const quiet = { pick() {}, move() {}, time() {}, moved() {}, posed() {} };
+          const view = new StageView(place.appendChild(document.createElement("canvas")), quiet);
+          await view.show(state);
+          return view.bounds.max.x - view.bounds.min.x;
+        }"""
+    )
+    land = made["data"]["size_studs"][0] * 0.28
+    assert land < wide < 1.5 * land
+
+
 BETTER = """\
 Goal
 - A pine chair for a child's room, seen from the front.

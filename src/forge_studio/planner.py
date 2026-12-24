@@ -22,6 +22,7 @@ class Step:
 class Rule:
     step: Step
     words: frozenset[str] = frozenset()  # empty: always part of the plan
+    unless: frozenset[str] = frozenset()  # another rule knows better when one of these is there
 
 
 @dataclass(frozen=True)
@@ -31,8 +32,10 @@ class PipelinePlan:
     notes: list[str]
 
 
-def _rule(tool: str, why: str, words: str = "", *, optional: bool = False) -> Rule:
-    return Rule(Step(tool, why, optional), frozenset(words.split()))
+def _rule(
+    tool: str, why: str, words: str = "", *, optional: bool = False, unless: str = ""
+) -> Rule:
+    return Rule(Step(tool, why, optional), frozenset(words.split()), frozenset(unless.split()))
 
 
 SURFACE = (
@@ -45,6 +48,7 @@ PATTERN = (
     "wood wooden marble brick bricks stone rock rusty rust scratched grunge noise pattern checker "
     "procedural"
 )
+GAMES = "steal roube simulator simulador tycoon obby arena bases plots lobby"
 CHANGES = "cut hole holes window door carve bevel rounded edit extrude"
 
 CHARACTER = "character characters person people hero villager enemy npc knight player animal dog cat wolf horse"
@@ -53,10 +57,11 @@ RULES: tuple[Rule, ...] = (
     _rule("forge_create_project", "Keep the files of this work together (or open an existing one)."),
     _rule("forge_import_model", "Bring in the file that you already have, then look at its size.",
           "import imported file files convert glb gltf fbx obj stl ply blend downloaded existing"),
+    _rule("forge_create_game_map", "Build the whole map of the game, with its files for Roblox.", GAMES),
     _rule("forge_create_map", "Build ground, plants and buildings of a whole place in one step.",
-          "map maps level world village island forest canyon landscape scene environment"),
+          "map maps level world village island forest canyon landscape scene environment", unless=GAMES),
     _rule("forge_create_terrain", "Make only the ground, to fill it yourself.",
-          "terrain hills mountains ground landscape", optional=True),
+          "terrain hills mountains ground landscape", optional=True, unless=GAMES),
     _rule("forge_create_character", "Build a person or an animal that already has a skeleton.", CHARACTER),
     _rule("forge_create_prop", "Take a finished tree, rock, chest, house or weapon where one fits.",
           "tree trees pine palm bush rock mushroom crystal crate barrel chest fence lamp house tower "
@@ -161,7 +166,7 @@ def recommend(goal: str) -> PipelinePlan:
     matched: set[str] = set()
     for rule in RULES:
         hits = rule.words & words
-        if hits or not rule.words:
+        if (hits or not rule.words) and not rule.unless & words:
             steps.append(rule.step)
             matched |= hits
     notes = []

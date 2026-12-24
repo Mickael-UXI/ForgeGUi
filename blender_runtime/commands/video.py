@@ -17,9 +17,9 @@ import bpy
 from mathutils import Vector
 
 from blender_runtime.commands._common import (
-    MESH_LIKE,
     get_object,
     get_objects,
+    in_view,
     scene_bounds,
     update_depsgraph,
 )
@@ -426,11 +426,7 @@ def shot(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
     path, folder = _mp4(params["path"]), check_path(params["frames_dir"])
     stills = [check_path(p) for p in params["stills"] or []]
     scene = bpy.context.scene
-    targets = (
-        get_objects(params["objects"])
-        if params["objects"]
-        else [o for o in scene.objects if o.type in MESH_LIKE and not o.name.startswith("_forge_")]
-    )
+    targets = get_objects(params["objects"]) if params["objects"] else in_view(scene)
     if params["move"] == "follow":
         if not params["follow"]:
             raise InvalidParams("follow needs the name of the object that the camera stays with")

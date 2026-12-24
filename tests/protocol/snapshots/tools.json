@@ -1932,6 +1932,14 @@
           "title": "Pieces",
           "type": "array"
         },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Turns it around the vertical axis. At 0 it looks to -Y.",
+          "maximum": 360,
+          "minimum": -360,
+          "title": "Rotation Deg",
+          "type": "number"
+        },
         "seed": {
           "default": 1,
           "description": "Another draw of the tones.",
@@ -3917,6 +3925,14 @@
           "default": null,
           "description": "Humanoids: a ready-made look with face, clothes, gear and colours. Anything else you set replaces that part of it."
         },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Turns it around the vertical axis. At 0 it looks to -Y.",
+          "maximum": 360,
+          "minimum": -360,
+          "title": "Rotation Deg",
+          "type": "number"
+        },
         "style": {
           "default": "rounded",
           "description": "Soft parts, angular parts, or square ones like a toy figure.",
@@ -4033,6 +4049,14 @@
           "title": "Name",
           "type": "string"
         },
+        "rotation_deg": {
+          "default": 0.0,
+          "description": "Turns it around the vertical axis. At 0 it looks to -Y.",
+          "maximum": 360,
+          "minimum": -360,
+          "title": "Rotation Deg",
+          "type": "number"
+        },
         "saturation": {
           "default": 1.0,
           "description": "0 is grey.",
@@ -4050,6 +4074,136 @@
     },
     "output_schema_sha256": "06c4d34246d03c2f2b0c7cbbc1aa2a5a0d060dc31d628e9f2321ed4a9888570e"
   },
+  "forge_create_game_map": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Create a map for a game"
+    },
+    "description": "Builds the whole map of a Roblox game in one step, in the scale of a player: the belt and the bases with pedestals, gates and signs, the square with start, shop and boards, landmarks, cliffs and plants of the theme. It is built in Blender and written as a model and as a place for Roblox Studio, with named parts, attributes and tags that scripts can find.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: First choice for a map that people will play on, such as 'Steal a Dragon'. Do not build such a map from single shapes. Call it again with replace to try another theme, size or seed. For a landscape without a game use forge_create_map.\nReturns: Where everything belongs (starts, bases, pedestals, shops), what it costs, and the two files for Roblox.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "density": {
+          "default": 1.0,
+          "description": "How much grows there.",
+          "maximum": 1.5,
+          "minimum": 0,
+          "title": "Density",
+          "type": "number"
+        },
+        "game": {
+          "const": "steal",
+          "description": "steal: creatures come along a belt, everybody has a base with pedestals, and others break in ('Steal a ...').",
+          "title": "Game",
+          "type": "string"
+        },
+        "language": {
+          "default": "en",
+          "description": "Of the signs: shop, sell and so on.",
+          "enum": [
+            "en",
+            "pt"
+          ],
+          "title": "Language",
+          "type": "string"
+        },
+        "name": {
+          "default": "Map",
+          "description": "Of the collection and of the files.",
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "places": {
+          "anyOf": [
+            {
+              "maximum": 12,
+              "minimum": 2,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Bases for players. Default: 8.",
+          "title": "Places"
+        },
+        "replace": {
+          "default": false,
+          "description": "Take the place of the map of this name that was built before.",
+          "title": "Replace",
+          "type": "boolean"
+        },
+        "seed": {
+          "default": 1,
+          "description": "Another number gives another variation.",
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "size": {
+          "default": "normal",
+          "description": "How much room is between the things.",
+          "enum": [
+            "compact",
+            "normal",
+            "large"
+          ],
+          "title": "Size",
+          "type": "string"
+        },
+        "slots": {
+          "default": 8,
+          "description": "Pedestals for creatures in each base.",
+          "maximum": 12,
+          "minimum": 4,
+          "title": "Slots",
+          "type": "integer"
+        },
+        "snapshot": {
+          "default": true,
+          "description": "Take an automatic snapshot first so forge_undo can revert this edit. Turn off only for throwaway work (it saves a copy of the scene).",
+          "title": "Snapshot",
+          "type": "boolean"
+        },
+        "theme": {
+          "description": "Decides the colours, the plants, the landmarks and the light.",
+          "enum": [
+            "dragon",
+            "meadow",
+            "jungle",
+            "candy",
+            "snow",
+            "desert",
+            "haunted",
+            "neon"
+          ],
+          "title": "Theme",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "description": "On the large sign, such as 'Steal a Dragon'. Empty: the usual one.",
+          "maxLength": 28,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "game",
+        "theme"
+      ],
+      "title": "CreateGameMapInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "efc18f75290789cd6d79d379a9ab53e941e52fc44a04d8a34c32568c10e96690"
+  },
   "forge_create_map": {
     "annotations": {
       "destructive_hint": false,
@@ -4058,7 +4212,7 @@
       "read_only_hint": false,
       "title": "Create a map"
     },
-    "description": "Builds a whole small place in one step: an island, forest, village, mountains or canyon with ground, water, plants, stones and buildings, all in one collection.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For a first playable level or a backdrop. The same seed gives the same map. Large and dense maps cost triangles; the answer says how many.\nReturns: The ground, what was placed and how often, the total of objects and triangles, and the snapshot id.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "description": "Builds a whole small landscape in one step: an island, forest, village, mountains or canyon with ground, water, plants, stones and buildings, all in one collection.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For a landscape or a backdrop. For the map of a game with bases, shops and starts use forge_create_game_map. The same seed gives the same map. Large and dense maps cost triangles; the answer says how many.\nReturns: The ground, what was placed and how often, the total of objects and triangles, and the snapshot id.\nUnits: metres, Z-up (Blender); angles in degrees.",
     "input_schema": {
       "additionalProperties": false,
       "properties": {

@@ -196,6 +196,7 @@ class Plan:
                 things.append({
                     "name": name, "mesh": models[key], "at": [round(v, 4) for v in thing.at],
                     "yaw": round(thing.yaw, 3), "scale": round(thing.scale, 4),
+                    "backdrop": thing.backdrop,
                 })  # fmt: skip
             for child in thing.children:
                 tell(child, name)

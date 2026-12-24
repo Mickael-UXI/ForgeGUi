@@ -55,6 +55,24 @@ async def test_the_ready_creatures_stand_and_move(app: AppContext, part: int) ->
             assert all(0 <= at <= clip.seconds + 0.05 for _, at in clip.marks), (kind, clip)
 
 
+@pytest.mark.parametrize(
+    ("tool", "wish"),
+    [
+        ("forge_create_creature", {"kind": "lily_dragon"}),
+        ("forge_build_creature", CHICK),
+        ("forge_create_character", {"role": "ninja"}),
+    ],
+)
+async def test_what_is_made_looks_where_it_is_told_to(
+    app: AppContext, tool: str, wish: dict[str, Any]
+) -> None:
+    made = await call(app, tool, **wish, location=[1, 2, 0.5], rotation_deg=90)
+    assert made.ok, made.summary
+    scene = (await call(app, "forge_inspect_scene")).data
+    rig = next(o for o in scene.objects if o.name == made.data.rig.name)
+    assert rig.location == pytest.approx([1, 2, 0.5]) and rig.rotation_deg[2] == pytest.approx(90)
+
+
 async def test_a_creature_keeps_its_clips_and_marks(app: AppContext) -> None:
     made = await call(app, "forge_create_creature", kind="maned_wolf", name="Wolf", hue=120)
     assert made.ok, made.summary

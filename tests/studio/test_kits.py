@@ -44,7 +44,7 @@ async def test_a_map_brings_the_tools_for_maps(window: Window, vendor: Vendor, w
     await connect(window, vendor, who)
     await window.talk(DRAGON_MAP, who)
     body = requests_of(vendor)[-1]
-    assert {"forge_create_map", "forge_create_terrain", "forge_scatter_objects",
+    assert {"forge_create_game_map", "forge_create_map", "forge_create_terrain", "forge_scatter_objects",
             "forge_render_preview", "forge_open_tools"} <= offered(body)  # fmt: skip
     assert "forge_create_sound" not in offered(body)
     assert len(offered(body)) <= 40

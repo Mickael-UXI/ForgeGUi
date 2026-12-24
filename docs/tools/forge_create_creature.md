@@ -27,6 +27,7 @@ Units: metres, Z-up (Blender); angles in degrees.
 | `name` | string (min length 1, max length 50) | no | `"Creature"` | Name of the mesh. |
 | `height` | number (≥ 0.05, ≤ 200) or null | no | `null` | Height in metres. Default: its size in studs x 0.28. |
 | `location` | list[number] (3 items) | no | `[0.0, 0.0, 0.0]` | Where it stands. |
+| `rotation_deg` | number (≥ -360, ≤ 360) | no | `0.0` | Turns it around the vertical axis. At 0 it looks to -Y. |
 
 Unknown parameters are rejected. Arrays may also be sent as JSON strings (a client quirk we tolerate).
 

@@ -146,7 +146,7 @@ export class StageView {
 
   // --- the model ---
 
-  async show({ version, has_model: hasModel, objects, project, rigs, clips, from = "/api/stage.glb" }) {
+  async show({ version, has_model: hasModel, objects, project, rigs, clips, bounds, from = "/api/stage.glb" }) {
     this.names = new Set([...objects.map((o) => o.name), ...rigs.flatMap((r) => r.meshes)]);
     this.rigs = rigs;
     this.clips = clips;
@@ -181,7 +181,10 @@ export class StageView {
       model.traverse((part) => {
         if (part.isBone) this.rest.set(part, { place: part.position.clone(), turn: part.quaternion.clone(), scale: part.scale.clone(), world: part.getWorldQuaternion(new THREE.Quaternion()) });
       });
-      this.bounds = new THREE.Box3().setFromObject(model);
+      // Blender knows what the scene is about: the sea around an island is not. Its z goes up.
+      this.bounds = bounds
+        ? new THREE.Box3().setFromPoints([bounds.min, bounds.max].map(([x, y, z]) => new THREE.Vector3(x, z, -y)))
+        : new THREE.Box3().setFromObject(model);
       this.setFloor(this.bounds);
       const grew = before && size(this.bounds) / size(before);
       if (other || !before || grew > 1.4 || grew < 0.5) this.frame();

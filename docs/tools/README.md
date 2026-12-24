@@ -2,7 +2,7 @@
 
 # Tool reference
 
-87 tools. Names follow `forge_<verb>_<noun>`. Click a tool for parameters, an example and the result shape.
+88 tools. Names follow `forge_<verb>_<noun>`. Click a tool for parameters, an example and the result shape.
 
 ## Discovery
 
@@ -103,7 +103,8 @@
 |---|---|---|---|
 | [`forge_build_model`](forge_build_model.md) | Builds one mesh out of up to 200 shaped parts that you describe: beveled boxes, balls, turned profiles, tubes along a path and plates cut from an outline, each with its colour, place and copies (mirrored, in a circle, in a row). It says which parts hang in the air, flicker because they share a plane, or have raw edges. | procedural | no |
 | [`forge_create_block_prop`](forge_create_block_prop.md) | Builds one of 107 map props made of studded blocks: trees, light versions of them for the far view, cacti, flowers, houses, a windmill, fences, gates, clouds, and floors, banks, peaks and rivers of six biomes. All blocks have one size, so everything fits together. | procedural | no |
-| [`forge_create_map`](forge_create_map.md) | Builds a whole small place in one step: an island, forest, village, mountains or canyon with ground, water, plants, stones and buildings, all in one collection. | procedural | no |
+| [`forge_create_game_map`](forge_create_game_map.md) | Builds the whole map of a Roblox game in one step, in the scale of a player: the belt and the bases with pedestals, gates and signs, the square with start, shop and boards, landmarks, cliffs and plants of the theme. It is built in Blender and written as a model and as a place for Roblox Studio, with named parts, attributes and tags that scripts can find. | procedural | no |
+| [`forge_create_map`](forge_create_map.md) | Builds a whole small landscape in one step: an island, forest, village, mountains or canyon with ground, water, plants, stones and buildings, all in one collection. | procedural | no |
 | [`forge_create_prop`](forge_create_prop.md) | Builds a finished, coloured low-poly prop as one mesh that stands on the ground: trees, rocks, crystals, crates, chests, houses, towers, bridges, swords, shields, potions, coins, furniture and more. A seed varies the natural ones. | procedural | no |
 | [`forge_create_terrain`](forge_create_terrain.md) | Builds a coloured low-poly landscape from noise: hills, mountains, island, canyon or plains, with grass, rock, sand and snow by height and slope, and water if wanted. | procedural | no |
 | [`forge_scatter_objects`](forge_scatter_objects.md) | Places many copies of one or more meshes on a surface, with a smallest distance, a limit for the slope and the height, and random turns and sizes. The copies share their mesh, so files stay small. | procedural | no |

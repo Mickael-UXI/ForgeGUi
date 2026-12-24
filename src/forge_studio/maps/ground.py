@@ -5,12 +5,13 @@ from __future__ import annotations
 import math
 import random
 
-from forge_studio.maps.forms import cloud, shade
+from forge_studio.maps.forms import between, cloud, shade
 from forge_studio.maps.kit import Kit, Rect
 from forge_studio.maps.parts import Part, block, moved, turned
 
 TILE = 16.0
 SEA = -15.0  # how far below the floor
+WIDEST = 2000.0  # of the sea, so that nobody sees its end; a part of Roblox may have 2048
 TIERS = ((13.0, 15.0, 0.0), (13.0, 28.0, 14.0), (16.0, 45.0, 28.0))  # depth, height, how far back
 
 
@@ -65,8 +66,10 @@ def sea(kit: Kit, rect: Rect) -> None:
     w, d, x, z = x1 - x0, z1 - z0, (x0 + x1) / 2, (z0 + z1) / 2
     main, foam = kit.look.sea
     rng = random.Random(f"sea{kit.wish.seed}")
-    parts = [block(min(w * 3.2, 2000), 2, min(d * 3.6, 2000), x, SEA - 2, z, main, name="Sea"),
+    parts = [block(WIDEST, 2, WIDEST, x, SEA - 2, z, main, name="Sea"),
              block(w + 27, 0.5, d + 27, x, SEA - 0.2, z, foam, name="Foam")]  # fmt: skip
+    for out, like_foam, high in ((86, 0.4, 0.2), (190, 0.17, 0.1)):  # it gets deeper outwards
+        parts.append(block(w + out, 0.4, d + out, x, SEA - 0.4 + high, z, between(main, foam, like_foam), name="Shallows"))  # fmt: skip
     for i in range(34):
         a, far = rng.uniform(0, 2 * math.pi), rng.uniform(1.12, 1.5)
         wide = rng.uniform(9, 30)

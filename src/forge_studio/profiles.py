@@ -48,6 +48,7 @@ GAME = (
     "forge_export_roblox_clips",
     "forge_set_keyframes", "forge_list_animations", "forge_manage_animation",
     "forge_create_prop", "forge_create_creature", "forge_build_creature", "forge_create_block_prop",
+    "forge_create_game_map",
     "forge_create_sound", "forge_create_ambience", "forge_create_music", "forge_compose_song",
     "forge_create_sprite", "forge_create_vfx", "forge_create_ui_kit", "forge_create_ui_screen",
     "forge_create_thumbnail", "forge_render_video", "forge_edit_video", "forge_list_media",
@@ -59,8 +60,8 @@ SCENE = (
     "forge_set_pivot", "forge_join_objects", "forge_separate_objects",
     "forge_list_assets", "forge_inspect_asset", "forge_validate_scale",
     "forge_snapshot", "forge_list_snapshots", "forge_restore_snapshot",
-    "forge_create_map", "forge_create_terrain", "forge_scatter_objects", "forge_create_prop",
-    "forge_create_block_prop", "forge_import_model",
+    "forge_create_game_map", "forge_create_map", "forge_create_terrain", "forge_scatter_objects",
+    "forge_create_prop", "forge_create_block_prop", "forge_create_creature", "forge_import_model",
     "forge_create_character", "forge_animate_character", "forge_animate_object",
     "forge_list_animations", "forge_render_video",
 )  # fmt: skip

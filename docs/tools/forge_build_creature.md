@@ -31,6 +31,7 @@ Units: metres, Z-up (Blender); angles in degrees.
 | `shade` | boolean | no | `true` | Paints soft light from above into the colours. |
 | `seed` | integer (≥ 0, ≤ 2147483647) | no | `1` | Another draw of the tones. |
 | `location` | list[number] (3 items) | no | `[0.0, 0.0, 0.0]` | Where it stands. |
+| `rotation_deg` | number (≥ -360, ≤ 360) | no | `0.0` | Turns it around the vertical axis. At 0 it looks to -Y. |
 
 Unknown parameters are rejected. Arrays may also be sent as JSON strings (a client quirk we tolerate).
 

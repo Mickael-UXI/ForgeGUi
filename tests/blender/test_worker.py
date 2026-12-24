@@ -65,7 +65,7 @@ REVIEWED_COMMANDS = {
     "animation.character", "animation.keyframes", "animation.list", "animation.manage", "animation.motion", "animation.read",
     "animation.object", "character.add_rig", "character.create", "props.create",
     "creature.build", "creature.ready", "props.blocks",
-    "world.map", "world.scatter", "world.terrain",
+    "world.map", "world.parts", "world.scatter", "world.terrain",
     "bake.run",
     "export.asset", "export.verify_roundtrip",
     "parts.build",

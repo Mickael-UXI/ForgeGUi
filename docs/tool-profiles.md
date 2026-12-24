@@ -1,6 +1,6 @@
 # Tool profiles
 
-Forge has 87 tools. Many AI clients read the whole list on every message and choose worse from a long one, so a
+Forge has 88 tools. Many AI clients read the whole list on every message and choose worse from a long one, so a
 **profile** decides which tools a client is shown. Nothing is lost: hidden tools can still be found and run.
 
 | Profile | Tools shown | Size of the list | For |

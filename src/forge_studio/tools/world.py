@@ -16,6 +16,7 @@ from forge_studio.models.creation import (
     ScatterInput,
     TerrainData,
 )
+from forge_studio.models.maps import CreateGameMapInput, GameMapData
 from forge_studio.tools.registry import ToolCallContext, ToolHints, forge_tool
 
 
@@ -135,11 +136,38 @@ async def scatter_objects(
 
 
 @forge_tool(
+    name="forge_create_game_map",
+    title="Create a map for a game",
+    group="world",
+    what="Builds the whole map of a Roblox game in one step, in the scale of a player: the belt and the bases with pedestals, gates and signs, the square with start, shop and boards, landmarks, cliffs and plants of the theme. It is built in Blender and written as a model and as a place for Roblox Studio, with named parts, attributes and tags that scripts can find.",
+    when="First choice for a map that people will play on, such as 'Steal a Dragon'. Do not build such a map from single shapes. Call it again with replace to try another theme, size or seed. For a landscape without a game use forge_create_map.",
+    returns="Where everything belongs (starts, bases, pedestals, shops), what it costs, and the two files for Roblox.",
+    input_model=CreateGameMapInput,
+    data_model=GameMapData,
+    hints=ToolHints(),
+    engine="procedural",
+    requires_blender=True,
+    units=True,
+    example={"game": "steal", "theme": "dragon", "title": "Steal a Dragon"},
+)
+async def create_game_map(
+    app: AppContext, params: CreateGameMapInput, ctx: ToolCallContext
+) -> ToolOutput[GameMapData]:
+    data, artifacts, warnings = await app.game_maps.create(params)
+    wide, deep = data.size_studs
+    return ToolOutput(
+        summary=f"Built the {params.theme} map '{data.collection}' ({params.game}), {wide:g} x {deep:g} studs, with {data.tris} triangles; {data.roblox_parts} parts in Roblox.",
+        data=data, artifacts=artifacts, warnings=warnings,
+        next_steps=["forge_render_preview", "forge_create_creature", "forge_create_character"],
+    )  # fmt: skip
+
+
+@forge_tool(
     name="forge_create_map",
     title="Create a map",
     group="world",
-    what="Builds a whole small place in one step: an island, forest, village, mountains or canyon with ground, water, plants, stones and buildings, all in one collection.",
-    when="For a first playable level or a backdrop. The same seed gives the same map. Large and dense maps cost triangles; the answer says how many.",
+    what="Builds a whole small landscape in one step: an island, forest, village, mountains or canyon with ground, water, plants, stones and buildings, all in one collection.",
+    when="For a landscape or a backdrop. For the map of a game with bases, shops and starts use forge_create_game_map. The same seed gives the same map. Large and dense maps cost triangles; the answer says how many.",
     returns="The ground, what was placed and how often, the total of objects and triangles, and the snapshot id.",
     input_model=CreateMapInput,
     data_model=MapData,

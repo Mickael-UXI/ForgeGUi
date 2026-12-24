@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from forge_studio.maps.parts import Part, Place, PlaceKind, Plan, Thing, Vec
+from forge_studio.maps.settle import settle
 
 if TYPE_CHECKING:
     from forge_studio.maps.looks import Look
@@ -115,6 +116,8 @@ class Kit:
                 return
 
     def plan(self, floor: Rect) -> Plan:
-        return Plan(
+        plan = Plan(
             self.wish.game, self.wish.theme, self.look.light, self.things, self.places, floor
         )
+        settle(plan.walk())
+        return plan

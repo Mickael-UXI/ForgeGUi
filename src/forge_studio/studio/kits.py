@@ -64,7 +64,8 @@ KITS: dict[str, Kit] = {
         ),
         _kit(
             "maps", "Whole places: game maps, islands, terrain, villages, many objects strewn.",
-            "create_map create_terrain scatter_objects create_prop create_block_prop build_model",
+            "create_game_map create_map create_terrain scatter_objects create_prop create_block_prop "
+            "build_model",
             "mapa* map maps mundo* world* cenario* scenery cena cenas scene scenes ilha* island* "
             "floresta* forest* selva* jungle* terreno* terrain* montanha* mountain* colina* hill "
             "hills vulcao vulcoes volcan* vila vilas vilarejo* village* cidade* city cities town* "

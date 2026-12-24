@@ -93,6 +93,15 @@ def scene_bounds(
     return lo, hi
 
 
+BACKDROP = "forge_backdrop"  # on an object that is only looked at from afar, such as the sea
+
+
+def in_view(scene: bpy.types.Scene) -> list[bpy.types.Object]:
+    """What a picture of the scene is about: everything, except what lies behind it."""
+    shown = [o for o in scene.objects if o.type in MESH_LIKE and not o.name.startswith("_forge_")]
+    return [o for o in shown if not o.get(BACKDROP)] or shown
+
+
 def object_summary(
     obj: bpy.types.Object, depsgraph: bpy.types.Depsgraph, *, detail: bool = False
 ) -> dict[str, Any]:

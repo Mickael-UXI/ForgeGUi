@@ -333,6 +333,7 @@ def _place(
         at += len(piece.mesh.v)
     bind(rig, body)
     rig.location = params["location"]
+    rig.rotation_euler.z = math.radians(params["rotation_deg"])
     clips = [_clip(ctx, c, rig, name, scale) for name in c.anims]
     if clips:
         idle = next((k for k in clips if k["name"].endswith("_Idle")), clips[0])
@@ -358,6 +359,7 @@ def _place(
         "saturation": S.num(default=1, minimum=0, maximum=2),
         "brightness": S.num(default=1, minimum=0.3, maximum=2),
         "location": S.vec(3, default=[0.0, 0.0, 0.0]),
+        "rotation_deg": S.num(default=0, minimum=-360, maximum=360),
         "max_tris": S.int(default=None, minimum=1),
     },
     mutating=True,
@@ -559,6 +561,7 @@ def _checked(piece: dict[str, Any]) -> dict[str, Any]:
         "shade": S.bool(default=True),
         "seed": S.int(default=1, minimum=0),
         "location": S.vec(3, default=[0.0, 0.0, 0.0]),
+        "rotation_deg": S.num(default=0, minimum=-360, maximum=360),
         "max_tris": S.int(default=None, minimum=1),
     },
     mutating=True,

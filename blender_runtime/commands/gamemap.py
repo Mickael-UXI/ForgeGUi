@@ -15,17 +15,24 @@ import bpy
 import numpy as np
 
 from blender_runtime.commands._common import (
+    BACKDROP,
     get_or_create_collection,
     get_or_create_simple_material,
     srgb_to_linear,
     update_depsgraph,
     world_bounds,
 )
-from blender_runtime.commands._meshutil import check_tri_limit, scene_tris
+from blender_runtime.commands._meshutil import (
+    check_tri_limit,
+    object_tris,
+    remove_object_and_orphan_mesh,
+    scene_tris,
+)
 from blender_runtime.commands.world import _check_objects
 from blender_runtime.registry import CommandContext, InvalidParams, S, command
 
 STUD = 0.28  # metres
+MAP = "forge_map"  # on every object of a map: its name
 BLOCK, WEDGE, TUBE, BALL = range(4)
 BLENDER = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float)  # its axes, from those of the planner
 Template = tuple[np.ndarray, list[tuple[int, ...]]]
@@ -248,14 +255,22 @@ def _material(color: str, finish: str) -> bpy.types.Material:
         "meshes": S.list_of(S.dict(), required=True, max_items=4000),
         "things": S.list_of(S.dict(), required=True, max_items=6000),
         "font": S.str(default=None, max_len=1024),
+        "replace": S.bool(default=False),
         "max_objects": S.int(default=None, minimum=1),
         "max_tris": S.int(default=None, minimum=1),
     },
     mutating=True,
 )
 def world_parts(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
-    things, before = params["things"], scene_tris()
-    _check_objects(len(things), params["max_objects"])
+    things, name = params["things"], params["name"]
+    old = [o for o in bpy.context.scene.objects if o.get(MAP) == name]
+    if old and not params["replace"]:
+        raise InvalidParams(
+            "there is a map called '%s' already: set replace to take its place, or give another "
+            "name" % name
+        )
+    before = scene_tris() - sum(map(object_tris, old))
+    _check_objects(len(things) - len(old), params["max_objects"])
     font = None
     if params["font"]:
         if not (params["font"].lower().endswith(".ttf") and os.path.isfile(params["font"])):
@@ -275,7 +290,7 @@ def world_parts(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
             mesh = Mesh()
             mesh.parts(one["parts"])
             _writing(mesh, one["texts"], font)
-            meshes.append(mesh.write("%s_%d" % (params["name"], index), materials))
+            meshes.append(mesh.write("%s_%d" % (name, index), materials))
             tris += users[index] * sum(len(p.vertices) - 2 for p in meshes[-1].polygons)
             check_tri_limit(before + tris, before, params["max_tris"], "This map")
     except BaseException:
@@ -286,10 +301,15 @@ def world_parts(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
         if font is not None:  # the letters are meshes now
             bpy.data.fonts.remove(font)
     ctx.progress(0.8, "placing %d things" % len(things))
-    collection = get_or_create_collection(params["name"])
+    for obj in old:
+        remove_object_and_orphan_mesh(obj)
+    collection = get_or_create_collection(name)
     made = []
     for thing in things:
-        obj = bpy.data.objects.new("%s_%s" % (params["name"], thing["name"]), meshes[thing["mesh"]])
+        obj = bpy.data.objects.new("%s_%s" % (name, thing["name"]), meshes[thing["mesh"]])
+        obj[MAP] = name
+        if thing.get("backdrop"):
+            obj[BACKDROP] = True
         obj.location = BLENDER @ np.array(thing["at"]) * STUD
         obj.rotation_euler.z = math.radians(thing["yaw"])
         obj.scale = [thing["scale"]] * 3

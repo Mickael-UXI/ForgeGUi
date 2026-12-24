@@ -49,11 +49,19 @@ def star(wide: float, deep: float, x: float, y: float, z: float, paint: Paint, *
     return [p for i in range(5) for p in spike(deep, out, 0.65 * out, x, y, z, paint, 90, 72 * i, **more)]  # fmt: skip
 
 
+def _channels(paint: Paint) -> list[int]:
+    return [int(paint.color[i : i + 2], 16) for i in (1, 3, 5)]
+
+
+def between(one: Paint, other: Paint, part: float) -> Paint:
+    """The finish of the first, and a colour that lies this far on the way to the second."""
+    pairs = zip(_channels(one), _channels(other), strict=True)
+    return Paint("#" + "".join(f"{round(a + (b - a) * part):02X}" for a, b in pairs), one.finish)
+
+
 def shade(paint: Paint, by: float) -> Paint:
     """Darker for less than 0, lighter for more."""
-    target = 255 if by > 0 else 0
-    parts = (int(paint.color[i : i + 2], 16) for i in (1, 3, 5))
-    return Paint("#" + "".join(f"{round(v + (target - v) * abs(by)):02X}" for v in parts), paint.finish)  # fmt: skip
+    return between(paint, Paint("#FFFFFF" if by > 0 else "#000000"), abs(by))
 
 
 def octagon(wide: float, h: float, x: float, y: float, z: float, paint: Paint, yaw: float = 0.0, **more: Any) -> list[Part]:  # fmt: skip

@@ -118,6 +118,7 @@ def rig_facts(rig: bpy.types.Object) -> dict[str, Any]:
         "left_hand": S.str(default="none", choices=ITEMS),
         "colors": S.dict(required=True),
         "location": S.vec(3, default=[0.0, 0.0, 0.0]),
+        "rotation_deg": S.num(default=0, minimum=-360, maximum=360),
         "max_tris": S.int(default=None, minimum=1),
     },
     mutating=True,
@@ -136,6 +137,7 @@ def create(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
     rig = build_armature("%s_Rig" % body.name, bones, params["kind"], collection)
     bind(rig, body)
     rig.location = params["location"]
+    rig.rotation_euler.z = math.radians(params["rotation_deg"])
     return {
         "object": object_summary(body, update_depsgraph(), detail=True), "rig": rig_facts(rig),
     }  # fmt: skip

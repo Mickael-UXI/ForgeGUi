@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, model_validator
 
 from forge_studio.models.common import ToolInput, Vec3
-from forge_studio.models.creation import ClipInfo, Color, RigInfo
+from forge_studio.models.creation import TURN, ClipInfo, Color, RigInfo
 from forge_studio.models.objects import ObjectInfo
 
 ReadyCreature = Literal[
@@ -59,6 +59,7 @@ class CreateCreatureInput(Tint):
         None, ge=0.05, le=200, description="Height in metres. Default: its size in studs x 0.28."
     )
     location: Vec3 = Field(default_factory=lambda: [0.0, 0.0, 0.0], description="Where it stands.")
+    rotation_deg: float = TURN
 
 
 class CreateBlockPropInput(Tint):
@@ -187,6 +188,7 @@ class BuildCreatureInput(ToolInput):
     shade: bool = Field(True, description="Paints soft light from above into the colours.")
     seed: int = Field(1, ge=0, le=2**31 - 1, description="Another draw of the tones.")
     location: Vec3 = Field(default_factory=lambda: [0.0, 0.0, 0.0], description="Where it stands.")
+    rotation_deg: float = TURN
 
     @model_validator(mode="after")
     def _names(self) -> BuildCreatureInput:

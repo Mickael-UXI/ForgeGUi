@@ -30,7 +30,9 @@ def test_a_kit_is_one_kind_of_work() -> None:
 @pytest.mark.parametrize(
     ("request_text", "tool"),
     [
-        ("mandei criar um mapa slop para roube um dragao", "forge_create_map"),
+        ("mandei criar um mapa slop para roube um dragao", "forge_create_game_map"),
+        ("mapa de simulador de pets", "forge_create_game_map"),
+        ("quero um cenário bonito", "forge_create_map"),
         ("Quero um cenário de floresta com ilhas", "forge_create_terrain"),
         ("a low poly island for my game", "forge_create_terrain"),
         ("make an obby with ten stages", "forge_create_map"),

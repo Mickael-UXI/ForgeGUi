@@ -22,6 +22,7 @@ GAP = 9.0  # between two bases
 SQUARE = 34.0  # half of the square
 END = 48.0  # from the last base to the edge
 GARDEN = 17.0  # behind the bases
+FAR = 90.0  # the square needs so much for its shops and the prize behind them
 CROSSING = 13.0  # half of the part of the belt that has no rails
 
 
@@ -31,7 +32,7 @@ def steal(kit: Kit) -> Plan:
     gap, square, garden = GAP * roomy, SQUARE * roomy, GARDEN * roomy
     deep, columns = builds.depth(wish.slots), math.ceil(count / 4)
     half = square + columns * (builds.WIDE + gap) + END
-    far = WALK + deep + garden
+    far = max(WALK + deep + garden, FAR)
     land: Rect = (-half, -far, half, far + 6)
 
     lots = [
@@ -184,19 +185,17 @@ def _gardens(
                 kit, (edge, row * (WALK + 5), side * (x1 - 8), row * (WALK + deep + 10)), side, 13
             )
     # behind the bases, and between them
+    near = WALK + deep + 5
     for row, end, tall in ((-1, z0, True), (1, z1, False)):
-        x = x0 + 14
-        while x < x1 - 12:
-            if abs(x) > square:
-                near = WALK + deep + 5
-                kit.tuft(
-                    x + rng.uniform(-2, 2),
-                    row * rng.uniform(near, max(near + 1, abs(end) - 6)),
-                    11,
-                    tall or rng.random() < 0.3,
-                    int(x > 0),
-                )
-            x += 12
+        wide = max(abs(end) - 6 - near, 1)
+        lines = math.ceil(wide / 19)
+        for line in range(lines):
+            x = x0 + 14 + 6 * line
+            while x < x1 - 12:
+                if abs(x) > square:
+                    z = near + wide * (line + rng.random()) / lines
+                    kit.tuft(x + rng.uniform(-2, 2), row * z, 11, tall or rng.random() < 0.3, int(x > 0))  # fmt: skip
+                x += 12
     for x, row in lots[:count]:
         side = 1 if x > 0 else -1
         for z in (WALK + 9, WALK + deep * 0.5, WALK + deep - 8):

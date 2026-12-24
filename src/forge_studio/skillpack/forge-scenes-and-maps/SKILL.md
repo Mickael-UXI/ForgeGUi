@@ -3,7 +3,7 @@ name: forge-scenes-and-maps
 description: Turns a paragraph into a landscape or level with ground, plants, buildings, a path and a point to look at. Use when someone asks for a map, island, village, forest, level, diorama, or wants many things spread over a surface. Do not use for a single prop, for the inside of a building made of grid pieces, or only to set up a render.
 license: MIT
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   area: scenes
 ---
 
@@ -14,7 +14,9 @@ A map works when the eye knows where to go: one large thing, a way to it, and ca
 ## Procedure
 
 1. Read the paragraph and write five lines: ground, one main thing, path, plants, mood. Ask nothing that a default can answer.
-2. Is it an island, forest, village, mountains or canyon? `forge_create_map` makes a whole map in one call. Then change what is special.
+2. Is it for a game that people play in, with bases, shops and a belt? `forge_create_game_map` plans and builds all of it in one
+   call, writes the files for Roblox, and tells in `places` where each creature belongs and how far it turns.
+   Is it an island, forest, village, mountains or canyon to look at? `forge_create_map` makes it. Then change what is special.
 3. Else make the ground with `forge_create_terrain`. `size` in metres, `height` about a tenth of the size for hills, a third for mountains.
 4. Set the main thing first, at a third of the picture and not in the middle. It should be at least twice as tall as anything near it.
 5. Make two or three kinds of plants and rocks away from the map, then `forge_scatter_objects` over the ground. `lowest` keeps
@@ -76,5 +78,6 @@ These calls run in this order in a new project. Change names and numbers, keep t
 
 ## Changes
 
+- 1.2.0: a map for a game comes from one call.
 - 1.1.0: names the props for block worlds.
 - 1.0.0: first version.

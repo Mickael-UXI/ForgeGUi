@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 from collections import Counter, deque
 from collections.abc import Iterator
+from typing import Any, get_args
 
 import numpy as np
 import pytest
 
 from forge_studio.maps import GAMES, THEMES, Wish, plan_map
 from forge_studio.maps.parts import Part, Plan, Thing
+from forge_studio.models.maps import CreateGameMapInput
+from forge_studio.services.game_map_service import ROOMY, wish_of
 
 STEP = 2.0  # studs that a figure walks up without a jump
 EVERY = [(game, theme) for game in GAMES for theme in THEMES]
@@ -92,6 +96,62 @@ def test_as_many_bases_and_slots_as_wished(places: int, slots: int) -> None:
     assert all(sum(c.name.startswith("Slot") for c in b.children) == slots for b in bases)
 
 
+WISHES = [
+    {"size": "compact", "places": 12, "slots": 12, "density": 1.5},
+    {"size": "compact", "places": 2, "slots": 4, "density": 0},
+    {"size": "large", "places": 12, "slots": 8, "density": 1.5},
+    {"size": "large", "places": 5, "slots": 4, "density": 0.5},
+]
+
+
+@pytest.mark.parametrize("game", GAMES)
+@pytest.mark.parametrize("asked", WISHES)
+def test_the_ends_of_what_one_can_wish_for_still_make_a_good_map(
+    game: str, asked: dict[str, Any]
+) -> None:
+    wish = wish_of(CreateGameMapInput.model_validate({"game": game, "theme": "jungle", **asked}))
+    plan = plan_map(wish)
+    assert 500 < plan.count() < 10_000
+    walk = Walk(plan, room=1.5)
+    spawn = plan.place("Spawn")
+    seen = walk.reached(spawn.at[0], spawn.at[2])
+    assert not [p.name for p in plan.places if not near(walk, seen, p.at[0], p.at[2], 4)]
+    assert not [(a[0].name, b[0].name) for a, b, _ in fights(plan)]
+
+
+def stuck(plan: Plan) -> list[tuple[str, str]]:
+    """Things that stand in each other, such as a lamp in a shop."""
+    solid = [
+        (thing, [p for p in thing.placed() if p.straight and not p.ghost])
+        for thing in plan.walk()
+        if thing.folder in ("Square", "Props", "Bases", "Belt", "Landmarks") and not thing.backdrop
+    ]
+    found = []
+    for (a, parts), (b, others) in itertools.combinations(solid, 2):
+        for p, q in itertools.product(parts, others):
+            if all(abs(p.at[n] - q.at[n]) < (p.box[n] + q.box[n]) / 2 - 0.5 for n in range(3)):
+                found.append((f"{a.name}/{p.name}", f"{b.name}/{q.name}"))
+                break
+    return found
+
+
+@pytest.mark.parametrize(("game", "theme"), EVERY)
+def test_nothing_stands_in_something_else(game: str, theme: str) -> None:
+    assert not stuck(plan_map(Wish(game=game, theme=theme)))
+
+
+@pytest.mark.parametrize("slots", [4, 6, 9, 12])
+@pytest.mark.parametrize("roomy", ROOMY.values())
+def test_not_even_when_the_map_is_small(slots: int, roomy: float) -> None:
+    assert not stuck(plan_map(Wish(places=3 + slots % 5, slots=slots, roomy=roomy)))
+
+
+def test_what_can_be_wished_for_is_what_there_is() -> None:
+    fields = CreateGameMapInput.model_fields
+    assert get_args(fields["game"].annotation) == GAMES
+    assert get_args(fields["theme"].annotation) == THEMES
+
+
 def test_the_same_wish_gives_the_same_map_and_another_seed_only_other_plants() -> None:
     one, two, other = (plan_map(Wish(seed=s)) for s in (4, 4, 5))
     assert one.as_json() == two.as_json() != other.as_json()
@@ -155,6 +215,16 @@ def test_no_two_colours_fight_for_one_face(game: str, theme: str) -> None:
     found = [
         (f"{a.name}/{p.name}{p.size}", f"{b.name}/{q.name}{q.size}", where)
         for (a, p), (b, q), where in fights(plan_map(Wish(game=game, theme=theme)))
+    ]
+    assert not found, found[:12]
+
+
+@pytest.mark.parametrize("seed", range(2, 14))
+def test_nor_do_they_when_chance_puts_the_rocks_elsewhere(seed: int) -> None:
+    wish = Wish(theme=THEMES[seed % 8], seed=seed, places=2 + seed % 11, slots=4 + seed % 9)
+    found = [
+        (f"{a.name}/{p.name}{p.size}", f"{b.name}/{q.name}{q.size}", where)
+        for (a, p), (b, q), where in fights(plan_map(wish))
     ]
     assert not found, found[:12]
 

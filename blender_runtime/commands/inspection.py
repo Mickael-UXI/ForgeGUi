@@ -8,6 +8,7 @@ import bpy
 
 from blender_runtime.commands._common import (
     get_objects,
+    in_view,
     object_summary,
     round_list,
     scene_bounds,
@@ -62,7 +63,7 @@ def inspect_scene(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]
         if len(window) == len(ordered)
         else [object_summary(o, depsgraph) for o in ordered]
     )
-    bounds = scene_bounds(ordered, depsgraph)
+    bounds = scene_bounds(in_view(scene), depsgraph)
     return {
         "scene": {
             "name": scene.name,

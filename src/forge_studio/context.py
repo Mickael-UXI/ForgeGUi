@@ -16,6 +16,7 @@ from forge_studio.services.bake_service import BakeService
 from forge_studio.services.blender_service import BlenderService
 from forge_studio.services.creation_service import CreationService
 from forge_studio.services.export_service import ExportService
+from forge_studio.services.game_map_service import GameMapService
 from forge_studio.services.material_service import MaterialService
 from forge_studio.services.media_service import MediaService
 from forge_studio.services.modeling_service import ModelingService
@@ -69,6 +70,7 @@ class AppContext:
         self.modeling = ModelingService(self.backend, self.projects, self.snapshots, self.limits)
         self.uv = UVService(self.backend, self.modeling)
         self.creation = CreationService(self.modeling, self.limits, self.policy)
+        self.game_maps = GameMapService(self.modeling, self.projects, self.limits)
         self.media = MediaService(self.projects)
         self.materials = MaterialService(
             self.backend,

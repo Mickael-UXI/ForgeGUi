@@ -17,8 +17,8 @@ import bpy
 from mathutils import Vector
 
 from blender_runtime.commands._common import (
-    MESH_LIKE,
     get_objects,
+    in_view,
     round_list,
     scene_bounds,
     update_depsgraph,
@@ -90,11 +90,7 @@ def preview(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
     if not path.lower().endswith(".png"):
         raise CommandError("preview path must end with .png", {"path": path})
     scene = bpy.context.scene
-    targets = (
-        get_objects(params["objects"])
-        if params["objects"]
-        else [o for o in scene.objects if o.type in MESH_LIKE and not o.name.startswith("_forge_")]
-    )
+    targets = get_objects(params["objects"]) if params["objects"] else in_view(scene)
     depsgraph = update_depsgraph()
     bounds = scene_bounds(targets, depsgraph)
     if bounds is None:

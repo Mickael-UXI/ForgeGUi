@@ -14,6 +14,9 @@ from forge_studio.models.objects import ObjectInfo
 Color = Annotated[str, Field(min_length=3, max_length=20)]
 NAME = Field(None, min_length=1, max_length=50, description="Name of the new object.")
 SEED = Field(1, ge=0, le=2**31 - 1, description="Another number gives another variation.")
+TURN = Field(
+    0.0, ge=-360, le=360, description="Turns it around the vertical axis. At 0 it looks to -Y."
+)
 
 
 class RigKind(StrEnum):
@@ -167,6 +170,7 @@ class CreateCharacterInput(ToolInput):
     location: Vec3 = Field(
         default_factory=lambda: [0.0, 0.0, 0.0], description="Where the feet stand, metres."
     )
+    rotation_deg: float = TURN
 
     @field_validator("horns", mode="before")
     @classmethod

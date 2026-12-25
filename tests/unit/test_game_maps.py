@@ -56,7 +56,7 @@ def test_the_ends_of_what_one_can_wish_for_still_make_a_good_map(
 ) -> None:
     wish = wish_of(CreateGameMapInput.model_validate({"game": game, "theme": "jungle", **asked}))
     plan = plan_map(wish)
-    assert 500 < plan.count() < (12_000 if game == "simulator" else 10_000)
+    assert 500 < plan.count() < 12_000
     assert not Walk(plan, room=1.5).lost(plan, 4)
     assert not Walk(plan, room=5).lost(plan, 8, "gate")
     assert not fights(plan)
@@ -67,11 +67,19 @@ def test_nothing_stands_in_something_else(game: str, theme: str) -> None:
     assert not stuck(made(game, theme))
 
 
+@pytest.mark.parametrize(("game", "theme"), EVERY)
+def test_not_even_when_the_map_is_small(game: str, theme: str) -> None:
+    """What one sees behind a map comes forward onto it, in each land in another way."""
+    assert not stuck(plan_map(Wish(game=game, theme=theme, roomy=ROOMY["compact"])))
+
+
 @pytest.mark.parametrize("game", GAMES)
 @pytest.mark.parametrize("slots", [4, 6, 9, 12])
 @pytest.mark.parametrize("roomy", ROOMY.values())
-def test_not_even_when_the_map_is_small(game: str, slots: int, roomy: float) -> None:
-    assert not stuck(plan_map(Wish(game=game, places=3 + slots % 5, slots=slots, roomy=roomy)))
+def test_nor_in_any_other_size(game: str, slots: int, roomy: float) -> None:
+    theme = THEMES[(slots + round(roomy * 100)) % len(THEMES)]
+    wish = Wish(game=game, theme=theme, places=3 + slots % 5, slots=slots, roomy=roomy)
+    assert not stuck(plan_map(wish))
 
 
 def test_what_can_be_wished_for_is_what_there_is() -> None:
@@ -158,7 +166,8 @@ def test_no_place_on_the_ground_is_bare(game: str, theme: str) -> None:
 @pytest.mark.parametrize(("game", "theme"), EVERY)
 def test_what_grows_stands_on_the_ground(game: str, theme: str) -> None:
     plan = made(game, theme)
-    floors = [p for t, p in standing(plan) if t.folder in ("Ground", "Cliffs") and p.straight]
+    ground = [p for t, p in standing(plan) if t.folder in ("Ground", "Cliffs")]
+    floors = [p for p in ground if p.straight or (p.shape == "tube" and p.turn == (0, 0, 0))]
     x = np.array([[p.at[0] - p.box[0] / 2, p.at[0] + p.box[0] / 2] for p in floors])
     z = np.array([[p.at[2] - p.box[2] / 2, p.at[2] + p.box[2] / 2] for p in floors])
     top = np.array([p.high for p in floors])

@@ -21,7 +21,7 @@ WALK = 26.0  # where the bases begin
 GAP = 9.0  # between two bases
 SQUARE = 34.0  # half of the square
 END = 48.0  # from the last base to the edge
-GARDEN = 17.0  # behind the bases
+GARDEN = 17.0  # behind the bases, never less: what stands behind the map comes forward to there
 FAR = 90.0  # the square needs so much for its shops and the prize behind them
 CROSSING = 13.0  # half of the part of the belt that has no rails
 
@@ -29,7 +29,7 @@ CROSSING = 13.0  # half of the part of the belt that has no rails
 def steal(kit: Kit) -> Plan:
     wish, say = kit.wish, words(kit.wish.language)
     count, roomy = wish.places or 8, wish.roomy
-    gap, square, garden = GAP * roomy, SQUARE * roomy, GARDEN * roomy
+    gap, square, garden = GAP * roomy, SQUARE * roomy, GARDEN * max(roomy, 1.0)
     deep, columns = builds.depth(wish.slots), math.ceil(count / 4)
     half = square + columns * (builds.WIDE + gap) + END
     far = max(WALK + deep + garden, FAR)

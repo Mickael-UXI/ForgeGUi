@@ -140,7 +140,7 @@ def _corners(part: Part) -> np.ndarray:
     return out @ turn + np.array(part.at)[[0, 2]]
 
 
-def _meet(p: Part, q: Part) -> bool:
+def meet(p: Part, q: Part) -> bool:
     """Whether two upright blocks are in each other, however they are turned."""
     if abs(p.at[1] - q.at[1]) >= (p.size[1] + q.size[1]) / 2 - 0.5:
         return False
@@ -158,7 +158,7 @@ def stuck(plan: Plan) -> list[tuple[str, str]]:
     solid = [
         (thing, [p for p in thing.placed() if p.shape == "block" and not (p.turn[0] or p.turn[2] or p.ghost)])
         for thing in plan.walk()
-        if thing.folder not in ("Ground", "Cliffs", "Plants", "Sky", "BaseParts") and not thing.backdrop
+        if thing.folder not in ("Ground", "Cliffs", "Plants", "Sky", "BaseParts", "PlotParts")
     ]  # fmt: skip
     solid = [(thing, parts) for thing, parts in solid if parts]
 
@@ -173,10 +173,10 @@ def stuck(plan: Plan) -> list[tuple[str, str]]:
         if (np.minimum(high[i], high[j]) - np.maximum(low[i], low[j])).min() < 0.5:
             continue
         (a, parts), (b, others) = solid[i], solid[j]
-        if {a.name, b.name} == JOINED:
+        if {a.name, b.name} == JOINED or (a.backdrop and b.backdrop):
             continue
         for p, q in itertools.product(parts, others):
-            if math.dist(p.at, q.at) < (math.hypot(*p.size) + math.hypot(*q.size)) / 2 and _meet(
+            if math.dist(p.at, q.at) < (math.hypot(*p.size) + math.hypot(*q.size)) / 2 and meet(
                 p, q
             ):
                 found.append((f"{a.name}/{p.name}", f"{b.name}/{q.name}"))
@@ -191,6 +191,8 @@ def fights(plan: Plan) -> list[tuple[str, str, str]]:
     low = np.array([[p.at[i] - p.box[i] / 2 for i in range(3)] for _, p in straight])
     high = np.array([[p.at[i] + p.box[i] / 2 for i in range(3)] for _, p in straight])
     solid = np.array([p.paint.finish != "glass" for _, p in straight])
+    round_ = [p for _, p in standing(plan) if p.shape == "tube" and not (p.turn[0] or p.turn[2])]
+    tubes = np.array([(*p.at, p.size[0] / 2, p.size[1] / 2) for p in round_ if p.paint.finish != "glass"])  # fmt: skip
     numbers = {paint: i for i, paint in enumerate({p.paint for _, p in straight})}
     paint = np.array([numbers[p.paint] for _, p in straight])
     found = []
@@ -212,7 +214,9 @@ def fights(plan: Plan) -> list[tuple[str, str, str]]:
                 spots = a + (b - a) * np.array(np.meshgrid(*[(0.1, 0.5, 0.9)] * 3)).T.reshape(-1, 3)
                 spots[:, axis] = face[i] + side * 0.05  # just before it: is it covered there?
                 inside = (low[solid] < spots[:, None]) & (spots[:, None] < high[solid])
-                if not inside.all(axis=2).any(axis=1).all():
+                away = spots[:, None] - tubes[:, :3]
+                within = (np.hypot(away[..., 0], away[..., 2]) < tubes[:, 3]) & (abs(away[..., 1]) < tubes[:, 4])  # fmt: skip
+                if not (inside.all(axis=2).any(axis=1) | within.any(axis=1)).all():
                     (s, p), (t, q) = straight[i], straight[j]
                     found.append((f"{s.name}/{p.name}{p.size}", f"{t.name}/{q.name}{q.size}", "-+"[side > 0] + "xyz"[axis]))  # fmt: skip
     return found

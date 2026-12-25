@@ -3074,6 +3074,7 @@ export const PT = {
   "Put a map into the game": "Colocar um mapa no jogo",
   "simulator": "simulador",
   "zones": "zonas",
+  "tycoon": "tycoon (fábricas)",
 };
 
 // Messages of the server with something variable inside.

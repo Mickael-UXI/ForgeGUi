@@ -7,8 +7,9 @@ from forge_studio.maps.parts import Plan
 from forge_studio.maps.simulator import simulator
 from forge_studio.maps.steal import steal
 from forge_studio.maps.themes import LOOKS
+from forge_studio.maps.tycoon import tycoon
 
-_MAKERS = {"steal": steal, "simulator": simulator}
+_MAKERS = {"steal": steal, "simulator": simulator, "tycoon": tycoon}
 GAMES = tuple(_MAKERS)
 THEMES = tuple(LOOKS)
 __all__ = ["GAMES", "THEMES", "Plan", "Wish", "plan_map"]

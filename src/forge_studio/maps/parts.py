@@ -128,7 +128,8 @@ class Thing:
 
 
 PlaceKind = Literal[
-    "spawn", "gate", "slot", "shop", "belt", "zone", "egg", "heap", "checkpoint", "goal", "team"
+    "spawn", "gate", "slot", "cash", "shop", "belt", "zone", "egg", "heap", "checkpoint", "goal",
+    "team",
 ]  # fmt: skip
 
 

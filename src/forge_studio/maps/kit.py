@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from forge_studio.maps.parts import Part, Place, PlaceKind, Plan, Thing, Vec
+from forge_studio.maps.parts import Part, Place, PlaceKind, Plan, Thing, Vec, turned
 from forge_studio.maps.settle import settle
 
 if TYPE_CHECKING:
@@ -43,6 +43,7 @@ class Kit:
         self.places: list[Place] = []
         self.levels: list[tuple[Rect, float]] = []
         self._kept: list[Rect] = []
+        self._turned: list[tuple[tuple[float, float, float], Rect]] = []
         self._grown: list[tuple[float, float, float]] = []
         self._models: dict[tuple[str, Maker, int], list[Part]] = {}
         self._settled: set[int] = set()
@@ -73,6 +74,16 @@ class Kit:
         self.things.append(thing)
         return thing
 
+    def stand(self, yard: Thing, at: Vec, yaw: float) -> Thing:
+        """A thing with others in it, made as if it stood in the middle and looked to -z. Faces in
+        one plane are parted before it is turned: afterwards they do not lie along the axes."""
+        for thing in yard.walk():
+            settle([Thing(thing.name, thing.folder, thing.parts)])
+        settle(yard.walk())
+        placed = yard.moved(at, yaw)
+        self.things.append(placed)
+        return placed
+
     def spot(self, name: str, kind: PlaceKind, x: float, z: float, y: float = 0.0, yaw: float = 0.0) -> None:  # fmt: skip
         self.places.append(Place(name, kind, (x, y, z), yaw % 360))
 
@@ -81,6 +92,13 @@ class Kit:
     def keep(self, x0: float, z0: float, x1: float, z1: float) -> None:
         """Nothing grows here: one walks or something stands there."""
         self._kept.append((min(x0, x1), min(z0, z1), max(x0, x1), max(z0, z1)))
+
+    def keep_turned(self, at: tuple[float, float, float], rect: Rect) -> None:
+        """The same for what stands turned: ``at`` is x, z and yaw, and the field is measured there."""
+        self._turned.append((at, rect))
+
+    def keep_round(self, x: float, z: float, out: float) -> None:
+        self._grown.append((x, z, out))
 
     def level(self, x0: float, z0: float, x1: float, z1: float, y: float) -> None:
         """A floor that something can stand on. A later one lies on top of an earlier one."""
@@ -93,8 +111,17 @@ class Kit:
         return None
 
     def free(self, x: float, z: float, room: float) -> bool:
-        kept = any(x0 - room < x < x1 + room and z0 - room < z < z1 + room for x0, z0, x1, z1 in self._kept)  # fmt: skip
-        return not kept and all((x - a) ** 2 + (z - b) ** 2 > (room + r) ** 2 for a, b, r in self._grown)  # fmt: skip
+        def within(rect: Rect, x: float, z: float) -> bool:
+            x0, z0, x1, z1 = rect
+            return x0 - room < x < x1 + room and z0 - room < z < z1 + room
+
+        if any(within(rect, x, z) for rect in self._kept):
+            return False
+        for (a, b, yaw), rect in self._turned:
+            px, _, pz = turned((x - a, 0.0, z - b), -yaw)
+            if within(rect, px, pz):
+                return False
+        return all((x - a) ** 2 + (z - b) ** 2 > (room + r) ** 2 for a, b, r in self._grown)  # fmt: skip
 
     def covered(self, rect: Rect) -> bool:
         x0, z0, x1, z1 = rect

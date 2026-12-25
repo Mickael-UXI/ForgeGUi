@@ -7,7 +7,7 @@ import random
 
 from forge_studio.maps.forms import arc, egg, limb, spike, stairs
 from forge_studio.maps.looks import Look, paints
-from forge_studio.maps.parts import Paint, Part, ball, block, tube
+from forge_studio.maps.parts import Paint, Part, ball, block, moved, tube
 from forge_studio.maps.plants import Rng, blades, boulder, flowers, palm, pebbles
 
 LAPIS, RUBY = Paint("#2456C9"), Paint("#E0344B")
@@ -117,33 +117,42 @@ def pyramid(look: Look) -> list[Part]:
     light, middle, dark = look.stone
     gold, rng = look.trim, random.Random(look.name)
     made: list[Part] = []
-    count, high = 10, 9.4
+    count, high, back = 10, 9.4, 8.0  # so far behind its stairs and statues that they fit
     for i in range(count):
         wide = 118 - 11.2 * i
         paint = gold if i > 7 else (look.path[0], light, look.path[1])[i % 3]
-        made.append(block(wide, high + 0.6, wide, 0, -1 + high * i, 0, paint))
+        made.append(block(wide, high + 0.6, wide, 0, -1 + high * i, back, paint))
         if i < 8:
             for k in range(4 - i // 3):  # stones that stand out, and gaps
                 w = rng.uniform(5, 11)
                 x = rng.uniform(9, wide / 2 - w / 2 - 1) * rng.choice((-1, 1))
-                made.append(block(w, high * 0.46, 1.6, x, -0.6 + high * (i + 0.5 * (k % 2)), -wide / 2 - 0.05 * k, (middle, light)[k % 2]))
+                made.append(block(w, high * 0.46, 1.6, x, -0.6 + high * (i + 0.5 * (k % 2)), back - wide / 2 - 0.05 * k, (middle, light)[k % 2]))
     top = -1 + high * count
-    made += [block(4, 6, 4, 0, top, 0, gold), ball(11, 0, top + 9, 0, look.glow[0], ghost=True)]
+    made += [block(4, 6, 4, 0, top, back, gold), ball(11, 0, top + 9, back, look.glow[0], ghost=True)]
     # the way in
-    made += stairs(20.3, 19.6, 17, 9, 0, -1, -72.3, (light, middle))
-    made += [
+    made += stairs(20.3, 19.6, 18, 9, 0, -1, -55, (light, middle))
+    made += moved([
         block(27, 25, 9, 0, 17.6, -49.6, light), block(31, 4, 11, 0, 42, -49.6, middle), block(23, 2.4, 9.8, 0, 38, -49.7, LAPIS), block(12, 17, 1.4, 0, 18, -54.4, look.bone[2]), block(7.6, 13.6, 1.2, 0, 18.2, -55, look.glow[0], ghost=True),
         Part("tube", (8, 1.6, 8), (0, 47.8, -53), gold, (90, 0, 0)), *(block(3, 19, 3, s * 8.6, 18, -55, gold) for s in (-1, 1)),
-    ]
+    ], (0, 0, back))
     for s in (-1, 1):
-        made += [  # obelisks and jackals
-            block(13, 4, 13, s * 40, -1, -66, dark), block(8, 30, 8, s * 40, 2.6, -66, light), block(6.8, 20, 6.8, s * 40, 32, -66, light), block(5, 4, 5, s * 40, 51.8, -66, gold), block(2.6, 4, 2.6, s * 40, 55.6, -66, gold),
-            *(block(4.4, 3, 0.9, s * 40, 8 + 7 * i, -70.2 + 0.6 * (i > 3), (LAPIS, RUBY, gold)[i % 3]) for i in range(6)),
-            block(8, 5, 19, s * 19, -1, -78, dark), egg(6.4, 6.6, 13, s * 19, 3.4, -74.6, LAPIS), egg(5.6, 9, 5.8, s * 19, 3.6, -80, LAPIS), tube(4.8, 1.6, s * 19, 11, -80.6, gold),
-            block(4, 3.6, 4.4, s * 19, 12.4, -81.4, LAPIS), block(2.3, 1.9, 4.6, s * 19, 12.6, -85.4, LAPIS), block(1.3, 0.9, 0.9, s * 19, 14, -87.6, gold),
-            *(block(1.8, 1.7, 8.4, s * 19 + e, 4, -83, LAPIS) for e in (-1.7, 1.7)), *(q for e in (-1.2, 1.2) for q in spike(1.1, 6.4, 2.2, s * 19 + e, 15.6, -80.8, LAPIS, 90)),
+        x, z = s * 45, -58
+        made += [  # an obelisk
+            block(13, 4, 13, x, -1, z, dark), block(8, 30, 8, x, 2.6, z, light), block(6.8, 20, 6.8, x, 32, z, light), block(5, 4, 5, x, 51.8, z, gold), block(2.6, 4, 2.6, x, 55.6, z, gold),
+            *(block(4.4, 3, 0.9, x, 8 + 7 * i, z - 4.2 + 0.6 * (i > 3), (LAPIS, RUBY, gold)[i % 3]) for i in range(6)),
         ]
+        made += moved(jackal(look), (s * 25, 0, -58), 90 * s)
     return made
+
+
+def jackal(look: Look) -> list[Part]:
+    """It lies on its socle and looks to the way in."""
+    gold = look.trim
+    return [
+        block(8, 5, 19, 0, -1, 0, look.stone[2]), egg(6.4, 6.6, 13, 0, 3.4, 3.4, LAPIS), egg(5.6, 9, 5.8, 0, 3.6, -2, LAPIS), tube(4.8, 1.6, 0, 11, -2.6, gold),
+        block(4, 3.6, 4.4, 0, 12.4, -3.4, LAPIS), block(2.3, 1.9, 4.6, 0, 12.6, -7.4, LAPIS), block(1.3, 0.9, 0.9, 0, 14, -9.6, gold),
+        *(block(1.8, 1.7, 8.4, e, 4, -5, LAPIS) for e in (-1.7, 1.7)), *(q for e in (-1.2, 1.2) for q in spike(1.1, 6.4, 2.2, e, 15.6, -2.8, LAPIS, 90)),
+    ]
 
 
 LOOK = Look(

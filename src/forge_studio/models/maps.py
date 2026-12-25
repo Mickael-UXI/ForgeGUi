@@ -14,10 +14,11 @@ MapTheme = Literal["dragon", "meadow", "jungle", "candy", "snow", "desert", "hau
 
 
 class CreateGameMapInput(ToolInput):
-    game: Literal["steal", "simulator"] = Field(
+    game: Literal["steal", "simulator", "tycoon"] = Field(
         description="steal: creatures come along a belt, everybody has a base with pedestals, and "
         "others break in ('Steal a ...'). simulator: a start with shops, and zones behind gates "
-        "that open one after the other, each with eggs and things to break."
+        "that open one after the other, each with eggs and things to break. tycoon: everybody "
+        "builds a factory with droppers, a belt and pads to buy at, around a square."
     )
     theme: MapTheme = Field(description="Decides the colours, the plants, the landmarks and the light.")  # fmt: skip
     title: str = Field(
@@ -26,15 +27,17 @@ class CreateGameMapInput(ToolInput):
     )  # fmt: skip
     language: Literal["en", "pt"] = Field("en", description="Of the signs: shop, sell and so on.")
     places: int | None = Field(
-        None, ge=2, le=12, description="steal: bases for players (8). simulator: zones (5)."
-    )
+        None, ge=2, le=12,
+        description="steal: bases for players (8). simulator: zones (5). tycoon: plots (6).",
+    )  # fmt: skip
     zones: list[MapTheme] = Field(
         default_factory=list, max_length=12,
         description="simulator: the theme of each zone in order. Empty: all other themes in turn.",
     )  # fmt: skip
     slots: int = Field(
         8, ge=4, le=12,
-        description="steal: pedestals in each base. simulator: things to break in each zone.",
+        description="steal: pedestals in each base. simulator: things to break in each zone. "
+        "tycoon: things to buy on each plot.",
     )  # fmt: skip
     size: Literal["compact", "normal", "large"] = Field(
         "normal", description="How much room is between the things."

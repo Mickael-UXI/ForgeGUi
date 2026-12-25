@@ -4095,11 +4095,12 @@
           "type": "number"
         },
         "game": {
-          "description": "steal: creatures come along a belt, everybody has a base with pedestals, and others break in ('Steal a ...'). simulator: a start with shops, and zones behind gates that open one after the other, each with eggs and things to break. tycoon: everybody builds a factory with droppers, a belt and pads to buy at, around a square.",
+          "description": "steal: creatures come along a belt, everybody has a base with pedestals, and others break in ('Steal a ...'). simulator: a start with shops, and zones behind gates that open one after the other, each with eggs and things to break. tycoon: everybody builds a factory with droppers, a belt and pads to buy at, around a square. obby: stages of jumps over the sky, each with another kind of obstacle and a checkpoint before it, from a start up to the finish.",
           "enum": [
             "steal",
             "simulator",
-            "tycoon"
+            "tycoon",
+            "obby"
           ],
           "title": "Game",
           "type": "string"
@@ -4134,7 +4135,7 @@
             }
           ],
           "default": null,
-          "description": "steal: bases for players (8). simulator: zones (5). tycoon: plots (6).",
+          "description": "steal: bases for players (8). simulator: zones (5). tycoon: plots (6). obby: stages (10).",
           "title": "Places"
         },
         "replace": {
@@ -4164,7 +4165,7 @@
         },
         "slots": {
           "default": 8,
-          "description": "steal: pedestals in each base. simulator: things to break in each zone. tycoon: things to buy on each plot.",
+          "description": "steal: pedestals in each base. simulator: things to break in each zone. tycoon: things to buy on each plot. obby: jumps in each stage.",
           "maximum": 12,
           "minimum": 4,
           "title": "Slots",

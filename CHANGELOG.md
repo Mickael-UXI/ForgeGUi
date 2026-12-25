@@ -19,8 +19,9 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 
 ### Added
 - **Whole maps for Roblox games in one call.** `forge_create_game_map` plans a map for "steal a ..." games (a belt between bases with pedestals),
-  simulators (a square and terraces, each of them another land behind a gate) and tycoons (a plot for each player with droppers, upgraders and
-  a pad for everything one buys). Eight themes, each with its own ground, plants, gates and landmark. Every way is wide enough and leads
+  simulators (a square and terraces, each of them another land behind a gate), tycoons (a plot for each player with droppers, upgraders and
+  a pad for everything one buys) and obbies (up to twelve stages over the sky, each with another kind of obstacle, where every jump can be
+  done and none can be left out). Eight themes, each with its own ground, plants, gates and landmark. Every way is wide enough and leads
   somewhere, no place is bare, and parts carry names, tags and attributes for scripts. It comes as a scene, as a model and as a place that
   Roblox Studio opens, and the Roblox page puts it into the game that is open.
 - Creatures and characters can be turned when they are made (`rotation_deg`), so that they look at the way in front of them.

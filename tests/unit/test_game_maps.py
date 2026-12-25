@@ -57,9 +57,11 @@ def test_the_ends_of_what_one_can_wish_for_still_make_a_good_map(
     wish = wish_of(CreateGameMapInput.model_validate({"game": game, "theme": "jungle", **asked}))
     plan = plan_map(wish)
     assert 500 < plan.count() < 12_000
+    assert not fights(plan)
+    if game == "obby":  # other tests measure its jumps, in these sizes too
+        return
     assert not Walk(plan, room=1.5).lost(plan, 4)
     assert not Walk(plan, room=5).lost(plan, 8, "gate")
-    assert not fights(plan)
 
 
 @pytest.mark.parametrize(("game", "theme"), EVERY)

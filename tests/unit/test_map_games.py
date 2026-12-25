@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import itertools
 from collections import Counter
+from typing import Any
 
 import pytest
 
 from forge_studio.maps import THEMES, Wish, plan_map
-from forge_studio.maps.parts import Part, Plan, Thing, Vec, turned
+from forge_studio.maps.builds import LASER
+from forge_studio.maps.parts import Paint, Part, Place, Plan, Thing, Vec, block, turned
 from forge_studio.maps.themes import LOOKS
-from tests.map_checks import Walk, fights, made, meet, standing
+from tests.map_checks import Leaps, Walk, fights, made, meet, standing
 
 
 def tagged(plan: Plan, tag: str) -> list[Thing]:
@@ -182,3 +184,141 @@ def test_no_machine_stands_in_another_or_on_a_pad(slots: int) -> None:
 def test_no_two_parts_of_a_tycoon_share_a_face(places: int) -> None:
     found = fights(plan_map(Wish(game="tycoon", theme="candy", places=places, slots=12)))
     assert not found, found[:12]
+
+
+# --- obby -----------------------------------------------------------------------------------------
+
+
+def pads(*tops: tuple[float, float, float], walls: tuple[Part, ...] = ()) -> Plan:
+    """Pads of 4 by 4 studs with their tops at x, y, z, and what stands between them."""
+    paint = Paint("#808080")
+    parts = [block(4, 1, 4, x, y - 1, z, paint) for x, y, z in tops]
+    things = [Thing("Course", "Stages", [*parts, *walls])]
+    spots = [Place(f"Pad{i}", "checkpoint", top) for i, top in enumerate(tops, 1)]
+    return Plan("obby", "dragon", "day", things, spots, (-40, -40, 40, 40))
+
+
+def test_the_test_of_jumps_knows_how_far_a_figure_jumps() -> None:
+    """Pads of 4 studs, so the way over the gap is 4 less than from middle to middle."""
+
+    def ways(plan: Plan) -> tuple[bool, ...]:
+        leaps = Leaps(plan)
+        first, second = plan.places[:2]
+        return leaps.at(second) in leaps.jumps(first), leaps.at(first) in leaps.jumps(second)
+
+    assert ways(pads((0, 0, 0), (12, 0, 0))) == (True, True)
+    assert ways(pads((0, 0, 0), (14, 0, 0))) == (False, False)
+    assert ways(pads((0, 0, 0), (8, 6, 0))) == (True, True)
+    assert ways(pads((0, 0, 0), (6, 8, 0))) == (False, True)  # too high, but one can fall
+    wall = block(1, 20, 30, 5, -4, 0, Paint("#101010"))
+    assert ways(pads((0, 0, 0), (10, 0, 0), walls=(wall,))) == (False, False)
+
+
+def stops(plan: Plan) -> list[Place]:
+    """Where the stages of an obby begin, and where the last one ends."""
+    return [*(p for p in plan.places if p.kind == "checkpoint"), plan.place("Goal")]
+
+
+@pytest.mark.parametrize("places", [2, 3, 4, 7, 10, 12])
+def test_an_obby_has_as_many_stages_as_wished_and_no_two_alike(places: int) -> None:
+    plan = plan_map(Wish(game="obby", theme="meadow", places=places, slots=5))
+    numbers = list(range(1, places + 1))
+    assert [t.attributes["Stage"] for t in tagged(plan, "Checkpoint")] == numbers
+    assert [t.attributes["Stage"] for t in tagged(plan, "Stage")] == numbers
+    assert [s.name for s in stops(plan)] == [*(f"Checkpoint{i}" for i in numbers), "Goal"]
+    assert len({t.attributes["Kind"] for t in tagged(plan, "Stage")}) == places
+    assert {"Spawn", "Shop", "Title", "Goal"} <= {t.name for t in plan.walk()}
+
+
+COURSES = [
+    {}, {"places": 12, "slots": 12}, {"places": 12, "slots": 4, "roomy": 0.8}, {"places": 11, "slots": 7, "roomy": 1.35},
+    {"places": 2, "slots": 4}, {"places": 3, "slots": 9, "roomy": 0.8}, {"places": 7, "slots": 12, "roomy": 1.35},
+    {"places": 12, "slots": 5}, {"places": 12, "slots": 10, "roomy": 0.8}, {"places": 9, "slots": 6, "roomy": 1.35},
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("wish", COURSES)
+def test_every_jump_of_an_obby_can_be_done(wish: dict[str, Any]) -> None:
+    plan = plan_map(Wish(game="obby", theme="candy", **wish))
+    leaps = Leaps(plan, ease=0.92)
+    for here, there in itertools.pairwise(stops(plan)):
+        assert leaps.jumps(here).get(leaps.at(there)) == wish.get("slots", 8), here.name
+    start = leaps.jumps(plan.place("Spawn"))
+    assert {leaps.at(p) for p in plan.places} <= set(start)
+    assert start[leaps.at(stops(plan)[0])] == 0  # one walks to the first of them
+
+
+@pytest.mark.parametrize("wish", COURSES)
+def test_no_jump_and_no_stage_of_an_obby_can_be_left_out(wish: dict[str, Any]) -> None:
+    plan = plan_map(Wish(game="obby", theme="candy", **wish))
+    leaps, spots = Leaps(plan, ease=1.12), stops(plan)
+    for here, there in itertools.pairwise(spots):
+        assert leaps.jumps(here).get(leaps.at(there)) == wish.get("slots", 8), here.name
+    for i, spot in enumerate(spots[1:-1], 1):  # the first one lies where one begins
+        seen = leaps.jumps(plan.place("Spawn"), closed={leaps.at(spot)})
+        assert not {leaps.at(s) for s in spots[i + 1 :]} & set(seen), spot.name
+
+
+@pytest.mark.parametrize("seed", range(45, 53))
+def test_no_ledge_sticks_out_at_a_corner_of_an_island(seed: int) -> None:
+    """One would jump to it, and leave out the last thing of a stage."""
+    wish = Wish(game="obby", theme="neon", places=9, slots=4, roomy=0.8, density=0, seed=seed)
+    things = {thing.name: thing for thing in plan_map(wish).walk()}
+    lands = {
+        "Edge" + n[4:]: t
+        for n, t in things.items()
+        if n.startswith("Isle") and t.folder == "Ground"
+    }
+    assert len(lands) > 9
+    for name, isle in lands.items():
+        floor = next(p for p in isle.placed() if p.name == "Floor")
+        for i in (0, 2):
+            out = max(abs(p.at[i] - floor.at[i]) + p.box[i] / 2 for p in things[name].placed())
+            assert out - floor.box[i] / 2 < 4.6, (name, "xyz"[i])
+    start = next(p for p in things["Floor"].placed() if p.name == "Floor")
+    ledges = [p for p in things["EdgeStart"].placed() if p.name == "Ledge"]
+    right = max(p.at[0] + p.box[0] / 2 for p in ledges)
+    assert right - start.at[0] - start.box[0] / 2 < 5.3
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_an_obby_climbs_to_its_goal(theme: str) -> None:
+    heights = [s.at[1] for s in stops(made("obby", theme))]
+    assert heights == sorted(heights) and heights[0] < 6
+    assert 55 < heights[-1] < 110
+
+
+def test_what_kills_in_an_obby_shines_red_and_nothing_else_does() -> None:
+    plan = made("obby", "dragon")
+    red = LASER.color
+    deadly = [p for t in tagged(plan, "Kill") for p in t.parts]
+    assert deadly and all(p.paint.color == red for p in deadly)
+    others = [p for t in plan.walk() if "Kill" not in t.tags for p in t.parts]
+    assert not [p for p in others if p.paint.color == red]
+
+
+def test_scripts_know_what_moves_in_an_obby_and_how() -> None:
+    plan = plan_map(Wish(game="obby", places=12))
+    for mover in tagged(plan, "Mover"):
+        way = [float(mover.attributes[f"Move{axis}"]) for axis in "XYZ"]
+        assert way[0] == way[1] == 0 and 3 <= abs(way[2]) <= 8  # across the way, not along it
+        assert 2 <= float(mover.attributes["Seconds"]) <= 8
+    assert {t.attributes["Speed"] for t in tagged(plan, "Spinner")} <= {-90, 90}
+    assert all(t.attributes["Seconds"] < t.attributes["Back"] for t in tagged(plan, "Vanish"))
+    assert all(tagged(plan, tag) for tag in ("Mover", "Spinner", "Vanish"))
+
+
+def test_what_moves_in_an_obby_has_its_origin_in_itself() -> None:
+    """In Blender one turns and moves an object around its origin."""
+    plan = plan_map(Wish(game="obby", places=12, roomy=0.8))
+    moving = [t for tag in ("Mover", "Spinner", "Vanish") for t in tagged(plan, tag)]
+    for thing in moving:
+        middle = next(p.at for p in thing.placed())
+        assert abs(middle[0] - thing.at[0]) + abs(middle[2] - thing.at[2]) < 0.1, thing.name
+
+
+def test_the_name_and_the_number_of_a_stage_can_be_read() -> None:
+    plan = plan_map(Wish(game="obby", places=5, language="pt", title="Torre do Dragão"))
+    texts = Counter(p.text for _, p in standing(plan) if p.text)
+    assert {"TORRE DO DRAGÃO", "LOJA", "CHEGADA", "MAIS RÁPIDOS"} <= set(texts)
+    assert all(texts[str(number)] for number in range(1, 6))

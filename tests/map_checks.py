@@ -38,14 +38,17 @@ class Walk:
     ``closed`` names things such as gates that stop it although one can walk through their parts.
 
     What is in the folder Ground is what one walks on: floors, paths, ramps and stairs. All the
-    rest is in the way when it is higher than a step and lower than a head."""
+    rest is in the way when it is higher than a step and lower than a head. ``floors`` are other
+    folders of which this is true. What kills is in the way wherever one would touch it."""
 
-    def __init__(self, plan: Plan, room: float, closed: Collection[str] = ()) -> None:
+    def __init__(self, plan: Plan, room: float, closed: Collection[str] = (),
+                 floors: Collection[str] = ("Ground",)) -> None:  # fmt: skip
         self.half = plan.width / 2, plan.depth / 2
         self.floor = np.full((int(plan.width) + 1, int(plan.depth) + 1), NOTHING)
-        solid = [(t, p) for t, p in standing(plan) if not p.ghost or t.name in closed]
+        solid = [(t, p) for t, p in standing(plan) if (not p.ghost or t.name in closed) and "Spinner" not in t.tags]  # fmt: skip
         for thing, part in solid:
-            if thing.folder == "Ground" and not (part.turn[0] or part.turn[2]):
+            level = not (part.turn[0] or part.turn[2])
+            if thing.folder in floors and level and "Kill" not in thing.tags:
                 window, inside, high = self._over(part, 0)
                 floor = self.floor[window]
                 floor[inside] = np.maximum(floor, high)[inside]
@@ -54,6 +57,8 @@ class Walk:
             window, inside, high = self._over(part, room)
             floor = self.floor[window]
             step = STEP + (room if thing.folder == "Ground" else 0)  # a ramp goes on to rise there
+            if "Kill" in thing.tags:
+                step = 0
             self.free[window] &= ~(inside & (part.low < floor + TALL) & (high > floor + step))
 
     def _over(self, part: Part, room: float) -> tuple[tuple[slice, slice], np.ndarray, Any]:
@@ -120,6 +125,7 @@ class Walk:
 # --- jumps ----------------------------------------------------------------------------------------
 
 SPEED, GRAVITY, JUMP = 16.0, 196.2, 7.2  # what every game of Roblox begins with
+FAR = 24.0  # nobody gets further, not even from the goal down into the sea
 
 
 def reach(up: float) -> float:
@@ -127,6 +133,97 @@ def reach(up: float) -> float:
     first = math.sqrt(2 * GRAVITY * JUMP)
     left = first**2 - 2 * GRAVITY * up
     return SPEED * (first + math.sqrt(left)) / GRAVITY if left >= 0 else -1.0
+
+
+class Leaps:
+    """The pieces of ground of a map, and between which of them one can jump. ``ease`` is how much
+    of the longest jump is used: less than 1 for what everybody has to manage, more than 1 for what
+    nobody may. What moves or comes and goes is where the plan has it."""
+
+    def __init__(self, plan: Plan, ease: float = 1.0) -> None:
+        self.walk = Walk(plan, 1.0, floors=("Ground", "Stages"))
+        self.piece = np.full(self.walk.free.shape, -1)
+        rims = self._pieces()
+        tall = np.full(self.walk.floor.shape, NOTHING)  # what one flies into
+        for thing, part in standing(plan):
+            if thing.folder == "Stages" and not part.ghost and "Spinner" not in thing.tags:
+                window, inside, high = self.walk._over(part, 0.5)
+                top = tall[window]
+                top[inside] = np.maximum(top, high)[inside]
+        self.next: list[set[int]] = [set() for _ in rims]
+        low, high = (np.array([edge(rim[:, :2], axis=0) for rim in rims]) for edge in (np.min, np.max))  # fmt: skip
+
+        def near(rim: np.ndarray, other: int) -> np.ndarray:
+            return rim[((rim[:, :2] >= low[other] - FAR) & (rim[:, :2] <= high[other] + FAR)).all(axis=1)]  # fmt: skip
+
+        for a, rim in enumerate(rims):
+            around = ((low <= high[a] + FAR) & (high >= low[a] - FAR)).all(axis=1)
+            for b in map(int, np.flatnonzero(around)):
+                one, other = near(rim, b), near(rims[b], a)
+                if a != b and len(one) and len(other) and self._leaps(one, other, tall, ease):
+                    self.next[a].add(b)
+
+    def _pieces(self) -> list[np.ndarray]:
+        """Numbers what hangs together, and gives the edge of each piece as x, z and height."""
+        free, floor = self.walk.free.tolist(), self.walk.floor.tolist()
+        wide, deep = self.walk.free.shape
+        rims = []
+        for start in map(tuple, np.argwhere(self.walk.free)):
+            if self.piece[start] >= 0:
+                continue
+            number, rim = len(rims), []
+            self.piece[start], rest = number, deque([start])
+            while rest:
+                i, j = rest.popleft()
+                inner = 0
+                for k, m in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+                    if not (0 <= k < wide and 0 <= m < deep) or not free[k][m]:
+                        continue
+                    if abs(floor[k][m] - floor[i][j]) <= STEP:
+                        inner += 1
+                        if self.piece[k, m] < 0:
+                            self.piece[k, m] = number
+                            rest.append((k, m))
+                if inner < 4:
+                    rim.append((i, j, floor[i][j]))
+            rims.append(np.array(rim))
+        return rims
+
+    def _leaps(self, one: np.ndarray, other: np.ndarray, tall: np.ndarray, ease: float) -> bool:
+        away = np.hypot(one[:, None, 0] - other[None, :, 0], one[:, None, 1] - other[None, :, 1])
+        first = math.sqrt(2 * GRAVITY * JUMP)
+        left = first**2 - 2 * GRAVITY * (other[None, :, 2] - one[:, None, 2])
+        far = np.where(left >= 0, SPEED * (first + np.sqrt(np.maximum(left, 0))) / GRAVITY, -1.0)
+        over = away - ease * far
+        few = min(24, over.size)
+        best = np.argpartition(over, few - 1, axis=None)[:few]
+        for index in best[np.argsort(over.flat[best])]:
+            i, j = np.unravel_index(index, over.shape)
+            if over[i, j] > 0:
+                return False
+            way = np.linspace(one[i, :2], other[j, :2], 12)[1:-1].round().astype(int)
+            over_it = max(one[i, 2] + TALL, other[j, 2] + 0.5)  # what one can fly over
+            if (tall[way[:, 0], way[:, 1]] <= over_it).all():
+                return True
+        return False
+
+    def at(self, spot: Place) -> int:
+        """The piece of ground at a place."""
+        i, j = self.walk.cell(spot.at[0], spot.at[2])
+        near = self.piece[max(i - 2, 0) : i + 3, max(j - 2, 0) : j + 3]
+        assert (near >= 0).any(), f"no ground at {spot.name}"
+        return int(near[near >= 0].flat[0]) if self.piece[i, j] < 0 else int(self.piece[i, j])
+
+    def jumps(self, start: Place, closed: Collection[int] = ()) -> dict[int, int]:
+        """The pieces that one gets to without the closed ones, and with how many jumps."""
+        begin = self.at(start)
+        found, rest = {begin: 0}, deque([begin])
+        while rest:
+            piece = rest.popleft()
+            for other in self.next[piece] - found.keys() - set(closed):
+                found[other] = found[piece] + 1
+                rest.append(other)
+        return found
 
 
 # --- what flickers, and what stands in something else ---------------------------------------------

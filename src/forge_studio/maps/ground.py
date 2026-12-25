@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 TILE = 16.0
 SEA = -15.0  # how far below the floor
 WIDEST = 2000.0  # of the sea, so that nobody sees its end; a part of Roblox may have 2048
+HANG = 13.0  # how far rock hangs down below the middle of an island that floats
 TIERS = ((13.0, 15.0, 0.0), (13.0, 28.0, 14.0), (16.0, 45.0, 28.0))  # depth, height, how far back
 
 
@@ -39,25 +40,60 @@ def floor(kit: Kit, rect: Rect, y: float = 0.0, name: str = "Floor") -> None:
 SIDES = ("back", "front", "left", "right")
 
 
-def edge(kit: Kit, rect: Rect, only: Collection[str] = SIDES, tag: str = "") -> None:
-    """The floor ends in uneven ledges with tufts that hang over them, and rock below."""
+def edge(kit: Kit, rect: Rect, only: Collection[str] = SIDES, tag: str = "", y: float = 0.0, size: float = 1.0, neat: bool = False) -> None:  # fmt: skip
+    """The floor ends in uneven ledges with tufts that hang over them, and rock below. ``neat``: none
+    of them sticks out past a corner, where it would shorten a jump."""
     x0, z0, x1, z1 = rect
     rng = random.Random(f"edge{tag}{kit.wish.seed}")
     sides = {"back": (x1 - x0, ((x0 + x1) / 2, z0), 0), "front": (x1 - x0, ((x0 + x1) / 2, z1), 180),
              "left": (z1 - z0, (x0, (z0 + z1) / 2), 90), "right": (z1 - z0, (x1, (z0 + z1) / 2), 270)}  # fmt: skip
     parts: list[Part] = []
-    for long, (cx, cz), yaw in (sides[side] for side in SIDES if side in only):
-        made, x, index = [], -long / 2 - 5, 0
-        while x < long / 2 + 5:
+    for whole, (cx, cz), yaw in (sides[side] for side in SIDES if side in only):
+        end = whole / size / 2 + 5
+        made, x, index = [], -end, 0
+        while x < end:
             w, out = rng.uniform(11, 19), rng.uniform(5, 11)
+            if neat and x + w > end - 4:
+                w = end - x
             low, thick = 0.5 + 0.45 * (index % 3) + rng.uniform(0, 0.3), rng.uniform(2.2, 3.4)
             middle, deep = x + w / 2, rng.uniform(12, 18)
             made.append(block(w + 0.5, thick, out + 3, middle, -low - thick, -out / 2 + 1.5, kit.look.cap[0], name="Ledge"))  # fmt: skip
             made.append(block(w - 1.2, deep, out + 1, middle, -low - thick - deep, -out / 2 + 1.7, kit.look.earth[index % 3], name="Rock"))  # fmt: skip
             made += _drips(rng, middle, w, -low - thick, -out - 0.2, kit, 3.6)
             x, index = x + w, index + 1
-        parts += moved(made, (cx, 0.0, cz), yaw)
+        parts += moved(made, (cx, y, cz), yaw, size)
     kit.put(f"Edge{tag}", "Ground", parts)
+
+
+def isle(kit: Kit, rect: Rect, y: float, tag: str, only: Collection[str] = SIDES) -> None:
+    """A piece of land that floats: below it the rock gets thinner, and longer to the middle."""
+    x0, z0, x1, z1 = rect
+    x, z, w, d = (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0
+    rng, look = random.Random(f"isle{tag}{kit.wish.seed}"), kit.look
+    light, dark = look.ground
+    parts = [block(w, 3, d, x, y - 3, z, light, name="Floor")]
+    for i, j, cx, cz, cw, cd in _cells(rect, 6.5):
+        if (i + j) % 2 and not kit.covered((cx - cw / 2, cz - cd / 2, cx + cw / 2, cz + cd / 2)):
+            parts.append(block(cw - 0.1, 0.4, cd - 0.1, cx, y - 0.3, cz, dark, name="Tile"))
+    for i, j, cx, cz, cw, cd in _cells(rect, 10):
+        outside = max(abs(cx - x) / w, abs(cz - z) / d) * 2  # 0 in the middle, 1 at the edge
+        long, turn = HANG * (1.2 - outside) * rng.uniform(0.85, 1.2), rng.uniform(3, 8)
+        aside = rng.uniform(-0.12, 0.12)
+        parts += [block(cw + 1, long + 2, cd + 1, cx, y - 2.5 - long, cz, look.earth[(i + 2 * j) % 3], (0, turn - 5, 0), name="Rock"),
+                  block(cw * 0.6, long * 0.8, cd * 0.6, cx + aside * cw, y - 2.5 - long * 1.7, cz - aside * cd,
+                        look.earth[(i + 2 * j + 1) % 3], (0, 3 * turn, 0), name="Rock")]  # fmt: skip
+    kit.put(f"Isle{tag}", "Ground", parts)
+    kit.level(*rect, y)
+    edge(kit, rect, only, tag, y, 0.4, neat=True)
+
+
+def _cells(rect: Rect, wide: float) -> Iterator[tuple[int, int, float, float, float, float]]:
+    """A field in cells of about this width: number, middle and size of each."""
+    x0, z0, x1, z1 = rect
+    across, along = max(2, round((x1 - x0) / wide)), max(2, round((z1 - z0) / wide))
+    w, d = (x1 - x0) / across, (z1 - z0) / along
+    for i, j in itertools.product(range(across), range(along)):
+        yield i, j, x0 + (i + 0.5) * w, z0 + (j + 0.5) * d, w, d
 
 
 def _drips(rng: random.Random, x: float, w: float, y: float, z: float, kit: Kit, longest: float) -> list[Part]:  # fmt: skip
@@ -70,15 +106,18 @@ def _drips(rng: random.Random, x: float, w: float, y: float, z: float, kit: Kit,
     return made
 
 
-def sea(kit: Kit, rect: Rect) -> None:
-    x0, z0, x1, z1 = rect
-    w, d, x, z = x1 - x0, z1 - z0, (x0 + x1) / 2, (z0 + z1) / 2
+def sea(kit: Kit, rect: Rect, shore: Rect | None = None) -> None:
+    """``shore`` is the land that stands in it, when that is not all of the map."""
     main, foam = kit.look.sea
     rng = random.Random(f"sea{kit.wish.seed}")
+    x0, z0, x1, z1 = shore or rect
+    w, d, x, z = x1 - x0, z1 - z0, (x0 + x1) / 2, (z0 + z1) / 2
     parts = [block(WIDEST, 2, WIDEST, x, SEA - 2, z, main, name="Sea"),
              block(w + 27, 0.5, d + 27, x, SEA - 0.2, z, foam, name="Foam")]  # fmt: skip
     for out, like_foam, high in ((86, 0.4, 0.2), (190, 0.17, 0.1)):  # it gets deeper outwards
         parts.append(block(w + out, 0.4, d + out, x, SEA - 0.4 + high, z, between(main, foam, like_foam), name="Shallows"))  # fmt: skip
+    x0, z0, x1, z1 = rect
+    w, d, x, z = x1 - x0, z1 - z0, (x0 + x1) / 2, (z0 + z1) / 2
     for i in range(26):
         a, far = 2 * math.pi * (i + rng.uniform(-0.4, 0.4)) / 26, rng.uniform(1.12, 1.5)
         at = (x + w / 2 * far * 1.25 * math.cos(a), SEA, z + d / 2 * far * 1.35 * math.sin(a))
@@ -236,7 +275,7 @@ def grove(kit: Kit, rect: Rect, side: float, pitch: float) -> None:
             kit.tuft(x, z, pitch * 0.8, (i + j) % 2 == 0 or kit.rng.random() < 0.35, int(side > 0))
 
 
-def clouds(kit: Kit, rect: Rect) -> None:
+def clouds(kit: Kit, rect: Rect, heights: tuple[float, float] = (40.0, 96.0)) -> None:
     """Behind the map and beside it: in front of it they would hide it from a camera."""
     x0, z0, x1, z1 = rect
     rng = random.Random(f"clouds{kit.wish.seed}")
@@ -244,4 +283,4 @@ def clouds(kit: Kit, rect: Rect) -> None:
         a = math.radians(-8 + 196 * i / 7)
         x = (x0 + x1) / 2 + (x1 - x0) * 0.68 * math.cos(a)
         z = (z0 + z1) / 2 - (z1 - z0) * 0.98 * math.sin(a)
-        kit.put("Cloud", "Sky", cloud(kit.look.stone[0], rng.uniform(26, 46), i), (x, rng.uniform(40, 96), z), rng.uniform(0, 360), backdrop=True)  # fmt: skip
+        kit.put("Cloud", "Sky", cloud(kit.look.stone[0], rng.uniform(26, 46), i), (x, rng.uniform(*heights), z), rng.uniform(0, 360), backdrop=True)  # fmt: skip

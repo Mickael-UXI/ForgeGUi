@@ -3075,6 +3075,7 @@ export const PT = {
   "simulator": "simulador",
   "zones": "zonas",
   "tycoon": "tycoon (fábricas)",
+  "obby": "obby (fases de pulos)",
 };
 
 // Messages of the server with something variable inside.

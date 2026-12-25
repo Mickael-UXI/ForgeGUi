@@ -20,13 +20,13 @@ Units: metres, Z-up (Blender); angles in degrees.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `game` | `steal` \| `simulator` \| `tycoon` | yes | — | steal: creatures come along a belt, everybody has a base with pedestals, and others break in ('Steal a ...'). simulator: a start with shops, and zones behind gates that open one after the other, each with eggs and things to break. tycoon: everybody builds a factory with droppers, a belt and pads to buy at, around a square. |
+| `game` | `steal` \| `simulator` \| `tycoon` \| `obby` | yes | — | steal: creatures come along a belt, everybody has a base with pedestals, and others break in ('Steal a ...'). simulator: a start with shops, and zones behind gates that open one after the other, each with eggs and things to break. tycoon: everybody builds a factory with droppers, a belt and pads to buy at, around a square. obby: stages of jumps over the sky, each with another kind of obstacle and a checkpoint before it, from a start up to the finish. |
 | `theme` | `dragon` \| `meadow` \| `jungle` \| `candy` \| `snow` \| `desert` \| `haunted` \| `neon` | yes | — | Decides the colours, the plants, the landmarks and the light. |
 | `title` | string (max length 28) | no | `""` | On the large sign, such as 'Steal a Dragon'. Empty: the usual one. |
 | `language` | `en` \| `pt` | no | `"en"` | Of the signs: shop, sell and so on. |
-| `places` | integer (≥ 2, ≤ 12) or null | no | `null` | steal: bases for players (8). simulator: zones (5). tycoon: plots (6). |
+| `places` | integer (≥ 2, ≤ 12) or null | no | `null` | steal: bases for players (8). simulator: zones (5). tycoon: plots (6). obby: stages (10). |
 | `zones` | list[`dragon` \| `meadow` \| `jungle` \| `candy` \| `snow` \| `desert` \| `haunted` \| `neon`] | no | `[]` | simulator: the theme of each zone in order. Empty: all other themes in turn. |
-| `slots` | integer (≥ 4, ≤ 12) | no | `8` | steal: pedestals in each base. simulator: things to break in each zone. tycoon: things to buy on each plot. |
+| `slots` | integer (≥ 4, ≤ 12) | no | `8` | steal: pedestals in each base. simulator: things to break in each zone. tycoon: things to buy on each plot. obby: jumps in each stage. |
 | `size` | `compact` \| `normal` \| `large` | no | `"normal"` | How much room is between the things. |
 | `density` | number (≥ 0, ≤ 1.5) | no | `1.0` | How much grows there. |
 | `seed` | integer (≥ 0, ≤ 2147483647) | no | `1` | Another number gives another variation. |

@@ -151,6 +151,7 @@ class Plan:
     things: list[Thing]
     places: list[Place]
     floor: tuple[float, float, float, float]  # x0, z0, x1, z1 of where one plays
+    abyss: float | None = None  # who falls lower than this begins again
 
     @property
     def width(self) -> float:
@@ -159,6 +160,11 @@ class Plan:
     @property
     def depth(self) -> float:
         return 2 * max(abs(self.floor[1]), abs(self.floor[3]))
+
+    @property
+    def top(self) -> float:
+        """How high its highest place lies."""
+        return max((p.at[1] for p in self.places), default=0.0)
 
     def walk(self) -> Iterator[Thing]:
         for thing in self.things:

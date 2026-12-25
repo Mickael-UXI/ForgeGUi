@@ -30,7 +30,12 @@ CLEAR = 0.45  # how much one sees through glass
 SMALL = 2.4  # studs; what is smaller than this casts no shadow
 SCALED = 125.0  # pixels of a sign from top to bottom: a scaled text is at most 100 high
 DENSEST = 50.0  # pixels per stud
-WALL_HIGH, WALL_THICK, WALL_BELOW = 90.0, 4.0, 10.0
+WALL_THICK, WALL_BELOW, WALL_ABOVE = (
+    4.0,
+    10.0,
+    80.0,
+)  # around the land, from below it to above the highest place
+FALL = 8.0  # so thick that nobody falls through it between two steps of the physics
 PITCH = math.radians(35)  # how steeply the camera looks down at a map
 HALF = math.tan(math.radians(70 / 2))  # what a camera of Roblox shows from the middle to the top
 WIDER = 1.3  # and to the side, in a window that is a little wider than high
@@ -74,7 +79,9 @@ def model(plan: Plan, name: str) -> Node:
     for folder, things in folders.items():
         root.at(folder).add(*(_thing(thing, name) for name, thing in _named(things)))
     root.at("Places").add(*map(_mark, plan.places))
-    root.at("Bounds").add(*_walls(plan.floor))
+    root.at("Bounds").add(*_walls(plan))
+    if plan.abyss is not None:
+        root.at("Bounds").add(_fall(plan.floor, plan.abyss))
     return root
 
 
@@ -87,13 +94,19 @@ def place(plan: Plan, name: str) -> list[Node]:
 
 
 def view(plan: Plan) -> tuple[Value, Value]:
-    """The camera in front of the map from where one sees all of the land, and what it looks at."""
+    """The camera in front of the map from where one sees all of the land and every place, and what
+    it looks at."""
     x0, z0, x1, z1 = plan.floor
-    x, z, wide, deep = (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2
+    x, y, z = (x0 + x1) / 2, plan.top / 2, (z0 + z1) / 2
     sin, cos = math.sin(PITCH), math.cos(PITCH)
-    away = max(wide / (HALF * WIDER), deep * sin / (HALF * 0.9)) + deep * cos
+    away = 0.0
+    corners = [(side, 0.0, end) for side in (x0, x1) for end in (z0, z1)]
+    for px, py, pz in (*corners, *(p.at for p in plan.places)):
+        nearer = (py - y) * sin + (pz - z) * cos  # than what the camera looks at
+        up = (py - y) * cos - (pz - z) * sin
+        away = max(away, nearer + max(abs(px - x) / WIDER, abs(up) / 0.9) / HALF)
     rows = ((1, 0, 0), (0, cos, sin), (0, -sin, cos))
-    return cframe((x, away * sin, z + away * cos), rows), cframe((x, 0, z))
+    return cframe((x, y + away * sin, z + away * cos), rows), cframe((x, y, z))
 
 
 def light(look: str) -> Node:
@@ -220,13 +233,15 @@ def _mark(spot: Place) -> Node:
     return Node(kind, spot.name, props, attributes={"Kind": spot.kind})
 
 
-def _walls(floor: tuple[float, float, float, float]) -> list[Node]:
+def _walls(plan: Plan) -> list[Node]:
     """Around the land, so that nobody falls off. They stop players, but no camera and no ray."""
-    x0, z0, x1, z1 = floor
+    x0, z0, x1, z1 = plan.floor
     x, z, wide, deep = (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0 + WALL_THICK, z1 - z0 + WALL_THICK
-    y = WALL_HIGH / 2 - WALL_BELOW
-    boxes = (((wide, WALL_HIGH, WALL_THICK), (x, y, z0)), ((wide, WALL_HIGH, WALL_THICK), (x, y, z1)),
-             ((WALL_THICK, WALL_HIGH, deep), (x0, y, z)), ((WALL_THICK, WALL_HIGH, deep), (x1, y, z)))  # fmt: skip
+    low = min(0.0, plan.abyss or 0.0) - WALL_BELOW
+    top = plan.top + WALL_ABOVE
+    high, y = top - low, (top + low) / 2
+    boxes = (((wide, high, WALL_THICK), (x, y, z0)), ((wide, high, WALL_THICK), (x, y, z1)),
+             ((WALL_THICK, high, deep), (x0, y, z)), ((WALL_THICK, high, deep), (x1, y, z)))  # fmt: skip
     return [
         Node("Part", f"Wall{i}", {
             "Anchored": True, "Size": vector3(*size), "CFrame": cframe(at), **UNTOUCHED,
@@ -234,3 +249,13 @@ def _walls(floor: tuple[float, float, float, float]) -> list[Node]:
         })
         for i, (size, at) in enumerate(boxes, 1)
     ]  # fmt: skip
+
+
+def _fall(floor: tuple[float, float, float, float], top: float) -> Node:
+    """What scripts do to somebody who touches lava they do here too."""
+    x0, z0, x1, z1 = floor
+    return Node("Part", "Fall", {
+        "Anchored": True, "Size": vector3(x1 - x0, FALL, z1 - z0),
+        "CFrame": cframe(((x0 + x1) / 2, top - FALL / 2, (z0 + z1) / 2)),
+        "CanCollide": False, "CanQuery": False, **UNSEEN,
+    }, tags=["Kill"])  # fmt: skip

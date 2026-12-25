@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 
 from forge_studio.maps import GAMES, Plan, Wish, plan_map
+from forge_studio.maps.ground import SEA
 from forge_studio.maps.parts import Paint, Part, Thing
 from forge_studio.maps.roblox import model, place
 from forge_studio.roblox.tree import Node, Value, to_xml
@@ -197,6 +198,26 @@ def test_one_starts_at_the_spawn_and_cannot_fall_off(made: Node, plan: Plan) -> 
             assert any((b.min(0)[[0, 2]] <= (x, z)).all() and (b.max(0)[[0, 2]] >= (x, z)).all() for b in boxes)  # fmt: skip
 
 
+@pytest.mark.parametrize("game", GAMES)
+def test_only_in_an_obby_does_one_fall_to_ones_death(game: str) -> None:
+    """The sea is only a picture, so something of its own has to notice who falls into it."""
+    plan = plan_map(Wish(game=game, theme="meadow", places=3, density=0))
+    bounds = model(plan, "Map").at("Bounds")
+    falls = [n for n in bounds.children if "Kill" in n.tags]
+    if game != "obby":
+        assert not falls
+        return
+    box = corners(falls[0])
+    assert falls[0].props["CanCollide"] is False and falls[0].props["Transparency"] == 1
+    assert falls[0].props.get("CanTouch", True) is True
+    x0, z0, x1, z1 = plan.floor
+    assert (box.min(0)[[0, 2]] <= (x0, z0)).all() and (box.max(0)[[0, 2]] >= (x1, z1)).all()
+    assert SEA <= box[:, 1].max() < min(p.at[1] for p in plan.places) - 8
+    walls = [corners(n) for n in bounds.children if n is not falls[0]]
+    assert len(walls) == 4  # and nobody jumps over them from the goal
+    assert all(w[:, 1].min() <= SEA and w[:, 1].max() > plan.place("Goal").at[1] + 30 for w in walls)  # fmt: skip
+
+
 def test_what_lies_behind_the_map_is_no_obstacle(made: Node) -> None:
     """The sea, the clouds and the mountain cannot be reached, so they cost nothing to walk by."""
 
@@ -249,6 +270,19 @@ def test_a_place_opens_where_one_sees_the_whole_land(asked: dict[str, Any]) -> N
     assert (back < 0).all()
     half = math.tan(math.radians(70 / 2))  # what Studio shows from the middle to the top
     assert np.abs(y / back).max() < half and half < np.abs(x / back).max() < 1.5 * half
+
+
+@pytest.mark.parametrize("asked", [{}, {"places": 2, "slots": 4}, {"places": 12, "slots": 12}])
+def test_an_obby_opens_where_one_sees_the_goal_too(asked: dict[str, Any]) -> None:
+    plan = plan_map(Wish(game="obby", theme="meadow", density=0, **asked))
+    camera = next(n for n in place(plan, "Map")[0].children if n.kind == "Camera")
+    eye, turn = np.split(np.array(numbers(camera, "CFrame")), [3])
+    x0, z0, x1, z1 = plan.floor
+    spots = [*(p.at for p in plan.places), *((x, 0, z) for x in (x0, x1) for z in (z0, z1))]
+    x, y, back = ((np.array(spots) - eye) @ turn.reshape(3, 3)).T
+    assert (back < 0).all()
+    fills = max(np.abs(x / back).max() / 1.35, np.abs(y / back).max() / 0.95)
+    assert 0.9 < fills / math.tan(math.radians(70 / 2)) < 1  # all of it, and not from afar
 
 
 def test_the_file_is_small_enough_to_open() -> None:

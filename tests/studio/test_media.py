@@ -8,6 +8,7 @@ import wave
 
 import pytest
 
+from forge_studio.catalog import all_tools
 from tests.studio.conftest import Window
 from tests.studio.standins import Vendor
 
@@ -71,7 +72,7 @@ async def test_a_file_is_read_and_thrown_away(window: Window) -> None:
 
 async def test_the_page_gets_a_form_for_every_tool(window: Window) -> None:
     tools = {t["name"]: t for t in (await window.get("/api/tools"))["tools"]}
-    assert len(tools) == 86
+    assert set(tools) == {tool.name for tool in all_tools()} - {"forge_call_tool"}
     assert tools["forge_delete_object"]["risk"] == "destructive"
     assert "properties" in tools["forge_create_character"]["schema"]
 

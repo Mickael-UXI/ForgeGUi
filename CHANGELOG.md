@@ -18,6 +18,12 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 - Menus and the model's reasoning could stand outside of the window, and in a small window the side bar could not be opened.
 
 ### Added
+- **Whole maps for Roblox games in one call.** `forge_create_game_map` plans a map for "steal a ..." games (a belt between bases with pedestals),
+  simulators (a square and terraces, each of them another land behind a gate) and tycoons (a plot for each player with droppers, upgraders and
+  a pad for everything one buys). Eight themes, each with its own ground, plants, gates and landmark. Every way is wide enough and leads
+  somewhere, no place is bare, and parts carry names, tags and attributes for scripts. It comes as a scene, as a model and as a place that
+  Roblox Studio opens, and the Roblox page puts it into the game that is open.
+- Creatures and characters can be turned when they are made (`rotation_deg`), so that they look at the way in front of them.
 - **ForgeInfinity.** An area where the services that you connected take turns: when one reaches its limit or does not answer, the next one
   goes on with the same work, and the conversation shows who took over. You choose the order. It uses one account of your own for each
   service, never several accounts of the same one, and services that cost money by use are off until you switch them on. It is open to

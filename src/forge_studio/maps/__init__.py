@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from forge_studio.maps.arena import arena
 from forge_studio.maps.kit import Kit, Wish
 from forge_studio.maps.obby import obby
 from forge_studio.maps.parts import Plan
@@ -10,7 +11,7 @@ from forge_studio.maps.steal import steal
 from forge_studio.maps.themes import LOOKS
 from forge_studio.maps.tycoon import tycoon
 
-_MAKERS = {"steal": steal, "simulator": simulator, "tycoon": tycoon, "obby": obby}
+_MAKERS = {"steal": steal, "simulator": simulator, "tycoon": tycoon, "obby": obby, "arena": arena}
 GAMES = tuple(_MAKERS)
 THEMES = tuple(LOOKS)
 __all__ = ["GAMES", "THEMES", "Plan", "Wish", "plan_map"]

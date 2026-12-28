@@ -12,7 +12,7 @@ from forge_studio.maps import THEMES, Wish, plan_map
 from forge_studio.maps.builds import LASER
 from forge_studio.maps.parts import Paint, Part, Place, Plan, Thing, Vec, block, turned
 from forge_studio.maps.themes import LOOKS
-from tests.map_checks import Leaps, Walk, fights, made, meet, standing
+from tests.map_checks import JUMP, Leaps, Walk, fights, made, meet, standing
 
 
 def tagged(plan: Plan, tag: str) -> list[Thing]:
@@ -322,3 +322,97 @@ def test_the_name_and_the_number_of_a_stage_can_be_read() -> None:
     texts = Counter(p.text for _, p in standing(plan) if p.text)
     assert {"TORRE DO DRAGÃO", "LOJA", "CHEGADA", "MAIS RÁPIDOS"} <= set(texts)
     assert all(texts[str(number)] for number in range(1, 6))
+
+
+# --- arena ----------------------------------------------------------------------------------------
+
+FIGHTS = [
+    {}, {"places": 2, "slots": 4, "roomy": 0.8}, {"places": 4, "slots": 12, "roomy": 0.8}, {"places": 5, "slots": 7},
+    {"places": 7, "slots": 9, "roomy": 1.35}, {"places": 8, "slots": 6}, {"places": 12, "slots": 12, "roomy": 0.8},
+    {"places": 12, "slots": 12, "roomy": 1.35},
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("wish", FIGHTS)
+def test_an_arena_has_two_castles_and_as_many_zones_and_covers_as_wished(wish: dict[str, Any]) -> None:  # fmt: skip
+    plan = plan_map(Wish(game="arena", theme="meadow", **wish))
+    zones = wish.get("places", 3)
+    assert [t.attributes["Team"] for t in tagged(plan, "Castle")] == ["Red", "Blue"]
+    assert [t.attributes["Team"] for t in tagged(plan, "Flag")] == ["Red", "Blue"]
+    assert [t.attributes["Team"] for t in tagged(plan, "TeamDoor")] == ["Red", "Blue"]
+    assert [t.attributes["Zone"] for t in tagged(plan, "CaptureZone")] == list(range(1, zones + 1))
+    assert len(tagged(plan, "Cover")) == 2 * wish.get("slots", 8)
+    kinds = Counter(p.kind for p in plan.places)
+    assert (kinds["zone"], kinds["team"], kinds["gate"], kinds["spawn"]) == (zones, 2, 2, 1)
+    assert {"Spawn", "Shop", "Title", "Scoreboard"} <= {t.name for t in plan.walk()}
+
+
+@pytest.mark.parametrize("wish", FIGHTS)
+def test_both_teams_of_an_arena_have_the_same_field(wish: dict[str, Any]) -> None:
+    """Who stands in one castle finds the field as the others find it from theirs."""
+    plan = plan_map(Wish(game="arena", theme="candy", **wish))
+    red, blue = (plan.place(name).at for name in ("RedSpawn", "BlueSpawn"))
+    assert red[0] == pytest.approx(-blue[0]) and red[2] == pytest.approx(-blue[2])
+    zones = {(round(p.at[0], 2), round(p.at[2], 2)) for p in plan.places if p.kind == "zone"}
+    assert zones == {(round(-x, 2) + 0, round(-z, 2) + 0) for x, z in zones}
+    wide = max(abs(z) for _, z in zones) + 10
+    inside = {
+        (*(round(v, 2) + 0 for v in p.at), *(round(v, 2) for v in p.size), round(p.turn[1]) % 180)
+        for t, p in standing(plan)
+        if t.folder not in ("Landmarks", "Sky") and not p.ghost and p.high > 0.9
+        and abs(p.at[0]) < blue[0] + 22 and abs(p.at[2]) < wide
+    }  # fmt: skip
+    turned_round = {(round(-x, 2) + 0, y, round(-z, 2) + 0, *more) for x, y, z, *more in inside}
+    assert len(inside) > 300 and inside == turned_round
+
+
+@pytest.mark.parametrize("wish", FIGHTS)
+def test_nobody_gets_from_the_lobby_into_a_match_that_has_begun(wish: dict[str, Any]) -> None:
+    plan = plan_map(Wish(game="arena", theme="desert", **wish))
+    doors = {t.name: t.attributes["Team"] for t in tagged(plan, "TeamDoor")}
+    inside = [p for p in plan.places if p.kind in ("zone", "team")]
+    walk = Walk(plan, 1.5, doors)
+    seen = walk.reached(plan.place("Spawn"))
+    assert not [p.name for p in inside if walk.near(seen, p, 3)]
+    assert walk.near(seen, plan.place("Shop"), 3)
+    for shut in doors:  # either of them leads to the field
+        walk = Walk(plan, 1.5, {shut})
+        seen = walk.reached(plan.place("Spawn"))
+        assert all(walk.near(seen, p, 3) for p in inside)
+    lobby = plan.place("Spawn").at[1]
+    assert lobby > JUMP + 1  # nor does one jump up into it
+    panes = [p for t in plan.walk() if t.name == "Lookout" for p in t.placed() if p.paint.finish == "glass"]  # fmt: skip
+    assert panes and all(p.high > lobby + JUMP and not p.ghost for p in panes)
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_nobody_shoots_from_one_castle_into_the_other(theme: str) -> None:
+    plan = made("arena", theme)
+    solid = [p for t, p in standing(plan) if t.folder in ("Ground", "Cliffs", "Field") and p.shape == "block"]  # fmt: skip
+    eyes = [[(p.at[0], 5.0, p.at[2] + aside) for aside in (-6, 0, 6)] for p in plan.places if p.kind == "team"]  # fmt: skip
+    for a, b in itertools.product(*eyes):
+        points = [tuple(q + (r - q) * i / 400 for q, r in zip(a, b, strict=True)) for i in range(1, 400)]  # fmt: skip
+        assert any(all(abs(v - m) < w / 2 for v, m, w in zip(at, p.at, p.box, strict=True)) for p in solid if p.straight for at in points)  # fmt: skip
+
+
+@pytest.mark.parametrize("wish", FIGHTS)
+def test_a_zone_to_capture_is_flat_and_free(wish: dict[str, Any]) -> None:
+    plan = plan_map(Wish(game="arena", theme="neon", **wish))
+    walk = Walk(plan, 0)
+    for zone in (p for p in plan.places if p.kind == "zone"):
+        around = [(zone.at[0] + x, zone.at[2] + z) for x in range(-6, 7, 2) for z in range(-6, 7, 2) if x * x + z * z < 37]  # fmt: skip
+        assert all(walk.free[walk.cell(x, z)] for x, z in around), zone.name
+        heights = [walk.height(x, z) for x, z in around]
+        assert max(heights) - min(heights) < 0.7
+
+
+@pytest.mark.parametrize("places", [2, 4, 7, 12])
+def test_no_two_parts_of_an_arena_share_a_face(places: int) -> None:
+    found = fights(plan_map(Wish(game="arena", theme="haunted", places=places, slots=11)))
+    assert not found, found[:12]
+
+
+def test_the_signs_of_an_arena_can_be_read() -> None:
+    plan = plan_map(Wish(game="arena", places=4, language="pt", title="Batalha dos Dragões"))
+    texts = {p.text for _, p in standing(plan) if p.text}
+    assert {"BATALHA DOS DRAGÕES", "LOJA", "VERMELHO", "AZUL", "A", "B", "C", "D"} <= texts

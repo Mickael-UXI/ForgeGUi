@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import subprocess
 from collections import Counter
 from pathlib import Path
@@ -13,6 +14,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from forge_studio.catalog import all_tools
 from forge_studio.maps import GAMES, Plan, Wish, plan_map
 from forge_studio.maps.ground import SEA
 from forge_studio.maps.parts import Paint, Part, Thing
@@ -313,3 +315,14 @@ def test_another_program_opens_the_place(tmp_path: Path, plan: Plan) -> None:
     done = subprocess.run(command, capture_output=True, encoding="utf-8", timeout=60, check=False)
     assert done.returncode == 0, done.stderr
     assert dict(zip(wanted, json.loads(done.stdout), strict=True)) == wanted
+
+
+def test_the_tool_names_the_tags_that_scripts_find() -> None:
+    """What an agent reads there it writes into its scripts."""
+    what = next(t.description for t in all_tools() if t.name == "forge_create_game_map")
+    told = {game: set(re.findall(r"[A-Z]\w+", names)) for names, game in re.findall(r"((?:[A-Z]\w+(?:, | and |))+) \((\w+)\)", what)}  # fmt: skip
+    everywhere = set(re.findall(r"[A-Z]\w+", what.split("(arena), and ")[1].split(" everywhere")[0]))  # fmt: skip
+    assert tuple(told) == GAMES and len(everywhere) == 3
+    for game in GAMES:
+        plan = plan_map(Wish(game=game, theme="meadow", places=12 if game == "obby" else 4))
+        assert told[game] | everywhere <= {tag for thing in plan.walk() for tag in thing.tags}

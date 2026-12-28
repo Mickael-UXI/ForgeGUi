@@ -5,10 +5,10 @@
 **Create a map for a game** · group: world
 
 ```text
-Builds the whole map of a Roblox game in one step, in the scale of a player: the belt and the bases with pedestals, gates and signs, the square with start, shop and boards, landmarks, cliffs and plants of the theme. It is built in Blender and written as a model and as a place for Roblox Studio, with named parts, attributes and tags that scripts can find.
+Builds the whole map of a Roblox game in one step, in the scale of a player: 'Steal a ...' games with a belt and bases, simulators with zones behind gates, tycoons with plots, obbies with stages of jumps, and arenas for two teams. Each has a start, a shop, boards, landmarks, cliffs and the plants of its theme, and ways that were measured with the walk and the jump of a player. It is built in Blender and written as a model and as a place for Roblox Studio. Scripts find things by tags: LockPad and BaseGate (steal), ZoneGate, EggStand and Breakable (simulator), Plot, BuyPad and Machine (tycoon), Checkpoint, Stage, Kill, Mover, Spinner, Vanish and Fake (obby), Castle, Flag, TeamSpawn, TeamDoor, CaptureZone and Boost (arena), and Shop, Spawn and Leaderboard everywhere; attributes such as PlotId, Slot, Zone, Stage and Team tell which one it is.
 Engine: Procedural generation: deterministic Blender geometry, no AI involved.
 When to use: First choice for a map that people will play on, such as 'Steal a Dragon'. Do not build such a map from single shapes. Call it again with replace to try another theme, size or seed. For a landscape without a game use forge_create_map.
-Returns: Where everything belongs (starts, bases, pedestals, shops), what it costs, and the two files for Roblox.
+Returns: Where everything belongs (starts, shops, bases and pedestals, zones, pads, checkpoints, teams), what it costs, and the two files for Roblox.
 Units: metres, Z-up (Blender); angles in degrees.
 ```
 
@@ -20,13 +20,13 @@ Units: metres, Z-up (Blender); angles in degrees.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `game` | `steal` \| `simulator` \| `tycoon` \| `obby` | yes | — | steal: creatures come along a belt, everybody has a base with pedestals, and others break in ('Steal a ...'). simulator: a start with shops, and zones behind gates that open one after the other, each with eggs and things to break. tycoon: everybody builds a factory with droppers, a belt and pads to buy at, around a square. obby: stages of jumps over the sky, each with another kind of obstacle and a checkpoint before it, from a start up to the finish. |
+| `game` | `steal` \| `simulator` \| `tycoon` \| `obby` \| `arena` | yes | — | steal: creatures come along a belt, everybody has a base with pedestals, and others break in ('Steal a ...'). simulator: a start with shops, and zones behind gates that open one after the other, each with eggs and things to break. tycoon: everybody builds a factory with droppers, a belt and pads to buy at, around a square. obby: stages of jumps over the sky, each with another kind of obstacle and a checkpoint before it, from a start up to the finish. arena: two castles, three lanes with cover and zones to capture between them, stands with a crowd, and a lobby behind glass for those who wait. |
 | `theme` | `dragon` \| `meadow` \| `jungle` \| `candy` \| `snow` \| `desert` \| `haunted` \| `neon` | yes | — | Decides the colours, the plants, the landmarks and the light. |
 | `title` | string (max length 28) | no | `""` | On the large sign, such as 'Steal a Dragon'. Empty: the usual one. |
 | `language` | `en` \| `pt` | no | `"en"` | Of the signs: shop, sell and so on. |
-| `places` | integer (≥ 2, ≤ 12) or null | no | `null` | steal: bases for players (8). simulator: zones (5). tycoon: plots (6). obby: stages (10). |
+| `places` | integer (≥ 2, ≤ 12) or null | no | `null` | steal: bases for players (8). simulator: zones (5). tycoon: plots (6). obby: stages (10). arena: zones to capture (3). |
 | `zones` | list[`dragon` \| `meadow` \| `jungle` \| `candy` \| `snow` \| `desert` \| `haunted` \| `neon`] | no | `[]` | simulator: the theme of each zone in order. Empty: all other themes in turn. |
-| `slots` | integer (≥ 4, ≤ 12) | no | `8` | steal: pedestals in each base. simulator: things to break in each zone. tycoon: things to buy on each plot. obby: jumps in each stage. |
+| `slots` | integer (≥ 4, ≤ 12) | no | `8` | steal: pedestals in each base. simulator: things to break in each zone. tycoon: things to buy on each plot. obby: jumps in each stage. arena: things to hide behind, for each team. |
 | `size` | `compact` \| `normal` \| `large` | no | `"normal"` | How much room is between the things. |
 | `density` | number (≥ 0, ≤ 1.5) | no | `1.0` | How much grows there. |
 | `seed` | integer (≥ 0, ≤ 2147483647) | no | `1` | Another number gives another variation. |

@@ -199,12 +199,25 @@ def wall(kit: Kit, looks: tuple[Look, Look], x: float, z0: float, z1: float, y: 
     for side, look in zip((-1, 1), looks, strict=True):
         with kit.dressed(look):
             for at, w in _pieces(rng, z0, z1):
-                deep, high = rng.uniform(3.2, 5), rng.uniform(9.4, 12.6)
-                made = [block(w + 0.4, high + 1, deep + 0.5, 0, -1, -deep / 2 + 0.5, look.earth[rng.randrange(3)], name="Rock"),
-                        block(w + 1.1, 1.9, deep + 1.4, 0, high, -deep / 2 + 0.6, look.cap[0], name="Top"),
-                        *_drips(rng, 0, w, high + 0.3, -deep - 0.1, kit, 4)]  # fmt: skip
-                parts += moved(made, (x, y, at), 90 if side < 0 else 270)
+                parts += moved(_rock(kit, rng, w), (x, y, at), 90 if side < 0 else 270)
     kit.put(f"Wall{tag}", "Cliffs", parts)
+
+
+def ridge(kit: Kit, long: float, tag: str) -> list[Part]:
+    """The same rock along x, around the middle, for whoever puts it somewhere."""
+    rng, parts = random.Random(f"ridge{tag}{kit.wish.seed}"), []
+    for yaw in (0, 180):
+        for at, w in _pieces(rng, -long / 2, long / 2):
+            parts += moved(_rock(kit, rng, w), (at, 0, 0), yaw)
+    return parts
+
+
+def _rock(kit: Kit, rng: random.Random, w: float) -> list[Part]:
+    """One side of a wall of rock, too high to jump over."""
+    look, deep, high = kit.look, rng.uniform(3.2, 5), rng.uniform(9.4, 12.6)
+    return [block(w + 0.4, high + 1, deep + 0.5, 0, -1, -deep / 2 + 0.5, look.earth[rng.randrange(3)], name="Rock"),
+            block(w + 1.1, 1.9, deep + 1.4, 0, high, -deep / 2 + 0.6, look.cap[0], name="Top"),
+            *_drips(rng, 0, w, high + 0.3, -deep - 0.1, kit, 4)]  # fmt: skip
 
 
 def bank(kit: Kit, x0: float, x1: float, z: float, low: float, high: float, tag: str) -> None:
@@ -232,8 +245,9 @@ def _pieces(rng: random.Random, start: float, end: float) -> Iterator[tuple[floa
         yield (a + b) / 2, b - a
 
 
-def ramp(kit: Kit, x: float, z: float, low: float, high: float, long: float, wide: float, tag: str) -> None:  # fmt: skip
-    """A way up to the back that ends at ``z``, with a curb on both sides."""
+def ramp(kit: Kit, x: float, z: float, low: float, high: float, long: float, wide: float, tag: str, yaw: float = 0.0) -> None:  # fmt: skip
+    """A way up to the back that ends at ``z``, with a curb on both sides. ``yaw`` turns it around
+    its upper end."""
     look, rise = kit.look, high - low
     slope, main, other = math.degrees(math.atan2(rise, long)), *look.path[:2]
     parts = [wedge(wide, rise, long, x, low, z + long / 2, main, (0, 180, 0), name="Ramp")]
@@ -243,6 +257,8 @@ def ramp(kit: Kit, x: float, z: float, low: float, high: float, long: float, wid
     for s in (-1, 1):
         at = x + s * (wide / 2 + 0.6)
         parts.append(bar((at, high + 0.2, z), (at, low + 0.2, z + long), 1.6, 1.6, look.stone[1], 0.6, name="Curb"))  # fmt: skip
+    if yaw:
+        parts = moved(moved(parts, (-x, 0, -z)), (x, 0, z), yaw)
     kit.put(f"Ramp{tag}", "Ground", parts)
 
 

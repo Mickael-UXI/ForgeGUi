@@ -70,4 +70,4 @@ São cerca de 2.600 peças e 1,4 milhão de triângulos somados, uns 480 mil nos
 ## Outros formatos
 
 - Bicho-ilha com névoa: `blender/creatures/ilha_jacare.py` e o mood `StormTeal` (névoa azul-esverdeada, nuvem prateada, lanterna como única cor quente).
-- Tycoon com bases: skill `roblox-super-mundos`.
+- Bases com esteira, simulador com zonas, tycoon, obby ou arena de dois times: uma chamada de `forge_create_game_map` faz o mapa inteiro. Leia a skill `forge-game-maps`.

@@ -160,6 +160,17 @@ async def test_the_improver_asks_and_hears(window: Window, program: ClaudeProgra
     assert (await window.get("/api/state"))["conversations"] == []
 
 
+async def test_the_improver_knows_the_kind_of_game(window: Window, program: ClaudeProgram) -> None:
+    program.steps({"text": ANSWER})
+    await window.post("/api/improve", text="mapa para roube um dragão", agent="claude")
+    assert "kind `steal`" in program.saw("last")["instructions"]
+    await window.post("/api/improve", text="a chair", agent="claude")
+    assert "kind `" not in program.saw("last")["instructions"]
+    await window.post("/api/improve", text="um mapa", agent="claude", more="para um obby",
+                      answers=[])  # fmt: skip
+    assert "kind `obby`" in program.saw("last")["instructions"]
+
+
 @pytest.mark.parametrize(("text", "title"), [
     ("Goal\n- A pine chair\n- Blue", "A pine chair"), ("# Goal\nA pine chair", "A pine chair"),
     ("A table\nand four chairs", "A table"), ("- A table", "A table"), ("  ", "New conversation"),

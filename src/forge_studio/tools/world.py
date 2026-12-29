@@ -156,7 +156,7 @@ async def create_game_map(
     data, artifacts, warnings = await app.game_maps.create(params)
     wide, deep = data.size_studs
     return ToolOutput(
-        summary=f"Built the {params.theme} map '{data.collection}' ({params.game}), {wide:g} x {deep:g} studs, with {data.tris} triangles; {data.roblox_parts} parts in Roblox.",
+        summary=f"Built the {params.theme} map '{data.collection}' ({params.game}), {wide:g} x {deep:g} studs, with {data.tris} triangles; {data.roblox_parts} parts in Roblox. Its light in forge_render_preview is look '{data.look}'.",
         data=data, artifacts=artifacts, warnings=warnings,
         next_steps=["forge_render_preview", "forge_create_creature", "forge_create_character"],
     )  # fmt: skip

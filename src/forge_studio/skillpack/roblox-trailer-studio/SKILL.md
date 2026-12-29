@@ -54,7 +54,7 @@ ou não quer instalar nada.
 |---|---|
 | herói da ficha | `forge_create_character` e `forge_animate_character` |
 | pet, inimigo, chefe | `forge_create_creature` ou `forge_build_creature` |
-| cenário | `forge_create_map` ou `forge_create_block_prop` |
+| cenário | `forge_create_game_map` (mapa de jogo), `forge_create_map` (paisagem) ou `forge_create_block_prop` |
 | um plano da linha do tempo | `forge_render_video`: `push_in` para ameaça, `orbit` para ficha, `pull_out` para chefe, `shake` para impacto |
 | texto na tela, logo, corte, legenda | `forge_edit_video`, com `card` para o título e o final |
 | `audio.style` | `forge_create_music`; cada barulho com `forge_create_sound` |

@@ -12,6 +12,7 @@ from forge_studio.errors import StudioError
 from forge_studio.studio.conversations import Message, Question
 from forge_studio.studio.engines.base import Brief, Engine
 from forge_studio.studio.events import EventHub
+from forge_studio.studio.genres import facts_for
 from forge_studio.studio.limits import LimitBook
 from forge_studio.studio.reasoning import Level
 from forge_studio.studio.small_talk import small_talk
@@ -42,6 +43,8 @@ Rewrite it so that an agent makes exactly what the user has in mind at the first
      who may do it, what is checked, what happens when it fails.
   6. Order: what to build first, and what to show before going on.
   7. Right when: three to six things that can be looked at or measured.
+- Add nothing that makes the work much larger than the wish: no huge sizes, no hundreds of parts, no
+  systems that nobody asked for. Better one thing that is finished than ten that are begun.
 - As long as the wish needs: a single small object about 120 words, a character, a map or a system
   up to {{words}} words. No introduction and no praise.
 - A text that only asks or remarks something, and wants nothing made or changed, stays as it is, with
@@ -73,6 +76,10 @@ class Wish:
     answers: Sequence[tuple[str, str]] = ()  # question and answer
     more: str = ""  # in their own words
     longer: bool = False
+
+    def said(self) -> str:
+        """All in the user's own words."""
+        return "\n".join([self.text, *(answer for _, answer in self.answers), self.more])
 
     def in_words(self, about: str) -> str:
         parts = [about, f"The prompt to improve:\n<prompt>\n{self.text}\n</prompt>"]
@@ -135,6 +142,8 @@ async def improve(
             hint="Write what you want to make, and it becomes a better prompt.",
         )
     words = INSTRUCTIONS.replace("{words}", str(LONGER if wish.longer else LONG))
+    if facts := facts_for(wish.said()):
+        words += f"\n{facts}"
     message = await ask(engine, agent, model, (words, wish.in_words(about)), book, "medium")
     return understood(message.text)
 

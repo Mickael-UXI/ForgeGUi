@@ -194,20 +194,22 @@ KITS: dict[str, Kit] = {
 
 
 @cache
-def _pattern(kit: str) -> re.Pattern[str]:
-    words = "|".join(word.replace("*", "[a-z0-9]*") for word in KITS[kit].words.split())
-    return re.compile(rf"(?<![a-z0-9])(?:{words})(?![a-z0-9])")
+def pattern(words: str) -> re.Pattern[str]:
+    """Finds any of the words in a plain text. A * is any ending, and _ stands between two words."""
+    each = (w.replace("*", "[a-z0-9]*").replace("_", "[^a-z0-9]+") for w in words.split())
+    return re.compile(rf"(?<![a-z0-9])(?:{'|'.join(each) or '(?!)'})(?![a-z0-9])")
 
 
-def _plain(text: str) -> str:
+def plain(text: str) -> str:
+    """In small letters and without accents."""
     split = unicodedata.normalize("NFD", text.casefold())
     return "".join(c for c in split if not unicodedata.combining(c))
 
 
 def _kits_for(text: str) -> list[Kit]:
     """Those that the text has words of, the most words first."""
-    plain = _plain(text)
-    found = {name: len(set(_pattern(name).findall(plain))) for name in KITS}
+    said = plain(text)
+    found = {name: len(set(pattern(kit.words).findall(said))) for name, kit in KITS.items()}
     return [KITS[name] for name in sorted(KITS, key=lambda name: -found[name]) if found[name]]
 
 

@@ -3,7 +3,7 @@ name: forge-reference-picture
 description: Builds a model, a map, a screen or an icon after a picture, by measuring the picture first and comparing a render with it until it fits. Use when the user attaches a picture or a drawing and says "like this", "make this in 3D" or "this style", or when a result is told to look different from the picture. Do not use without a picture, or to rebuild a protected figure, a logo or a real person.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   area: craft
 ---
 
@@ -18,7 +18,7 @@ down what differs. Most of the likeness comes from outline, proportion and three
    These are three different jobs. Ask if you cannot tell.
 2. **Fill in the sheet** below, with numbers. Guess what cannot be seen, and mark it as a guess.
 3. **Choose the way**: blocks and simple bodies with `forge_build_model`, a creature with `forge_build_creature`, a figure with `forge_create_character`,
-   a map with `forge_create_map`, a screen with `forge_create_ui_screen`.
+   a landscape with `forge_create_map`, the map of a game with `forge_create_game_map`, a screen with `forge_create_ui_screen`.
 4. **Build only the big shapes**, in grey. `forge_render_preview` with the same view as the picture.
 5. **Compare in words**, picture and render one after the other: outline, proportions, direction. Write the three largest differences.
 6. **Repair these three.** Then the colours, then the material, then the details. Look again after each.
@@ -103,4 +103,5 @@ picture is copied.
 
 ## Changes
 
+- 1.1.0: maps for games.
 - 1.0.0: first version.

@@ -25,6 +25,9 @@ while the version is 0.x the tool contract may still change (breaking changes ar
   watches, and a lobby behind glass). Eight themes, each with its own ground, plants, gates and landmark. Every way is wide enough and leads
   somewhere, no place is bare, and parts carry names, tags and attributes for scripts. It comes as a scene, as a model and as a place that
   Roblox Studio opens, and the Roblox page puts it into the game that is open. The 3D studio offers them by hand too, under Create.
+- The prompt improver knows kinds of Roblox games: what "steal a ...", simulator, tycoon, obby, arena, RPG, tower defense, horror, town,
+  racing and farm games live from, what the app builds in one step, and what is worth asking. It no longer invents huge maps.
+- Skill `forge-game-maps`: from the wish to the map with creatures standing in their places.
 - Creatures and characters can be turned when they are made (`rotation_deg`), so that they look at the way in front of them.
 - **ForgeInfinity.** An area where the services that you connected take turns: when one reaches its limit or does not answer, the next one
   goes on with the same work, and the conversation shows who took over. You choose the order. It uses one account of your own for each

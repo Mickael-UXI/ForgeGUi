@@ -3103,6 +3103,7 @@ export const PT = {
   "Arena": "Arena",
   "Replace the map of this name": "Trocar o mapa que tem este nome",
   "Variation": "Variação",
+  "Game maps": "Mapas de jogos",
 };
 
 // Messages of the server with something variable inside.

@@ -7,6 +7,7 @@ shown as such; nothing is estimated.
 
 from __future__ import annotations
 
+import math
 import re
 import time
 from collections.abc import Mapping
@@ -15,13 +16,14 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
-from forge_studio.gateway.files import read_private_json, write_private_json
+from forge_studio.gateway.files import write_private_json
 from forge_studio.logging_setup import get_logger
 from forge_studio.studio.conversations import Message
 from forge_studio.studio.events import EventHub
 from forge_studio.studio.journey import Journey
+from forge_studio.studio.kept import read_kept
 
 log = get_logger("studio.limits")
 KEEP_DAYS = 60
@@ -62,13 +64,21 @@ class _File(BaseModel):
     levels: dict[str, dict[str, Count]] = Field(default_factory=dict)  # "agent model" -> level
 
 
-def _moment(text: str, now: float) -> float | None:
-    """A reset: a date, seconds since 1970, or a duration such as ``2m59.5s``."""
+def _finite(text: str) -> float | None:
+    """The number in a header. Anybody may answer there, also with "inf"."""
     try:
         number = float(text)
-        return number if number > 1e9 else now + number
     except ValueError:
-        pass
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _moment(text: str, now: float) -> float | None:
+    """A reset: a date, seconds or milliseconds since 1970, or a duration such as ``2m59.5s``."""
+    number = _finite(text)
+    if number is not None:
+        since = number / 1000 if number > 1e11 else number
+        return since if since > 1e9 else now + number
     parts = _DURATION.findall(text)
     if parts and "".join(a + b for a, b in parts) == text:
         return now + sum(float(amount) * _SECONDS[unit] for amount, unit in parts)
@@ -79,19 +89,16 @@ def _moment(text: str, now: float) -> float | None:
 
 
 def _number(text: str | None) -> int | None:
-    try:
-        return int(float(text)) if text else None
-    except ValueError:
-        return None
+    number = _finite(text or "")
+    return None if number is None else int(number)
 
 
 def back_at(headers: Mapping[str, str]) -> float | None:
     """When a refused request may be sent again, from ``retry-after``: seconds, or a date."""
     said = headers.get("retry-after", "")
-    try:
-        return time.time() + max(float(said), 0)
-    except ValueError:
-        pass
+    seconds = _finite(said)
+    if seconds is not None:
+        return time.time() + max(seconds, 0)
     try:
         return parsedate_to_datetime(said).timestamp()
     except ValueError:
@@ -137,11 +144,7 @@ class LimitBook:
         self._path = path
         self.journey = journey
         self._hub = hub
-        self._file = _File()
-        try:
-            self._file = _File.model_validate(read_private_json(path) or {})
-        except ValidationError:
-            log.warning("%s is damaged; counting starts again", path)
+        self._file = read_kept(path, _File)
         if journey.is_new and self._file.days:
             journey.take_over(self._file.days)
 
@@ -180,7 +183,10 @@ class LimitBook:
             self.journey.count("answers")
         oldest = (self.journey.today() - timedelta(days=KEEP_DAYS)).isoformat()
         self._file.days = {day: v for day, v in self._file.days.items() if day >= oldest}
-        write_private_json(self._path, self._file.model_dump(mode="json"))
+        try:
+            write_private_json(self._path, self._file.model_dump(mode="json"))
+        except OSError as exc:  # counting goes on, and the next turn writes everything
+            log.warning("the limits cannot be saved: %s", exc)
         self._hub.publish("limits", limits=self.state())
 
     def back_at(self, agent: str) -> float | None:

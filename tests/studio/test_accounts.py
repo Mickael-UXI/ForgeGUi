@@ -133,6 +133,49 @@ async def test_tokens_are_renewed_once_and_kept(
     assert "scope" not in asked[1]
 
 
+async def test_a_renewed_sign_in_survives_a_full_disk(
+    window: Window, vendor: Vendor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    vendor.token_life = 60  # each one ends soon, and a refresh token works once
+    await window.sign_in_chatgpt()
+
+    def full(*_: Any) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("forge_studio.studio.accounts.chatgpt.write_private_json", full)
+    first = await window.studio.chatgpt.access_token()
+    assert await window.studio.chatgpt.access_token() != first
+
+
+async def test_a_renewal_does_not_bring_the_account_before_back(
+    window: Window, vendor: Vendor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    vendor.token_life = 60
+    await window.sign_in_chatgpt()
+    plan = window.studio.chatgpt
+    post, asked, go = plan._post_token, asyncio.Event(), asyncio.Event()
+
+    async def slow(http: httpx2.AsyncClient, form: dict[str, str]) -> dict[str, Any]:
+        found = await post(http, form)
+        if form["grant_type"] == "refresh_token":
+            asked.set()
+            await go.wait()
+        return found
+
+    monkeypatch.setattr(plan, "_post_token", slow)
+    renewing = asyncio.create_task(plan.access_token())
+    await asked.wait()
+    vendor.subject, vendor.email = "user-2", "other@example.com"
+    address = (await window.post("/api/accounts/chatgpt/sign-in", account="new"))["address"]
+    async with httpx2.AsyncClient(follow_redirects=True) as browser:
+        coming_back = asyncio.create_task(browser.get(address))
+        await asyncio.sleep(0.5)
+        go.set()
+        assert "ChatGPT is connected" in (await coming_back).text
+    await renewing
+    assert plan.status()["email"] == "other@example.com"
+
+
 async def test_an_ended_session_asks_for_a_new_sign_in(window: Window, vendor: Vendor) -> None:
     vendor.token_life = 60
     await window.sign_in_chatgpt()

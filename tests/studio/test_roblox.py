@@ -168,6 +168,20 @@ async def test_signing_in_with_roblox(window: Window, roblox: Roblox) -> None:
     assert roblox.revoked and window.studio.roblox.via is None
 
 
+async def test_a_full_disk_does_not_stop_an_upload(
+    window: Window, roblox: Roblox, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await sign_in(window)
+    window.studio.roblox._record["expires_at"] = 0
+
+    def full(*_: Any) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("forge_studio.studio.accounts.roblox.write_private_json", full)
+    assert (await window.studio.roblox.headers())["Authorization"]
+    assert roblox.refreshed == 1
+
+
 async def test_a_sign_in_that_does_not_end_well(window: Window, roblox: Roblox) -> None:
     roblox.denies = True
     assert "Roblox was not connected." in await sign_in(window)

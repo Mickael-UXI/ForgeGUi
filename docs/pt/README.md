@@ -68,6 +68,10 @@ plano chega ao limite, ele para e avisa.
 | **Ultra Code** | Um divide o trabalho, vários fazem ao mesmo tempo, dois outros verificam |
 | **Persistente** | Você confirma o que precisa ser verdade, e eles trabalham e verificam até ser. Ninguém pergunta nada no caminho |
 
+**Você não precisa esperar.** O que você envia enquanto eles trabalham entra na fila acima da caixa de mensagem, até 20 pedidos, e cada um
+começa quando o anterior termina, em qualquer conversa. O X tira um da fila. Quando você para os agentes, quando um falha ou quando o app
+foi fechado, a fila espera você escolher **Continuar**: o próximo pedido quase sempre depende do anterior.
+
 **A varinha**, ao lado do botão de enviar, melhora o seu prompt antes de alguém trabalhar nele. Você recebe um texto maior, dividido em
 partes, o que foi acrescentado, e perguntas. Edite, responda, escolha **Mais detalhes** ou escreva o que deve mudar, quantas vezes
 quiser. Nada vai para a conversa até você escolher **Usar este** e enviar. Cada tentativa é uma pergunta ao serviço escolhido, e conta lá.

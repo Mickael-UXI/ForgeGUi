@@ -181,8 +181,11 @@ class _Vault:
 
     def __init__(self, file: Path) -> None:
         self._file = file
+        self._unsaved: str | None = None  # neither place took it
 
     def read(self) -> str | None:
+        if self._unsaved:
+            return self._unsaved
         with contextlib.suppress(Exception):  # each system's store raises its own errors
             import keyring  # noqa: PLC0415 - optional
 
@@ -193,17 +196,23 @@ class _Vault:
         return None
 
     def write(self, token: str) -> None:
+        self._unsaved = None
         try:
             import keyring  # noqa: PLC0415 - optional
 
             keyring.set_password(KEYRING_SERVICE, SESSION, token)
         except Exception as exc:
             log.info("no password store (%s); the sign-in is kept in a file", type(exc).__name__)
-            write_private_json(self._file, {"token": token})
+            try:
+                write_private_json(self._file, {"token": token})
+            except OSError as refused:  # it lasts until the app is closed
+                log.warning("the sign-in cannot be saved: %s", refused)
+                self._unsaved = token
         else:
             self._file.unlink(missing_ok=True)
 
     def clear(self) -> None:
+        self._unsaved = None
         with contextlib.suppress(Exception):
             import keyring  # noqa: PLC0415 - optional
 
@@ -228,13 +237,15 @@ class Cloud:
         self._problem: dict[str, Any] | None = None  # why the last sign-in is not there
         self._joined: dict[str, Any] | None = None
         self._person: dict[str, Any] | None = None
+        self._visit = 0  # another one after every sign-in and sign-out
         self._oldest = ""  # the oldest version that still works; empty: all of them
         self._at_work = False  # what is open now is not taken away; the next start is another one
         with contextlib.suppress(GatewayError):
             self._oldest = str((read_private_json(self._version_file) or {}).get("oldest") or "")
         with contextlib.suppress(GatewayError):
             self._person = read_private_json(self._person_file)
-        if self._person is not None and self._vault.read() is None:
+        known = {"id", "name"} <= (self._person or {}).keys()
+        if self._person is not None and (not known or self._vault.read() is None):
             self._person = None
 
     # --- who is here ----------------------------------------------------------------------
@@ -398,6 +409,7 @@ class Cloud:
             body={"auth_code": query["code"], "code_verifier": attempt.verifier},
         )  # fmt: skip
         self._keep_tokens(tokens)
+        self._visit += 1
         self._person = None  # whoever was here before, on the disk too
         self._person_file.unlink(missing_ok=True)
         self._picture.unlink(missing_ok=True)
@@ -435,10 +447,13 @@ class Cloud:
         """Read the profile and whether the person is banned or muted."""
         if not re.fullmatch(r"[0-9a-fA-F-]{36}", id_):
             raise _strange("no user id")
+        visit = self._visit
         # All that there is: a database that has not got the newest rules yet knows less.
         found = await self._ask(
             "GET", f"/rest/v1/profiles?id=eq.{id_}&select=name,avatar_url,standing(*)"
         )
+        if visit != self._visit:
+            return  # somebody signed out, or in, while the service was asked
         rows = found.get("rows")
         if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
             raise AccountError("This account has no profile.", hint=NOT_FINISHED, code="MISSING")
@@ -451,24 +466,37 @@ class Cloud:
             "id": id_, "name": str(row.get("name") or "")[:40], "avatar_url": row.get("avatar_url"),
             **{k: v for k, v in (standing or {}).items() if k in STANDING}, "seen": time.time(),
         }  # fmt: skip
-        write_private_json(self._person_file, self._person)
+        self._save(self._person_file, self._person)
         self._offline = None
         if old.get("avatar_url") != row.get("avatar_url") or not self._picture.is_file():
             await self._fetch_picture(row.get("avatar_url"))
 
     async def _fetch_picture(self, address: Any) -> None:
         """Keep the avatar here, so that the page needs no other server to show it."""
+        visit = self._visit
         self._picture.unlink(missing_ok=True)
         found = await self.picture_of(address)
-        if found is not None:
-            self._picture.write_bytes(found[0])
+        if found is not None and visit == self._visit:
+            with contextlib.suppress(OSError):
+                self._picture.write_bytes(found[0])
+
+    @staticmethod
+    def _save(file: Path, about: dict[str, Any]) -> None:
+        """What is only kept for the next start. A full disk must not end the look at the account."""
+        try:
+            write_private_json(file, about)
+        except OSError as exc:
+            log.warning("%s cannot be saved: %s", file.name, exc)
 
     # --- staying signed in ----------------------------------------------------------------
 
     async def keep(self) -> None:
         """Look at the account now and then: a ban works at once, and the sign-in stays fresh."""
         while True:
-            await self.confirm()
+            try:
+                await self.confirm()
+            except Exception:  # the next look may work; without looks a ban would not count
+                log.exception("the account could not be looked at")
             await asyncio.sleep(LOOK_AGAIN_S if self._offline else LOOK_EVERY_S)
 
     async def confirm(self) -> None:
@@ -503,7 +531,7 @@ class Cloud:
             log.warning("the oldest version that works cannot be read")
         elif oldest != self._oldest:
             self._oldest = oldest
-            write_private_json(self._version_file, {"oldest": oldest})
+            self._save(self._version_file, {"oldest": oldest})
 
     async def _token(self) -> str:
         async with self._renewing:
@@ -531,6 +559,7 @@ class Cloud:
             self._changed()
 
     def _forget(self) -> None:
+        self._visit += 1
         self._vault.clear()
         self._access, self._access_ends = "", 0.0
         self._person, self._offline, self._joined, self._attempt = None, None, None, None

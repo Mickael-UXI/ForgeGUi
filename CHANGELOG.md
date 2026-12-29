@@ -20,9 +20,30 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 ### Fixed
 - A greeting such as "oi" started questions, criteria or a plan. It gets one short answer now, and "Ask first" counts for one wish instead of
   staying on.
+- Settings, Limits did not open: its chart was never loaded.
+- Moving a knob in the areas for sounds, sprites, screens and covers asked for one trial after the other, and the whole app waited for all of
+  them, up to ten seconds. Only the newest one counts now.
+- When a conversation could not be saved, for example because the disk is full, the agents counted as working for ever. The app says so now,
+  the text stays in the box, and an answer is shown even when it could not be saved.
+- What you wrote while a message was still on its way (with a large file, for example) was thrown away, and Enter did nothing.
+- Two quick clicks opened an area twice.
+- **Work goes on when the connection breaks off** in the middle of an answer, or when the service is overloaded for a moment. Before, the
+  whole request failed. Text that a service sent twice is shown once, and several tool calls at the same time no longer get mixed up
+  with services that number them all alike (Gemini).
+- One damaged file in the app's folder, for example after a power cut, kept the whole app from opening. It is set aside now.
+- A full disk no longer ends the sign-in with Discord, ChatGPT or Roblox, takes only the picture of an answer and not the answer, and
+  says so when a file is refused.
+- Signing out while the account was being checked signed you in again, and a renewal in the background could bring the ChatGPT account
+  back that you had just left.
+- Claude Code that was refused once and then got through counted as failed.
+- Agents could read only the first 40,000 characters of a file, note, skill or script. They read on now.
+- Renaming a note stopped halfway when another file of the vault could not be read.
 - Menus and the model's reasoning could stand outside of the window, and in a small window the side bar could not be opened.
 
 ### Added
+- **Requests in line.** Write on while the agents work: what you send waits above the message box and begins when they are done, also for
+  another conversation. Take one out with a click. When you stop the agents, when one fails or when the app was closed, the line waits
+  for your **Go on**, because the next request often builds on the one before.
 - **Whole maps for Roblox games in one call.** `forge_create_game_map` plans a map for "steal a ..." games (a belt between bases with pedestals),
   simulators (a square and terraces, each of them another land behind a gate), tycoons (a plot for each player with droppers, upgraders and
   a pad for everything one buys), obbies (up to twelve stages over the sky, each with another kind of obstacle, where every jump can be

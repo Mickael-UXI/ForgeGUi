@@ -101,7 +101,7 @@ export class Area {
     const { shot, film, choices } = this;
     const mine = this.kind === "shot" ? shot : film;
     const format = h("section", {},
-      this.pick(t("Shape"), mine.shape, Object.keys(SHAPES).map((s) => [s, { wide: t("Wide, for YouTube and game pages"), vertical: t("Vertical, for Shorts and TikTok"), square: t("Square") }[s]]), (shape) => { mine.shape = shape; this.redraw(); if (this.kind === "shot") this.camera.see(); }),
+      this.pick(t("Shape"), mine.shape, Object.keys(SHAPES).map((s) => [s, { wide: t("Wide, for YouTube"), vertical: t("Vertical, for Shorts and TikTok"), square: t("Square") }[s]]), (shape) => { mine.shape = shape; this.redraw(); if (this.kind === "shot") this.camera.see(); }),
       this.pick(t("Quality"), mine.quality, QUALITY.map(([v, said]) => [v, t(said)]), (quality) => { mine.quality = quality; this.drawBar(); }));
     if (this.kind === "shot") {
       return fill(this.side,

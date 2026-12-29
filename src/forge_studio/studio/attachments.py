@@ -27,6 +27,7 @@ from forge_studio.errors import NotFound, StudioError
 from forge_studio.export.magic import check_model
 from forge_studio.ids import new_ulid
 from forge_studio.media import draw
+from forge_studio.security.paths import atomic_write_bytes
 from forge_studio.services import film_making
 from forge_studio.studio.conversations import Conversation, FilePart, Message, Sort, visible
 from forge_studio.studio.folders import Folder, remove_folder
@@ -251,8 +252,10 @@ class Attachments:
         longest = LONGEST_SIDE
         while True:
             small.thumbnail((longest, longest), Picture.Resampling.LANCZOS)
-            small.save(target, "PNG", optimize=False)
-            if target.stat().st_size <= MOST_PICTURE_BYTES or longest < 500:
+            data = io.BytesIO()
+            small.save(data, "PNG", optimize=False)
+            if data.tell() <= MOST_PICTURE_BYTES or longest < 500:
+                atomic_write_bytes(target, data.getvalue(), overwrite=True)
                 return target
             longest = round(longest * 0.75)
 

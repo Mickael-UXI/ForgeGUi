@@ -12,6 +12,8 @@ from forge_studio.errors import AccountError
 from forge_studio.studio.accounts.reach import NO_CONNECTION
 from forge_studio.studio.engines.base import (
     DECLINED,
+    OVERLOADED,
+    SERVER_TROUBLE,
     UNFINISHED,
     Brief,
     Thinking,
@@ -105,6 +107,7 @@ class AnthropicEngine:
                 except anthropic.AnthropicError as exc:
                     raise _explain(exc) from exc
                 except ValueError as exc:  # a tool call that is not JSON: ask for the turn again
+                    turn.take_back()
                     broken += 1
                     if broken > BROKEN_CALLS_ALLOWED:
                         raise AccountError("Claude's tool call could not be read.",
@@ -189,5 +192,6 @@ def _explain(exc: anthropic.AnthropicError) -> AccountError:
         message = str(said or exc.message)
         if exc.status_code == TOO_MANY_BYTES or says_too_long(message):
             return too_long()
-        return AccountError(f"Claude could not answer: {message[:300]}")
+        return AccountError(f"Claude could not answer: {message[:300]}",
+                            code=OVERLOADED if exc.status_code >= SERVER_TROUBLE else None)  # fmt: skip
     return AccountError("Anthropic's answer could not be read.", hint="Try again.")

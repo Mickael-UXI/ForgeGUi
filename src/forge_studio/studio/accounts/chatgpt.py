@@ -20,11 +20,13 @@ from urllib.parse import urlencode
 
 import httpx2
 import jwt
+from pydantic import BaseModel, Field
 
 from forge_studio.errors import AccountError
-from forge_studio.gateway.files import read_private_json, write_private_json
+from forge_studio.gateway.files import write_private_json
 from forge_studio.logging_setup import get_logger
 from forge_studio.studio.accounts.reach import NO_CONNECTION
+from forge_studio.studio.kept import read_kept
 
 log = get_logger("studio.chatgpt")
 
@@ -64,6 +66,15 @@ class _Attempt:
     started: float
 
 
+class _Book(BaseModel):
+    active: str | None = None
+    accounts: dict[str, dict[str, Any]] = Field(default_factory=dict)
+
+
+class _Host(BaseModel):
+    ext_agent_host_id: str = ""
+
+
 class ChatGptPlan:
     """The user's ChatGPT account: sign in, keep the token fresh, sign out."""
 
@@ -71,6 +82,7 @@ class ChatGptPlan:
         self.endpoints = endpoints or Endpoints()
         self._file = folder / "chatgpt.json"
         self._host_file = folder / "host.json"
+        self._unsaved: dict[str, Any] | None = None  # the disk was full
         self._attempts: dict[str, _Attempt] = {}
         self._renewing = asyncio.Lock()  # a refresh token works once
 
@@ -78,7 +90,7 @@ class ChatGptPlan:
 
     def _book(self) -> dict[str, Any]:
         """``active`` is the client id of the account in use, ``accounts`` holds all of them."""
-        return read_private_json(self._file) or {"active": None, "accounts": {}}
+        return self._unsaved or read_kept(self._file, _Book).model_dump()
 
     def _record(self, client_id: str | None = None) -> dict[str, Any]:
         book = self._book()
@@ -87,7 +99,14 @@ class ChatGptPlan:
     def _write(self, record: dict[str, Any]) -> None:
         """Save the account and make it the one in use. Other accounts stay as they are."""
         accounts = {**self._book()["accounts"], record["client_id"]: record}
-        write_private_json(self._file, {"active": record["client_id"], "accounts": accounts})
+        book = {"active": record["client_id"], "accounts": accounts}
+        try:
+            write_private_json(self._file, book)
+        except OSError as exc:  # a refresh token works once, so the new one must not get lost
+            log.warning("the ChatGPT account cannot be saved: %s", exc)
+            self._unsaved = book
+        else:
+            self._unsaved = None
 
     def status(self) -> dict[str, Any]:
         record = self._record()
@@ -111,11 +130,11 @@ class ChatGptPlan:
             self._write({**record, "welcomed": True})
 
     def _host_id(self) -> str:
-        data = read_private_json(self._host_file)
-        if data is None:
-            data = {"ext_agent_host_id": f"urn:uuid:{uuid.uuid4()}"}
-            write_private_json(self._host_file, data)
-        return str(data["ext_agent_host_id"])
+        host = read_kept(self._host_file, _Host)
+        if not host.ext_agent_host_id:
+            host.ext_agent_host_id = f"urn:uuid:{uuid.uuid4()}"
+            write_private_json(self._host_file, host.model_dump())
+        return host.ext_agent_host_id
 
     # --- sign in --------------------------------------------------------------------------
 
@@ -196,22 +215,23 @@ class ChatGptPlan:
                 },
             )
             identity = await self._check_identity(http, tokens, client_id, attempt.nonce)
-        old = self._record(client_id) if client_id in self._book()["accounts"] else {}
-        if old.get("subject") not in (None, identity["sub"]):
-            raise AccountError(
-                "You signed in to a different ChatGPT account than before.",
-                hint="Use “Use another account” to change accounts.",
+        async with self._renewing:  # a renewal that is under way saves its own account first
+            old = self._record(client_id) if client_id in self._book()["accounts"] else {}
+            if old.get("subject") not in (None, identity["sub"]):
+                raise AccountError(
+                    "You signed in to a different ChatGPT account than before.",
+                    hint="Use “Use another account” to change accounts.",
+                )
+            self._save(
+                {
+                    "issuer": self.endpoints.issuer,
+                    "client_id": client_id,
+                    "subject": identity["sub"],
+                    "email": identity.get("email"),
+                    "welcomed": bool(old.get("welcomed")),
+                },
+                tokens,
             )
-        self._save(
-            {
-                "issuer": self.endpoints.issuer,
-                "client_id": client_id,
-                "subject": identity["sub"],
-                "email": identity.get("email"),
-                "welcomed": bool(old.get("welcomed")),
-            },
-            tokens,
-        )
 
     async def _check_identity(
         self, http: httpx2.AsyncClient, tokens: dict[str, Any], client_id: str, nonce: str
@@ -344,6 +364,7 @@ class ChatGptPlan:
             body = answer.json()
         except ValueError:
             body = {}
+        body = body if isinstance(body, dict) else {}
         if answer.status_code != httpx2.codes.OK or not isinstance(body.get("access_token"), str):
             raise _TokenRefused(answer.status_code, _error_code(body))
         return dict(body)

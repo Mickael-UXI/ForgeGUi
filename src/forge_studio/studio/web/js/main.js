@@ -196,10 +196,12 @@ class App {
     }
     if (talk && !byId("talk").hidden) slide(byId("talk"), { left: talk.left, top: byId("talk").getBoundingClientRect().top });
     if (!this.areas[name]) {
-      const root = h("section", { id: `area-${name}` });
-      byId("area").append(root);
       const { Area } = await AREAS[name].load();
-      this.areas[name] ??= new Area(this, root);
+      if (!this.areas[name]) { // a second click can be waiting for the same file
+        const root = h("section", { id: `area-${name}`, hidden: true });
+        byId("area").append(root);
+        this.areas[name] = new Area(this, root);
+      }
     }
     if (this.area !== name) return undefined; // another click was faster
     for (const section of byId("area").children) section.hidden = section.id !== `area-${name}`;
@@ -303,6 +305,9 @@ class App {
     } else if (event.kind === "infinity") {
       state.infinity = event.infinity;
       this.composer.draw();
+    } else if (event.kind === "line") {
+      state.line = event.line;
+      this.composer.queue.draw();
     } else if (event.kind === "limits") state.usage = event.limits;
     else if (event.kind === "roblox") state.roblox = event.roblox;
     else if (event.kind === "blender_setup") state.blender_setup = event.setup;

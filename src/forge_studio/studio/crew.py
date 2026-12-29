@@ -40,9 +40,9 @@ _FENCE = re.compile(r"```(?:json)?\s*\n(.*?)\n?```", re.S)
 _VERDICT = re.compile(r"^\W*verdict\W+(approved|changes(?: needed)?)\W*$", re.I | re.M)
 
 GO_ON = (
-    "The last answer above is your own and is not finished yet; it only became too long to read "
-    "again with every step. Go on where you stopped. What the tools reported there is done: do "
-    "not begin again and do not repeat it."
+    "The last answer above is your own and is not finished yet; it was only interrupted, because "
+    "it became too long to read again with every step or the connection broke. Go on where you "
+    "stopped. What the tools reported there is done: do not begin again and do not repeat it."
 )
 SMALL_TALK = """\
 You are {name}, working in Forge Studio, an app in which people get 3D models, maps, characters,

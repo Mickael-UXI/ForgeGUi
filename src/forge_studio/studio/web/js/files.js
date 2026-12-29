@@ -18,7 +18,7 @@ const short = (name) => name.split("/").at(-1);
 export class Files {
   constructor(app) {
     this.app = app;
-    this.list = []; // {name, file, url, sent}
+    this.list = []; // {name, file, url, sent, going}
     this.row = h("ul", { class: "attached", "aria-label": t("Attached files") });
     this.listen();
   }
@@ -83,25 +83,41 @@ export class Files {
     byId("write")?.focus();
   }
 
-  clear() {
-    for (const one of this.list) if (one.url) URL.revokeObjectURL(one.url);
-    this.list = [];
+  /** What the next message takes along. It stays in sight until it has arrived. */
+  take() {
+    const mine = this.list.filter((one) => !one.going);
+    for (const one of mine) one.going = true;
+    if (mine.length) this.draw();
+    return mine;
+  }
+
+  /** They arrived. */
+  sent(mine) {
+    for (const one of mine) if (one.url) URL.revokeObjectURL(one.url);
+    this.list = this.list.filter((one) => !mine.includes(one));
+    this.draw();
+  }
+
+  /** The message could not be sent: they wait for the next try. */
+  keep(mine) {
+    for (const one of mine) one.going = false;
     this.draw();
   }
 
   draw() {
+    this.app.composer?.grow(); // files alone can be sent too
     this.row.setAttribute("aria-label", t("Attached files"));
     fill(this.row, this.list.map((one) => h("li", { title: one.name }, one.url ? h("img", { src: one.url, alt: "" }) : icon("file"),
       h("span", {}, short(one.name)), h("small", {}, sizeOf(one.file.size)),
-      one.busy ? h("i", { class: "spin" }) : h("button", { class: "quiet small-square", title: t("Take away"), "aria-label": t("Take “{name}” away", { name: short(one.name) }), onclick: () => this.remove(one) }, icon("close")))));
+      one.busy ? h("i", { class: "spin" }) : !one.going && h("button", { class: "quiet small-square", title: t("Take away"), "aria-label": t("Take “{name}” away", { name: short(one.name) }), onclick: () => this.remove(one) }, icon("close")))));
   }
 
   // --- sending them ---
 
   /** Copy them into the conversation. Resolves with the names that they have there. */
-  async send(conversation) {
+  async send(conversation, mine) {
     const names = [];
-    for (const one of this.list) {
+    for (const one of mine) {
       if (one.sent?.conversation !== conversation) { // else it arrived before something else failed
         one.busy = true;
         this.draw();

@@ -14,6 +14,7 @@ from forge_studio.errors import AccountError, ForgeError, StudioError
 from forge_studio.ids import new_ulid
 from forge_studio.logging_setup import get_logger
 from forge_studio.studio import crew, goals, ultra
+from forge_studio.studio.accounts.reach import NO_CONNECTION
 from forge_studio.studio.attachments import Attachments
 from forge_studio.studio.conversations import (
     AGENT_NAMES,
@@ -32,7 +33,7 @@ from forge_studio.studio.conversations import (
     title_from,
     visible,
 )
-from forge_studio.studio.engines.base import TOO_LONG, Brief, Engine
+from forge_studio.studio.engines.base import OVERLOADED, TOO_LONG, Brief, Engine
 from forge_studio.studio.events import EventHub
 from forge_studio.studio.infinity import GO_ON, INFINITY, Chain
 from forge_studio.studio.limits import LimitBook
@@ -40,9 +41,11 @@ from forge_studio.studio.preferences import Preferences
 from forge_studio.studio.small_talk import small_talk
 from forge_studio.studio.toolbox import Toolbox
 from forge_studio.studio.turn import RunScope, Turn
+from forge_studio.studio.waiting import STOPPED, YOUR_TURN
 
 log = get_logger("studio.runs")
 MAX_MESSAGE_CHARS = 20_000
+AGAIN_AFTER_S = (2, 5, 15)  # after a connection that broke during the work, one after the other
 OLDER_WORDS = 4  # messages of the user that still say what the work is about
 
 
@@ -107,6 +110,7 @@ class Runs:
         interview: Callable[[], str],
         code_folder: Callable[[], Path | None],
         files: Attachments,
+        ended: Callable[[str | None], None],
         *,
         max_steps: int | None,
         max_tokens: int,
@@ -123,6 +127,7 @@ class Runs:
         self._interview = interview  # how an agent asks before it builds
         self.code_folder = code_folder
         self._files = files
+        self._ended = ended  # nobody works any more, and why the next request should wait
         self._max_steps = max_steps
         self._max_tokens = max_tokens
         self.current: Run | None = None
@@ -241,7 +246,7 @@ class Runs:
 
     def go(self, run: Run, work: Coroutine[Any, Any, None]) -> None:
         self._hub.publish("run", run=self.status())
-        run.task = asyncio.create_task(self._work(work))
+        run.task = asyncio.create_task(self._work(run, work))
 
     def pause(self, paused: bool) -> None:
         """Nobody begins a turn or a tool call while a run is paused."""
@@ -262,16 +267,30 @@ class Runs:
 
     # --- the work -------------------------------------------------------------------------
 
-    async def _work(self, work: Coroutine[Any, Any, None]) -> None:
+    async def _work(self, run: Run, work: Coroutine[Any, Any, None]) -> None:
+        why: str | None = None
         try:
             await work
+            why = self._unfinished(run)
         except asyncio.CancelledError:
-            pass  # the user pressed Stop; every message already says so
+            why = STOPPED  # every message already says so
         except Exception:
             log.exception("a run ended unexpectedly")
+            why = "Something went wrong inside Forge Studio."
         finally:
             self.current = None
             self._hub.publish("run", run=None)
+            self._ended(why)
+
+    @staticmethod
+    def _unfinished(run: Run) -> str | None:
+        """Why the next request should not begin by itself: this one failed, or needs the user."""
+        last, goal = run.conversation.messages[-1], run.conversation.goal
+        if last.status == "failed":
+            return last.problem.message if last.problem else "It failed."
+        if run.mode == "goal" and goal is not None and goal.status not in ("met", "approved"):
+            return YOUR_TURN
+        return None
 
     async def _chat(self, run: Run) -> None:
         """One answers for all: nobody needs a plan and a review of "hello"."""
@@ -422,6 +441,7 @@ class Runs:
             message, self._hub, run.scope, tools=tools,
             max_steps=run.preferences.limits.steps or self._max_steps,
             run_tool=self._toolbox.call, book=self._book,
+            show=lambda: self.publish(run, message),
         )  # fmt: skip
         problem: AccountError | None = None
         try:
@@ -461,18 +481,30 @@ class Runs:
     async def _go_on(
         self, engine: Engine, brief: Brief, turn: Turn, told: Callable[[], str]
     ) -> None:
-        """Until the model is done. When its request became too long, a fresh one goes on that
-        holds the short of it: ``told`` gives the conversation with this answer so far."""
+        """Until the model is done. When its request became too long, or the connection broke, a
+        fresh one goes on that holds the short of it: ``told`` gives the conversation with this
+        answer so far."""
+        waits = iter(AGAIN_AFTER_S)
         while True:
             steps = turn.steps
             try:
                 await self._until_done(engine, brief, turn)
                 return
             except AccountError as exc:
-                if exc.code != TOO_LONG or turn.steps == steps:  # a fresh one is no shorter
+                if turn.steps > steps:
+                    waits = iter(AGAIN_AFTER_S)
+                if exc.code in (NO_CONNECTION, OVERLOADED) and turn.heard:
+                    wait = next(waits, None)
+                    if wait is None:
+                        raise
+                    turn.take_back()
+                    self._hub.publish("trouble", message=exc.message, hint="It is tried again.")
+                    await asyncio.sleep(wait)
+                elif exc.code != TOO_LONG or turn.steps == steps:  # a fresh one is no shorter
                     raise
             turn.read = 0
-            brief = replace(brief, prompt=told(), tools=list(turn.tools.values()))
+            if turn.message.parts:
+                brief = replace(brief, prompt=told(), tools=list(turn.tools.values()))
 
     @staticmethod
     async def _until_done(engine: Engine, brief: Brief, turn: Turn) -> None:

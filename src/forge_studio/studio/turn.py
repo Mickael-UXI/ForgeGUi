@@ -70,8 +70,15 @@ class Turn:
         max_steps: int | None,
         run_tool: Callable[[Turn, str, dict[str, object]], Awaitable[ToolOutcome]],
         book: LimitBook,
+        show: Callable[[], None] = lambda: None,
     ) -> None:
         self.message = message
+        self._show = show  # the whole message, when not only something new came to its end
+        self.heard = False  # whether the service said anything in this turn
+        self._began = (
+            0,
+            0,
+        )  # where its newest answer begins: a part, and a letter in the one before
         self.tools = {tool.name: tool for tool in tools}  # what the model is shown
         self.takes_more = False  # whether the engine can show it more during the turn
         self.max_steps = max_steps  # None: it works until it is done
@@ -99,6 +106,7 @@ class Turn:
             parts.append(TextPart())
         last = parts[-1]
         assert isinstance(last, TextPart)
+        self.heard = True
         last.text += delta
         self._hub.publish("text", message=self.message.id, part=len(parts) - 1, delta=delta)
 
@@ -108,6 +116,18 @@ class Turn:
         parts = self.message.parts
         if parts and isinstance(parts[-1], TextPart) and parts[-1].text.strip():
             self.add_text("\n\n")
+        last = parts[-1] if parts else None
+        self._began = (len(parts), len(last.text) if isinstance(last, TextPart) else 0)
+
+    def take_back(self) -> None:
+        """The newest answer broke off. It comes again, so its half sentences go."""
+        parts, (part, letter) = self.message.parts, self._began
+        if parts and isinstance(parts[-1], TextPart):
+            if len(parts) > part:
+                parts.pop()
+            else:
+                parts[-1].text = parts[-1].text[:letter]
+            self._show()
 
     # --- tools ----------------------------------------------------------------------------
 
@@ -117,6 +137,7 @@ class Turn:
 
     async def call_tool(self, name: str, arguments: dict[str, object]) -> ToolOutcome:
         await self.scope.going.wait()
+        self.heard = True
         self.steps += 1
         if self.max_steps is not None and self.steps > self.max_steps:
             if self._refused_in is None:

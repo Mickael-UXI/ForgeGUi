@@ -5,14 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from forge_studio.gateway.files import read_private_json, write_private_json
-from forge_studio.logging_setup import get_logger
+from forge_studio.gateway.files import write_private_json
 from forge_studio.studio.conversations import Agent
+from forge_studio.studio.kept import read_kept
 from forge_studio.studio.reasoning import Level
 
-log = get_logger("studio.preferences")
 Connection = Literal["account", "key"]
 ToolAmount = Literal["few", "auto"]  # to begin with; an agent reaches the others too
 
@@ -131,11 +130,7 @@ class Preferences(_Section):
 class PreferenceFile:
     def __init__(self, path: Path) -> None:
         self._path = path
-        self.value = Preferences()
-        try:
-            self.value = Preferences.model_validate(read_private_json(path) or {})
-        except ValidationError:
-            log.warning("%s is damaged; the defaults are used", path)
+        self.value = read_kept(path, Preferences)
 
     def replace(self, value: Preferences) -> None:
         write_private_json(self._path, value.model_dump(mode="json"))

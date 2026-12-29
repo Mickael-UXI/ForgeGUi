@@ -451,10 +451,16 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
     @route("/api/conversations/{id}/messages", "POST")
     async def send(request: Request) -> dict[str, Any]:
         body = await read(request, SendBody)
-        conversation = studio.conversations.get(request.path_params["id"])
-        sent = await studio.runs.start(conversation, body.text, body.to, body.mode, body.files)
-        studio.versions.forget(conversation.id)  # what was corrected is settled now
-        return sent.model_dump()
+        id_ = request.path_params["id"]
+        return await studio.send(id_, body.text, body.to, body.mode, body.files)
+
+    @route("/api/line/go", "POST")
+    async def go_on_with_the_line(_: Request) -> None:
+        await studio.line.go()
+
+    @route("/api/line/{id}", "DELETE")
+    async def take_out(request: Request) -> None:
+        studio.line.take_out(request.path_params["id"])
 
     # files that the user attached
 

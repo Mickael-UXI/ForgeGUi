@@ -87,6 +87,14 @@ async def test_problems_of_claude_code_are_explained(
     assert (answer["problem"]["code"], answer["problem"]["action"]) == (code, action)
 
 
+async def test_claude_code_that_gets_through_after_a_refusal_has_answered(
+    window: Window, program: ClaudeProgram
+) -> None:
+    program.steps({"error": "rate_limit"}, {"text": "The box is ready."})
+    answer = (await window.talk("A box", "claude"))["messages"][1]
+    assert answer["status"] == "done", answer["problem"]
+
+
 async def test_a_usage_limit_in_the_stream_offers_manage_usage(
     window: Window, vendor: Vendor
 ) -> None:

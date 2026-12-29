@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from forge_studio.config import StudioSettings
+from forge_studio.studio import runs
 from forge_studio.studio.engines import chat_completions
 from tests.studio.conftest import Window
 from tests.studio.standins import ClaudeProgram, Refusal, Say, Vendor
@@ -267,3 +268,101 @@ async def test_claude_code_says_what_it_read_again(window: Window, program: Clau
     message = (await window.talk("A box", "claude"))["messages"][1]
     assert message["usage"] == {"input_tokens": 950, "output_tokens": 9}
     assert window.studio.book.today() == 50 + 90 + 9
+
+
+# --- a connection that breaks ----------------------------------------------------------------------
+
+
+def breaking(vendor: Vendor, times: int) -> Any:
+    """One tool, then an answer that breaks off so often."""
+
+    def brain(_i: str, request: str, done: int) -> Say:
+        if GO_ON not in request and not done:
+            return Say("", [look(1)])
+        if times > len(broken):
+            broken.append(request)
+            vendor.hangs_up = 1
+        return Say("The second half of this work is finished now.")
+
+    broken: list[str] = []
+    vendor.brain = brain
+    return broken
+
+
+@pytest.mark.parametrize("who", SERVICES)
+async def test_work_goes_on_when_the_connection_breaks(
+    window: Window, vendor: Vendor, monkeypatch: pytest.MonkeyPatch, who: str
+) -> None:
+    monkeypatch.setattr(runs, "AGAIN_AFTER_S", (0, 0, 0))
+    await connect(window, vendor, who)
+    broken = breaking(vendor, 2)
+    message = (await window.talk("Look around", who))["messages"][1]
+    assert message["status"] == "done", message["problem"]
+    assert len(broken) == 2
+    assert len(actions(message)) == 1
+    assert text_of(message).strip() == "The second half of this work is finished now."
+    assert GO_ON in asked(vendor)[-1]
+
+
+async def test_a_connection_that_stays_broken_ends_the_work(
+    window: Window, vendor: Vendor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(runs, "AGAIN_AFTER_S", (0, 0, 0))
+    await connect(window, vendor, "chatgpt")
+    broken = breaking(vendor, 99)
+    message = (await window.talk("Look around", "chatgpt"))["messages"][1]
+    assert message["status"] == "failed"
+    assert message["problem"]["code"] == "NO_CONNECTION"
+    assert len(broken) == 4
+
+
+async def test_a_service_that_is_overloaded_is_asked_again_in_the_middle_of_work(
+    window: Window, vendor: Vendor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(runs, "AGAIN_AFTER_S", (0, 0, 0))
+    await connect(window, vendor, "chatgpt")
+    said = {"error": {"message": "Overloaded", "code": "server_is_overloaded"}}
+    refusals: list[Refusal] = [(503, said), (200, said)]
+    vendor.refuses = lambda request: (
+        refusals.pop() if refusals and (GO_ON in request or "call_output" in request) else None
+    )
+    breaking(vendor, 0)
+    message = (await window.talk("Look around", "chatgpt"))["messages"][1]
+    assert message["status"] == "done", message["problem"]
+    assert not refusals
+
+
+async def test_nobody_waits_for_a_service_that_never_answered(
+    window: Window, vendor: Vendor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(runs, "AGAIN_AFTER_S", (99,))
+    await connect(window, vendor, "chatgpt")
+    vendor.refuses = lambda _request: (503, {"error": {"message": "Overloaded"}})
+    message = (await window.talk("Look around", "chatgpt"))["messages"][1]
+    assert message["status"] == "failed"
+
+
+async def test_an_answer_that_is_asked_for_again_is_shown_once(
+    window: Window, vendor: Vendor
+) -> None:
+    await connect(window, vendor, "claude")
+    vendor.brain = lambda _i, _r, done: (
+        Say("Finished.") if done else Say("I look for tools.", [look(1)])
+    )
+    vendor.garbles = 1
+    message = (await window.talk("Look around", "claude"))["messages"][1]
+    assert message["status"] == "done", message["problem"]
+    assert text_of(message) == "I look for tools.Finished."
+
+
+async def test_calls_that_all_have_the_same_index_are_not_mixed_up(
+    window: Window, vendor: Vendor
+) -> None:
+    await connect(window, vendor, "own")
+    vendor.one_index = True
+    vendor.brain = lambda _i, _r, done: (
+        Say("Finished.") if done else Say("", [look(1), look(2), look(3)])
+    )
+    message = (await window.talk("Look around", "own"))["messages"][1]
+    assert len(actions(message)) == 3
+    assert "not a JSON object" not in asked(vendor)[-1]

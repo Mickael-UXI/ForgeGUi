@@ -100,7 +100,10 @@ class RobloxAccount:
 
     def _write(self, **changes: Any) -> None:
         self._record = {k: v for k, v in {**self._record, **changes}.items() if v is not None}
-        write_private_json(self._file, self._record)
+        try:
+            write_private_json(self._file, self._record)
+        except OSError as exc:  # until the app is closed it knows them all the same
+            log.warning("the Roblox account cannot be saved: %s", exc)
 
     def creator(self, group: int | None) -> Creator:
         """Who an upload belongs to: the group that was chosen, or else the person."""

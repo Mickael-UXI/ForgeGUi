@@ -17,9 +17,11 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote, unquote
 
-from forge_studio.errors import StudioError
+from forge_studio.errors import ForgeError, StudioError
+from forge_studio.logging_setup import get_logger
 from forge_studio.studio.folders import MAX_FILE_BYTES, Folder
 
+log = get_logger("studio.vault")
 NOTE = ".md"
 MAX_NODES = 1_500
 _FRONT = re.compile(r"\A---\r?\n(.*?)\r?\n---\s*(?:\r?\n|\Z)", re.S)
@@ -224,9 +226,13 @@ class Vault(Folder):
                 fresh = target if wiki else quote(os.path.relpath(new, beside).replace("\\", "/"))
                 pieces += [text[end : match.start(1)], fresh]
                 end = match.end(1)
-            if pieces:
+            if not pieces:
+                continue
+            try:
                 self.write(at, "".join(pieces) + text[end:], self.read(at).changed)
                 mended += 1
+            except (ForgeError, OSError) as exc:  # one strange note must not keep the others back
+                log.warning("the links in %s stay as they are: %s", at, exc)
         return mended
 
     def today(self) -> str:

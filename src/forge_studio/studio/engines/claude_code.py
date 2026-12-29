@@ -24,7 +24,7 @@ from forge_studio.outside import outside_program
 from forge_studio.security.secrets import redact_text
 from forge_studio.studio.accounts.claude_code import SIGN_IN_COMMAND, child_environment, no_window
 from forge_studio.studio.accounts.reach import NO_CONNECTION
-from forge_studio.studio.engines.base import Brief, Thinking, says_too_long, too_long
+from forge_studio.studio.engines.base import OVERLOADED, Brief, Thinking, says_too_long, too_long
 from forge_studio.studio.limits import window_of_claude_code
 from forge_studio.studio.reasoning import ALL, nearest
 from forge_studio.studio.turn import Turn
@@ -189,6 +189,7 @@ class _Reader:
         elif kind == "stream_event" and message.get("parent_tool_use_id") is None:
             event = message.get("event", {})
             if event.get("type") == "message_start":
+                self._error = None  # Claude Code tried again, and got through
                 self._turn.next_answer()
                 self._count_input((event.get("message") or {}).get("usage") or {})
             delta = event.get("delta") or {}
@@ -231,8 +232,10 @@ class _Reader:
             if says_too_long(text):
                 raise too_long()
             broken = _NO_WAY.search(text) is not None
+            busy = self._error in ("server_error", "overloaded")
             raise AccountError(f"Claude Code could not finish: {redact_text(text)[:300]}",
-                               code=NO_CONNECTION if broken else None)  # fmt: skip
+                               code=NO_CONNECTION if broken
+                               else OVERLOADED if busy else None)  # fmt: skip
         if self._door_problem:
             raise AccountError(
                 f"Claude Code could not reach Forge's tools ({self._door_problem}).",

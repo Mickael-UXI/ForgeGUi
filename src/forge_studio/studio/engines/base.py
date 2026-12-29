@@ -15,6 +15,9 @@ from forge_studio.tools.registry import ToolDefinition
 DECLINED = "DECLINED"  # the model does not want to do it; nobody else is asked in its place
 UNFINISHED = "UNFINISHED"  # it reached the longest answer it may give
 TOO_LONG = "TOO_LONG"  # more than the model reads in one request; a fresh one may go on
+OVERLOADED = "SERVICE_OVERLOADED"  # it cannot answer now; soon it will
+
+SERVER_TROUBLE = 500  # from this status on, it is not the fault of the request
 
 # How the services say so, each in its own words.
 _TOO_LONG = re.compile(

@@ -19,6 +19,8 @@ from forge_studio.logging_setup import get_logger
 from forge_studio.studio.accounts.reach import NO_CONNECTION
 from forge_studio.studio.engines.base import (
     DECLINED,
+    OVERLOADED,
+    SERVER_TROUBLE,
     UNFINISHED,
     Brief,
     Thinking,
@@ -205,7 +207,8 @@ class ChatEngine:
 
     async def _read(self, stream: Any, turn: Turn) -> dict[str, Any]:
         text = ""
-        calls: dict[int, dict[str, Any]] = {}
+        calls: list[dict[str, Any]] = []
+        newest: dict[int, dict[str, Any]] = {}  # by the index that the service gives them
         extras: dict[str, Any] = {}
         ended: str | None = None
         used = (0, 0, 0)
@@ -229,7 +232,7 @@ class ChatEngine:
                 if piece:
                     extras[name] = extras[name] + piece if name in extras else piece
             for piece in delta.tool_calls or []:
-                _collect(calls, piece)
+                _collect(calls, newest, piece)
         turn.add_usage(*used)
         if ended == "length":
             raise AccountError(f"{self._provider.name} stopped early (length).",
@@ -240,10 +243,10 @@ class ChatEngine:
                                hint="Say it differently.", code=DECLINED)  # fmt: skip
         if ended is None and not text and not calls:
             raise AccountError(f"The connection to {self._provider.name} ended early.",
-                               hint="Try again.")  # fmt: skip
+                               hint="Try again.", code=NO_CONNECTION)  # fmt: skip
         answer: dict[str, Any] = {"role": "assistant", "content": text or None, **extras}
         if calls:
-            answer["tool_calls"] = [calls[index] for index in sorted(calls)]
+            answer["tool_calls"] = calls
         return answer
 
     def _explain(self, exc: openai.OpenAIError) -> AccountError:
@@ -278,7 +281,11 @@ class ChatEngine:
             f"{name} could not answer: {str(said or exc.message)[:300]}",
             hint="Not every model can use tools or read this much. Try another model, or give it "
             "fewer tools under Accounts.",
-            code=DECLINED if declines(exc.code) else None,
+            code=DECLINED
+            if declines(exc.code)
+            else OVERLOADED
+            if exc.status_code >= SERVER_TROUBLE
+            else None,
         )
 
 
@@ -307,13 +314,16 @@ def _hide_pictures_of_tools(history: list[dict[str, Any]], note: str) -> bool:
     return bool(found)
 
 
-def _collect(calls: dict[int, dict[str, Any]], piece: Any) -> None:
-    """Put a tool call together again from its pieces."""
+def _collect(calls: list[dict[str, Any]], newest: dict[int, dict[str, Any]], piece: Any) -> None:
+    """Put the tool calls together again from their pieces."""
     index = piece.index if piece.index is not None else len(calls)
-    call = calls.setdefault(
-        index, {"id": "", "type": "function", "function": {"name": "", "arguments": ""}}
-    )
-    call["id"] = piece.id or call["id"] or f"call_{index}"
+    call = newest.get(index)
+    named = piece.id and piece.function is not None and piece.function.name
+    if call is None or (named and piece.id != call["id"]):  # Gemini numbers them all with 0
+        call = {"id": "", "type": "function", "function": {"name": "", "arguments": ""}}
+        newest[index] = call
+        calls.append(call)
+    call["id"] = piece.id or call["id"] or f"call_{len(calls) - 1}"
     if piece.function is not None:
         call["function"]["name"] = call["function"]["name"] or piece.function.name or ""
         call["function"]["arguments"] += piece.function.arguments or ""

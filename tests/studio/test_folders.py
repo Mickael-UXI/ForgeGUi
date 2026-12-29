@@ -10,8 +10,9 @@ from pathlib import Path
 import pytest
 
 from forge_studio.errors import ForgeError
+from forge_studio.studio.desk import code_tools, skill_tool, vault_tools
 from forge_studio.studio.folders import Folder
-from forge_studio.studio.skills import SHIPPED
+from forge_studio.studio.skills import SHIPPED, SkillShelf
 from forge_studio.studio.vault import Vault, known_vaults, tags_of
 from tests.studio.conftest import Window
 from tests.studio.standins import ClaudeProgram
@@ -191,6 +192,37 @@ async def test_agents_edit_code(window: Window, tmp_path: Path) -> None:
     twice = edit.input_model.model_validate({"file": "main.lua", "old": "local", "new": "x"})
     with pytest.raises(ForgeError, match="2 times"):
         await edit.handler(window.studio.app, twice, None)  # type: ignore[arg-type]
+
+
+async def test_a_long_file_can_be_read_to_its_end(tmp_path: Path) -> None:
+    text = "a" * 40_000 + "b" * 40_000 + "the end"
+    (tmp_path / "long.lua").write_text(text, encoding="utf-8")
+    (tmp_path / "Long.md").write_text(text, encoding="utf-8")
+    for tools, name, about in (
+        (code_tools(Folder(tmp_path, tmp_path / ".bin")), "code_read_file", {"file": "long.lua"}),
+        (vault_tools(Vault(tmp_path)), "vault_read_note", {"note": "Long.md"}),
+    ):
+        tool = next(t for t in tools if t.name == name)
+        read, start = "", 0
+        for _ in range(3):
+            params = tool.input_model.model_validate({**about, "start": start})
+            told = (await tool.handler(None, params, None)).data.text
+            piece, mark, more = told.partition("\n[")
+            read += piece
+            start = int(more.rpartition("start=")[2].rstrip("]")) if mark else 0
+        assert read == text
+        assert start == 0
+
+
+async def test_a_long_skill_can_be_read_to_its_end(tmp_path: Path) -> None:
+    shelf = SkillShelf(tmp_path, lambda: [])
+    shelf.save(SKILL + "x" * 45_000 + " the end")
+    tool = skill_tool(shelf)
+    params = tool.input_model.model_validate({"skill": "my-style"})
+    first = (await tool.handler(None, params, None)).data.text
+    more = {"skill": "my-style", "start": int(first.rpartition("start=")[2].rstrip("]"))}
+    params = tool.input_model.model_validate(more)
+    assert (await tool.handler(None, params, None)).data.text.endswith(" the end")
 
 
 async def test_the_code_of_a_skill_is_copied_but_replaces_nothing(

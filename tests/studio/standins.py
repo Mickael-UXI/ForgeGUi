@@ -78,6 +78,9 @@ class Vendor:
         self.strict = False  # refuses fields that it does not know
         self.names_no_models = False  # its list of models
         self.blind = False  # refuses every picture
+        self.hangs_up = 0  # so many of the next answers break off in the middle
+        self.garbles = 0  # so many of the next answers of Claude hold a call that is not JSON
+        self.one_index = False  # every tool call of an answer has the index 0, as Gemini does it
         self.revoked: list[str] = []
         self.valid_access: set[str] = set()
         self._codes: dict[str, dict[str, str]] = {}
@@ -218,8 +221,19 @@ class Vendor:
         answer = Say() if failure else self.brain(body["instructions"], request_text, done)
         read = self._read(request_text, 100)
         return StreamingResponse(
-            self._openai_stream(answer, read, failure or None), media_type="text/event-stream"
+            self._line(self._openai_stream(answer, read, failure or None)),
+            media_type="text/event-stream",
         )
+
+    async def _line(self, pieces: Any) -> Any:
+        """The connection to a service, which can break."""
+        breaks, self.hangs_up = self.hangs_up > 0, max(self.hangs_up - 1, 0)
+        number = 0
+        async for piece in pieces:
+            yield piece
+            number += 1
+            if breaks and number == 4:
+                raise ConnectionResetError
 
     def _read(self, request_text: str, usual: int) -> tuple[int, int]:
         return self.reads(request_text) if self.reads else (usual, 0)
@@ -291,7 +305,7 @@ class Vendor:
         left = {"x-ratelimit-limit-requests": "30", "x-ratelimit-remaining-requests": "2",
                 "x-ratelimit-reset-requests": "2m59.5s"}  # fmt: skip
         return StreamingResponse(
-            self._chat_stream(answer, self._read(request_text, 70)),
+            self._line(self._chat_stream(answer, self._read(request_text, 70))),
             media_type="text/event-stream", headers=left,
         )  # fmt: skip
 
@@ -308,12 +322,12 @@ class Vendor:
         ):
             yield chunk({"content": piece})
         for index, (name, arguments) in enumerate(answer.calls):
-            text = json.dumps(arguments)
-            first = {"index": index, "id": f"call_{index}", "type": "function",
+            text, place = json.dumps(arguments), 0 if self.one_index else index
+            first = {"index": place, "id": f"call_{index}", "type": "function",
                      "function": {"name": name, "arguments": text[:5]},
                      "extra_content": {"google": {"thought_signature": "sig"}}}  # fmt: skip
             yield chunk({"tool_calls": [first]})
-            yield chunk({"tool_calls": [{"index": index, "function": {"arguments": text[5:]}}]})
+            yield chunk({"tool_calls": [{"index": place, "function": {"arguments": text[5:]}}]})
         yield chunk({}, "tool_calls" if answer.calls else "stop")
         usage: dict[str, Any] = {
             "prompt_tokens": read[0], "completion_tokens": 7, "total_tokens": read[0] + 7,
@@ -353,13 +367,20 @@ class Vendor:
         prefix = "mcp__forge__" if any(
             t.get("name", "").startswith("mcp__forge__") for t in body.get("tools", [])
         ) else ""  # fmt: skip
+        garbled, self.garbles = self.garbles > 0, max(self.garbles - 1, 0)
         return StreamingResponse(
-            anthropic_stream(answer, prefix, body["model"], self._read(request_text, 100)),
+            self._line(
+                anthropic_stream(
+                    answer, prefix, body["model"], self._read(request_text, 100), garbled
+                )
+            ),
             media_type="text/event-stream",
         )
 
 
-async def anthropic_stream(answer: Say, prefix: str, model: str, read: tuple[int, int]) -> Any:
+async def anthropic_stream(
+    answer: Say, prefix: str, model: str, read: tuple[int, int], garbled: bool = False
+) -> Any:
     def event(kind: str, **data: Any) -> bytes:
         return f"event: {kind}\ndata: {json.dumps({'type': kind, **data})}\n\n".encode()
 
@@ -381,7 +402,8 @@ async def anthropic_stream(answer: Say, prefix: str, model: str, read: tuple[int
         block = {"type": "tool_use", "id": f"toolu_{secrets.token_hex(6)}", "name": prefix + name,
                  "input": {}}  # fmt: skip
         yield event("content_block_start", index=index, content_block=block)
-        delta = {"type": "input_json_delta", "partial_json": json.dumps(arguments)}
+        said = '{"query" oh no' if garbled else json.dumps(arguments)
+        delta = {"type": "input_json_delta", "partial_json": said}
         yield event("content_block_delta", index=index, delta=delta)
         yield event("content_block_stop", index=index)
         index += 1
@@ -473,6 +495,9 @@ async def main():
                     mcp_servers=[{{"name": "forge", "status": "connected"}}])
                 results = []
                 for step in script["steps"]:
+                    if step.get("error"):
+                        out(type="assistant", message={{"content": []}}, error=step["error"])
+                        continue
                     out(type="stream_event", parent_tool_use_id=None, event={{
                         "type": "message_start", "message": {{"usage": {{
                             "input_tokens": 50, "cache_read_input_tokens": step.get("kept", 0)}}}}}})

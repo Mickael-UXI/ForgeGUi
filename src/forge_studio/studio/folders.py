@@ -96,7 +96,11 @@ class Folder:
                 count += 1
                 if count > MAX_ENTRIES:
                     return
-                yield Path(entry.path), entry.stat(), is_folder
+                try:
+                    info = entry.stat()
+                except OSError:  # gone since a moment ago
+                    continue
+                yield Path(entry.path), info, is_folder
                 if is_folder:
                     waiting.append(Path(entry.path))
 

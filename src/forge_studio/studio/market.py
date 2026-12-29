@@ -8,8 +8,10 @@ safe before they reach the disk, pictures are drawn anew, and nothing is ever ru
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import io
 import re
+import threading
 import time
 from collections import OrderedDict
 from datetime import UTC, datetime, timedelta
@@ -24,6 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from forge_studio import __version__
 from forge_studio.errors import NotFound, StudioError
 from forge_studio.logging_setup import get_logger
+from forge_studio.security.paths import atomic_write_bytes
 from forge_studio.studio.attachments import MOST_PIXELS, tidy
 from forge_studio.studio.cloud import Cloud
 from forge_studio.studio.support import is_older, newest_version
@@ -166,6 +169,7 @@ class Market:
         self._downloads = downloads
         self._faces: OrderedDict[str, str] = OrderedDict()  # person -> the address of the avatar
         self._looking: dict[str, asyncio.Lock] = {}
+        self._tidying = threading.Lock()
 
     @property
     def _me(self) -> str:
@@ -301,14 +305,15 @@ class Market:
     def _keep(self, path: Path, data: bytes) -> None:
         """What was looked at stays for the next time, until it is too much."""
         self._seen.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(data)
-        kept = sorted((p for p in self._seen.iterdir() if p.is_file() and p != path),
-                      key=lambda p: p.stat().st_mtime, reverse=True)  # fmt: skip
-        room = MOST_CACHE_BYTES - len(data)
-        for old in kept:
-            room -= old.stat().st_size
-            if room < 0:
-                old.unlink(missing_ok=True)
+        with self._tidying:  # several are looked at together, each in a thread of its own
+            atomic_write_bytes(path, data, overwrite=True)
+            kept = [(p, p.stat()) for p in self._seen.iterdir() if p.is_file() and p != path]
+            room = MOST_CACHE_BYTES - len(data)
+            for old, about in sorted(kept, key=lambda one: one[1].st_mtime, reverse=True):
+                room -= about.st_size
+                if room < 0:
+                    with contextlib.suppress(OSError):  # it is being played: Windows holds it
+                        old.unlink()
 
     # --- taking something ---------------------------------------------------------------------------
 

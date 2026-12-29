@@ -15,11 +15,12 @@ from pathlib import Path
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
-from forge_studio.gateway.files import read_private_json, write_private_json
+from forge_studio.gateway.files import write_private_json
 from forge_studio.logging_setup import get_logger
 from forge_studio.studio.events import EventHub
+from forge_studio.studio.kept import read_kept
 
 log = get_logger("studio.journey")
 ACTIVE_SECONDS = 5 * 60  # so long in use makes a day active, and so does one finished answer
@@ -90,12 +91,8 @@ class Journey:
     ) -> None:  # fmt: skip
         self._path, self._hub, self._zone, self._clock = path, hub, zone, clock
         self._saved = 0.0
-        self._file = _File()
-        self.is_new = not path.is_file()
-        try:
-            self._file = _File.model_validate(read_private_json(path) or {})
-        except ValidationError:
-            log.warning("%s is damaged; the journey starts again", path)
+        self._file = read_kept(path, _File)
+        self.is_new = not path.is_file()  # also when it was damaged: the limits know some days
 
     # --- days -----------------------------------------------------------------------------
 
@@ -168,7 +165,10 @@ class Journey:
 
     def save(self) -> None:
         self._saved = self._clock()
-        write_private_json(self._path, self._file.model_dump(mode="json"))
+        try:
+            write_private_json(self._path, self._file.model_dump(mode="json"))
+        except OSError as exc:  # it is counted, and saved with the next beat
+            log.warning("the journey cannot be saved: %s", exc)
 
     # --- what is shown --------------------------------------------------------------------
 

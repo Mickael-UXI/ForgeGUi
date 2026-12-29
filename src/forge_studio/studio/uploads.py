@@ -15,8 +15,9 @@ from typing import TYPE_CHECKING, Any, Literal
 from pydantic import BaseModel, Field
 
 from forge_studio.errors import ForgeError, NotFound, ValidationFailed
-from forge_studio.gateway.files import read_private_json, write_private_json
+from forge_studio.gateway.files import write_private_json
 from forge_studio.ids import new_ulid
+from forge_studio.logging_setup import get_logger
 from forge_studio.models.common import ToolInput
 from forge_studio.models.exporting import ExportAssetInput
 from forge_studio.projects.store import now_iso
@@ -24,9 +25,12 @@ from forge_studio.roblox import open_cloud
 from forge_studio.roblox.luau import quoted
 from forge_studio.roblox.open_cloud import AssetKind, Creator, LostAnswer, OpenCloud, State
 from forge_studio.studio.accounts.roblox import RobloxAccount
+from forge_studio.studio.kept import read_kept
 
 if TYPE_CHECKING:
     from forge_studio.context import AppContext
+
+log = get_logger("studio.uploads")
 
 SCENE = "scene"
 MADE_WITH = "Made with Forge Studio."
@@ -81,13 +85,16 @@ class Uploads:
         self._account = account
         self._cloud = cloud
         self._file = file
-        self._list = _File.model_validate(read_private_json(file) or {}).uploads
+        self._list = read_kept(file, _File).uploads
         self._tell = tell
         self._one = asyncio.Lock()  # one after the other: Roblox counts the requests
 
     def _keep(self) -> None:
         del self._list[:-MOST_KEPT]
-        write_private_json(self._file, _File(uploads=self._list).model_dump(mode="json"))
+        try:
+            write_private_json(self._file, _File(uploads=self._list).model_dump(mode="json"))
+        except OSError as exc:  # what is at Roblox stays there; the next upload writes the list
+            log.warning("the list of uploads cannot be saved: %s", exc)
         self._tell()
 
     def all(self) -> list[Upload]:

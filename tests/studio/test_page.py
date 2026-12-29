@@ -6,6 +6,7 @@ installed; otherwise Playwright's own is used (``playwright install chromium``).
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
@@ -990,3 +991,84 @@ async def test_every_page_of_the_settings_opens(window: Window, vendor: Vendor, 
         await expect(page.locator("#area-settings h2").first).to_have_text(title)
     await page.get_by_role("button", name="Limits and use").click()
     await expect(page.locator("#area-settings .bars .bar")).to_have_count(1)
+
+
+async def test_a_message_during_the_work_waits_in_line(
+    window: Window, vendor: Vendor, page: Any
+) -> None:
+    expect = playwright.expect
+    hold = iter([Say("", [("forge_delete_object", {"names": ["Box"]})])])
+    vendor.brain = lambda _i, _r, _done: next(hold, Say("The work is done."))
+    await window.prefer(chatgpt={"via": "key", "model": "gpt-9"})
+    await window.send("PUT", "/api/accounts/chatgpt/key", key="sk-good")
+    box, waiting = page.locator("#write"), page.locator(".queue li")
+    await box.fill("A box")
+    await page.keyboard.press("Enter")
+    await expect(page.locator(".part.ask")).to_be_visible()
+    await expect(page.get_by_role("button", name="Put in line")).to_be_hidden()
+    await box.fill("A lid for the box")
+    await page.keyboard.press("Enter")
+    await expect(waiting).to_have_count(1)
+    await expect(waiting).to_contain_text("A lid for the box")
+    await expect(box).to_have_value("")
+    await box.fill("Paint it red")
+    await page.get_by_role("button", name="Put in line").click()
+    await expect(waiting).to_have_count(2)
+    await box.fill("A mistake")
+    await page.keyboard.press("Enter")
+    await waiting.nth(2).get_by_role("button", name="Take out").click()
+    await expect(waiting).to_have_count(2)
+
+    await page.get_by_role("button", name="Stop the agents").click()
+    await expect(page.locator(".queue")).to_contain_text("You stopped the agents.")
+    await page.locator(".queue").get_by_role("button", name="Go on").click()
+    await expect(waiting).to_have_count(0)
+    await expect(page.locator(".message.you")).to_have_count(3)
+    await expect(page.locator(".message.you").last).to_contain_text("Paint it red")
+    await expect(page.locator(".message.chatgpt").last).to_contain_text("The work is done.")
+
+
+async def test_what_is_written_while_a_message_is_on_its_way_is_kept(
+    window: Window, vendor: Vendor, page: Any
+) -> None:
+    expect = playwright.expect
+    vendor.brain = lambda _i, _r, _done: Say("The work is done.")
+    await window.prefer(chatgpt={"via": "key", "model": "gpt-9"})
+    await window.send("PUT", "/api/accounts/chatgpt/key", key="sk-good")
+    box, sent = page.locator("#write"), page.locator(".message.you")
+    slow = asyncio.Event()
+
+    async def hold(route: Any) -> None:
+        await slow.wait()
+        await route.continue_()
+
+    await page.route("**/messages", hold)
+    await box.fill("A box")
+    await page.keyboard.press("Enter")
+    await expect(box).to_have_value("")  # it is on its way
+    await box.fill("A lid")
+    await page.keyboard.press("Enter")
+    await box.fill("Not sent yet")
+    slow.set()
+    await expect(sent).to_have_count(2)
+    await expect(sent.last).to_contain_text("A lid")
+    await expect(box).to_have_value("Not sent yet")
+
+    await page.unroute("**/messages")
+    await page.route("**/messages", lambda route: route.abort())
+    await page.keyboard.press("Enter")
+    await expect(page.locator(".bad-toast")).to_be_visible()
+    await expect(box).to_have_value("Not sent yet")  # what could not be sent comes back
+
+
+async def test_two_clicks_open_an_area_only_once(window: Window, page: Any) -> None:
+    expect = playwright.expect
+
+    async def late(route: Any) -> None:
+        await asyncio.sleep(0.5)
+        await route.continue_()
+
+    await page.route("**/areas/sound.js", late)
+    await page.dblclick('[data-area="sound"]')
+    await expect(page.locator("#area-sound .piano, #area-sound button").first).to_be_visible()
+    await expect(page.locator("#area-sound")).to_have_count(1)

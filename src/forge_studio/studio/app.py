@@ -9,7 +9,7 @@ import webbrowser
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlsplit
 
 from starlette.requests import Request
@@ -45,7 +45,13 @@ from forge_studio.studio.attachments import Attachments, files_of
 from forge_studio.studio.blender_setup import SOURCE, BlenderSetup
 from forge_studio.studio.bridge import PORTS, Bridge
 from forge_studio.studio.cloud import Cloud, Place, place_of
-from forge_studio.studio.conversations import AGENT_NAMES, VENDORS, Agent, ConversationStore
+from forge_studio.studio.conversations import (
+    AGENT_NAMES,
+    VENDORS,
+    Agent,
+    ConversationStore,
+    title_from,
+)
 from forge_studio.studio.desk import (
     ask_tool,
     attachment_tools,
@@ -71,7 +77,7 @@ from forge_studio.studio.providers import LOCAL_HOSTS, PROVIDERS
 from forge_studio.studio.reasoning import estimate
 from forge_studio.studio.returned import BACK_TO_THE_APP, WEB, returned
 from forge_studio.studio.roblox_tools import upload_tool
-from forge_studio.studio.runs import Runs, members
+from forge_studio.studio.runs import Mode, Runs, To, members
 from forge_studio.studio.skills import SkillShelf
 from forge_studio.studio.stage import Stage
 from forge_studio.studio.studio_link import StudioLink
@@ -81,6 +87,7 @@ from forge_studio.studio.turn import Turn
 from forge_studio.studio.uploads import Uploads, shown
 from forge_studio.studio.vault import Vault, known_vaults
 from forge_studio.studio.versions import Versions, Which
+from forge_studio.studio.waiting import Line, Waiting
 from forge_studio.tools.registry import ToolDefinition
 
 if TYPE_CHECKING:
@@ -188,9 +195,15 @@ class Studio:
             self.conversations, self.hub, self.toolbox, self.engine, lambda: self.preferences.value,
             self._scene_in_words, self.book, self.chain, self._extras_in_words,
             self.skills.interview,
-            lambda: self.code.root if self.code else None, self.files, max_steps=settings.max_steps,
-            max_tokens=settings.max_tokens_per_run,
+            lambda: self.code.root if self.code else None, self.files, self._run_ended,
+            max_steps=settings.max_steps, max_tokens=settings.max_tokens_per_run,
         )  # fmt: skip
+        self.line = Line(
+            folder / "line.json", lambda line: self.hub.publish("line", line=line.state()),
+            self._begin_waiting, lambda: self.runs.current is not None,
+        )  # fmt: skip
+        self._following: asyncio.Task[None] | None = None
+        self._closing = False
         self.versions = Versions(
             app, self.stage, folder / "versions", self.runs,
             lambda which: self.vault if which == "vault" else self.code,
@@ -249,6 +262,7 @@ class Studio:
         await asyncio.gather(*(self.check(a) for a in VENDORS if state[a]["ready"]))
 
     async def stop(self) -> None:
+        self._closing = True
         self.hub.close()
         self.journey.save()
         for task in self._checking:
@@ -266,6 +280,41 @@ class Studio:
             self.update = await newer_version()
             if self.update:
                 self.hub.publish("update", update=self.update)
+
+    # --- messages -------------------------------------------------------------------------
+
+    async def send(
+        self, id_: str, text: str, to: To, mode: Mode, files: list[str]
+    ) -> dict[str, Any]:
+        """Start with a message, or put it in the line when the agents still work."""
+        conversation = self.conversations.get(id_)
+        if self.runs.current is None:
+            sent = await self.runs.start(conversation, text, to, mode, files)
+            self.versions.forget(id_)  # what was corrected is settled now
+            return sent.model_dump()
+        parts = await self.runs.said(conversation, text, files)  # wrong ones are refused at once
+        if not parts:
+            raise StudioError("Write a message first.")
+        if not conversation.title:  # a new one: it has to be there after the end of the app
+            conversation.title = title_from(text.strip() or files[0])
+            self.conversations.save(conversation)
+            self.hub.publish("conversation", **conversation.head())
+        return {"waits": self.line.add(Waiting(
+            conversation=id_, title=conversation.title, text=text.strip(), to=to, mode=mode,
+            files=files,
+        ))}  # fmt: skip
+
+    async def _begin_waiting(self, one: Waiting) -> None:
+        conversation = self.conversations.get(one.conversation)
+        await self.runs.start(conversation, one.text, one.to, cast("Mode", one.mode), one.files)
+        self.versions.forget(one.conversation)
+
+    def _run_ended(self, why: str | None) -> None:
+        if self._closing:
+            return
+        if why is not None:
+            self.line.hold(why)
+        self._following = asyncio.create_task(self.line.next())
 
     # --- accounts -------------------------------------------------------------------------
 
@@ -725,6 +774,7 @@ class Studio:
             "preferences": self.preferences.value.model_dump(),
             "conversations": self.conversations.heads(),
             "run": self.runs.status(),
+            "line": self.line.state(),
             "stage": self.stage.state,
             "blender_setup": self.blender_setup.state(),
             "limits": {
@@ -743,6 +793,7 @@ class Studio:
         if run is not None and run.conversation.id == id_:
             raise StudioError("The agents are still working here.", hint="Stop them first.")
         self.toolbox.forget_images(self.conversations.get(id_))
+        self.line.forget(id_)
         self.conversations.delete(id_)
         self.versions.forget(id_)
         self.hub.publish("conversation_deleted", id=id_)

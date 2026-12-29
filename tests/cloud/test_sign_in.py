@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
 from pathlib import Path
+from typing import Any
 
 import httpx2
 import pytest
@@ -138,6 +140,22 @@ async def test_the_sign_in_renews_itself_and_can_end(locked: Window, platform: P
     assert not found["inside"] and found["problem"]["code"] == "ended" and found["person"] is None
 
 
+async def test_a_renewed_sign_in_survives_a_full_disk(
+    locked: Window, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await sign_in(locked)
+    one = locked.studio.cloud
+
+    def full(*_: Any) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("forge_studio.studio.cloud.write_private_json", full)
+    monkeypatch.setattr("keyring.set_password", full)
+    for _ in range(2):  # the old one works once, so the second time needs the new one
+        one._access_ends = 0
+        assert (await locked.post("/api/cloud/retry"))["inside"]
+
+
 async def test_a_ban_locks_the_app(locked: Window, platform: Platform) -> None:
     person = (await sign_in(locked))["person"]["id"]
     platform.db.sql("update public.standing set banned_until = 'infinity', ban_reason = 'Spam' "
@@ -221,3 +239,43 @@ async def test_a_service_without_the_newest_tables_locks_nobody_out(
     finally:
         platform.db.sql("alter function public.away() rename to oldest_version")
         platform.db.sql("notify pgrst, 'reload schema'")
+
+
+async def test_signing_out_while_the_account_is_looked_at_stays_signed_out(
+    locked: Window, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await sign_in(locked)
+    here = locked.studio.cloud
+    ask, asked, go = here._ask, asyncio.Event(), asyncio.Event()
+
+    async def slow(method: str, path: str, **more: Any) -> dict[str, Any]:
+        found = await ask(method, path, **more)
+        if "profiles" in path:
+            asked.set()
+            await go.wait()
+        return found
+
+    monkeypatch.setattr(here, "_ask", slow)
+    looking = asyncio.create_task(here.confirm())
+    await asked.wait()
+    await locked.post("/api/cloud/sign-out")
+    go.set()
+    await looking
+    assert here.person is None
+    assert not here._person_file.exists()
+
+
+async def test_a_full_disk_does_not_end_the_look_at_the_account(
+    locked: Window, platform: Platform, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await sign_in(locked)
+
+    def full(*_: Any) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("forge_studio.studio.cloud.write_private_json", full)
+    platform.db.sql(
+        "update public.standing set banned_until = 'infinity', ban_reason = 'x' where true"
+    )
+    await locked.studio.cloud.confirm()
+    assert not locked.studio.cloud.inside

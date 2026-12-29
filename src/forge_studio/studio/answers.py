@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 from collections.abc import Awaitable, Callable
 from typing import Any, TypeVar
 
@@ -13,6 +14,10 @@ from forge_studio.errors import ForgeError, NotFound, StudioError
 from forge_studio.logging_setup import get_logger
 
 log = get_logger("studio.server")
+
+DISK = {errno.ENOSPC, errno.EROFS, errno.EIO}
+INTERNAL = {"code": "INTERNAL_ERROR", "hint": "The log has the details.",
+            "message": "Something went wrong inside Forge Studio.", "action": None}  # fmt: skip
 
 
 class Body(BaseModel):
@@ -51,11 +56,18 @@ def answering(handler: Handler) -> Handler:
                        "action": getattr(exc, "action", None)}  # fmt: skip
             status = 404 if isinstance(exc, NotFound) else 409
             return JSONResponse({"error": problem}, status_code=status)
+        except OSError as exc:
+            log.exception("%s failed", request.url.path)
+            if exc.filename is None and exc.errno not in DISK:
+                return JSONResponse({"error": INTERNAL}, status_code=500)
+            where = f" ({exc.filename})" if exc.filename else ""
+            problem = {"code": "FILE_REFUSED", "action": None,
+                       "message": "The computer refused to read or write a file.",
+                       "hint": f"The computer says: {exc.strerror or exc}{where}"}  # fmt: skip
+            return JSONResponse({"error": problem}, status_code=409)
         except Exception:
             log.exception("%s failed", request.url.path)
-            problem = {"code": "INTERNAL_ERROR", "hint": "The log has the details.",
-                       "message": "Something went wrong inside Forge Studio.", "action": None}  # fmt: skip
-            return JSONResponse({"error": problem}, status_code=500)
+            return JSONResponse({"error": INTERNAL}, status_code=500)
         return result if isinstance(result, Response) else JSONResponse(result or {})
 
     return answer

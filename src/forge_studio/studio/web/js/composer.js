@@ -8,6 +8,7 @@ import { t } from "./i18n.js";
 import { Files } from "./files.js";
 import { Meter, brainPicture, levelName } from "./meter.js";
 import { BLOW, move, sparks } from "./motion.js";
+import { Queue } from "./queue.js";
 import { ember, still } from "./sprites.js";
 
 const MODES = {
@@ -24,7 +25,8 @@ export class Composer {
     this.app = app;
     this.improved = h("div"); // stays when the box is drawn again, because the user writes in it
     this.root = h("div");
-    fill(byId("composer"), this.improved, this.root);
+    this.queue = new Queue(app);
+    fill(byId("composer"), this.improved, this.queue.root, this.root);
     this.models = {}; // agent and connection -> list
     this.chosen = null;
     this.sitters = [];
@@ -32,6 +34,7 @@ export class Composer {
     this.cheer = 0;
     this.mode = "talk";
     this.files = new Files(app);
+    this.way = Promise.resolve(); // of the messages that are being sent, one after the other
     this.owed = false; // a drawing that waits until the menu is closed
     addEventListener("menuclosed", () => this.owed && this.draw());
     setInterval(() => this.moveSitters(), 260);
@@ -77,6 +80,7 @@ export class Composer {
   // --- drawing ---
 
   draw() {
+    this.queue.draw();
     this.owed = menuIn(this.root); // news from the server must not take a menu out of the user's hand
     if (this.owed) return;
     const old = byId("write");
@@ -104,9 +108,10 @@ export class Composer {
             onclick: (e) => this.mentions(e.currentTarget, true) }, icon("plus"))),
           this.whoButton(), this.modelButton(), this.modeButton(), this.levelButton(),
           h("div", { class: "push" }),
-          h("button", { class: "quiet square", id: "improve", title: t("Improve the prompt"), "aria-label": t("Improve the prompt"), disabled: Boolean(run) || this.improving,
+          h("button", { class: "quiet square", id: "improve", title: t("Improve the prompt"), "aria-label": t("Improve the prompt"), disabled: this.improving,
             onclick: () => this.improve() }, this.improving ? h("span", { class: "spin" }) : icon("wand")),
           run && h("button", { class: "quiet square", title: run.paused ? t("Go on") : t("Pause"), "aria-label": run.paused ? t("Go on") : t("Pause the agents"), onclick: () => this.app.attempt(() => post("/api/run/pause", { paused: !run.paused })) }, icon(run.paused ? "play" : "pause")),
+          this.later = run && h("button", { class: "quiet square", title: t("Put in line"), "aria-label": t("Put in line"), onclick: () => this.send() }, icon("send")),
           run ? h("button", { class: "go", title: t("Stop"), "aria-label": t("Stop the agents"), onclick: () => this.app.attempt(() => post("/api/run/stop")) }, icon("stop"))
             : h("button", { class: "go", title: t("Send"), "aria-label": t("Send"), onclick: () => this.send() }, icon("send")))),
       this.under = h("div", { class: "under" }),
@@ -170,7 +175,7 @@ export class Composer {
       h("hr"), h("fieldset", { class: "parallel" }, h("legend", {}, t("Agents at the same time in Ultra Code")), [1, 2, 3, 4].map((n) => h("label", {},
         h("input", { type: "radio", name: "parallel", value: n, checked: preferences.ultra.parallel === n, onchange: () => this.app.prefer({ ultra: { parallel: n } }) }), h("span", {}, String(n))))),
     ].flat(), { up: this.app.area !== "home" || this.app.chat.messages.length > 0 });
-    return h("div", { class: "menu-holder" }, h("button", { class: `pick${this.mode === "talk" ? "" : " on"}`, id: "mode", disabled: Boolean(run), title: t(now.about), "aria-label": t("How they work: {mode}", { mode: t(now.name) }), "aria-haspopup": "true", "aria-expanded": "false", onclick: open },
+    return h("div", { class: "menu-holder" }, h("button", { class: `pick${this.mode === "talk" ? "" : " on"}`, id: "mode", title: t(now.about), "aria-label": t("How they work: {mode}", { mode: t(now.name) }), "aria-haspopup": "true", "aria-expanded": "false", onclick: open },
       icon(now.icon), h("span", { class: "long" }, t(now.name)), icon("down")));
   }
 
@@ -272,6 +277,7 @@ export class Composer {
   grow() {
     const box = byId("write");
     if (!box) return;
+    if (this.later) this.later.hidden = !(box.value.trim() || this.files.list.some((one) => !one.going)); // nothing to put in line
     box.style.height = "26px";
     box.style.height = `${Math.min(Math.max(box.scrollHeight - 14, 26), this.app.area === "home" ? MOST.home : MOST.side)}px`;
   }
@@ -304,26 +310,33 @@ export class Composer {
   send() {
     const { app } = this;
     const text = this.text.trim();
-    if (!(text || this.files.list.length) || app.state.run || this.sending) return;
-    this.sending = true;
-    const go = this.root.querySelector(".go");
+    const files = this.files.take();
+    if (!text && !files.length) return;
+    const [here, to, mode, answers] = [app.chat.id, this.to, this.mode, app.chat.goal.asks];
+    byId("write").value = ""; // while files are on their way, the next message can be written
+    this.grow();
+    const go = app.state.run ? this.later : this.root.querySelector(".go"); // it waits in line, or it goes
     move(go, { transform: "scale(.72)" }, { ms: 300, ease: BLOW });
     sparks(go, { many: 16 });
-    app.attempt(async () => {
-      const id = app.chat.id ?? (await post("/api/conversations")).id;
-      if (!app.chat.id) await app.open(id);
-      const files = await this.files.send(id);
-      let chat = false;
-      if (app.chat.goal.asks) await post(`/api/conversations/${id}/goal/go-on`, { answer: text, files });
-      else chat = (await post(`/api/conversations/${id}/messages`, { text, to: this.to, mode: this.mode, files })).small_talk;
-      this.files.clear();
-      // Both are for one wish: what comes next is a remark about it. A greeting is no wish.
-      if (!chat && ["goal", "ask"].includes(this.mode)) this.mode = "talk";
-      byId("write").value = "";
-      fill(this.improved);
-      this.grow();
-      app.chat.box.scrollTop = app.chat.box.scrollHeight;
-    }).finally(() => { this.sending = false; });
+    this.way = this.way.then(() => app.attempt(async () => {
+      try {
+        const id = here ?? app.chat.id ?? (await post("/api/conversations")).id;
+        if (!app.chat.id) await app.open(id);
+        const names = await this.files.send(id, files);
+        let chat = false;
+        if (answers) await post(`/api/conversations/${id}/goal/go-on`, { answer: text, files: names });
+        else chat = (await post(`/api/conversations/${id}/messages`, { text, to, mode, files: names })).small_talk;
+        this.files.sent(files);
+        // Both are for one wish: what comes next is a remark about it. A greeting is no wish.
+        if (!chat && mode === this.mode && ["goal", "ask"].includes(mode)) this.mode = "talk";
+        fill(this.improved);
+        if (app.chat.id === id) app.chat.box.scrollTop = app.chat.box.scrollHeight;
+      } catch (problem) {
+        this.files.keep(files);
+        this.write([text, this.text].filter(Boolean).join("\n")); // nothing that was written gets lost
+        throw problem;
+      }
+    }));
   }
 
   continueWith(agent) {

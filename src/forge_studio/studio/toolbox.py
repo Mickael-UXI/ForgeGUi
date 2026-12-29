@@ -290,7 +290,10 @@ class Toolbox:
             except OSError:
                 continue
             if action.image is None:
-                action.image = self.keep_image(data)
+                try:
+                    action.image = self.keep_image(data)
+                except OSError as exc:  # a full disk: the work is done all the same
+                    log.warning("the picture of an answer cannot be kept: %s", exc)
             if len(data) <= MAX_IMAGE_BYTES:
                 out.images.append(Image("image/png", data))
 

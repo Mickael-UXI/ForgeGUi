@@ -19,6 +19,8 @@ from forge_studio.logging_setup import get_logger
 from forge_studio.studio.accounts.reach import NO_CONNECTION
 from forge_studio.studio.engines.base import (
     DECLINED,
+    OVERLOADED,
+    SERVER_TROUBLE,
     UNFINISHED,
     Brief,
     Thinking,
@@ -40,6 +42,7 @@ NAMESPACE_ABOUT = "Tools that build, inspect, render and export 3D objects in th
 LIMIT_REACHED = "subscription_sharing_usage_limit_exceeded"
 NOT_ELIGIBLE = "subscription_sharing_user_not_eligible"
 OUT_OF_CREDIT = "insufficient_quota"
+OVERLOADED_CODES = ("server_error", "server_is_overloaded", "slow_down")
 # Used only when the account does not list its models.
 DEFAULT_MODEL = "gpt-6.2-sol"
 
@@ -175,7 +178,8 @@ class OpenAIEngine:
                         raise _from_code(event.code or "", event.message, self._plan)
         except openai.OpenAIError as exc:
             raise explain(exc, self._plan) from exc
-        raise AccountError("The connection to ChatGPT ended early.", hint="Try again.")
+        raise AccountError("The connection to ChatGPT ended early.", hint="Try again.",
+                           code=NO_CONNECTION)  # fmt: skip
 
     @staticmethod
     async def _call(call: ResponseFunctionToolCall, turn: Turn) -> ToolOutcome:
@@ -234,7 +238,8 @@ def _from_code(code: str, message: str, plan: bool) -> AccountError:
     log.warning("OpenAI answered with %s", code or "an unnamed error")
     who = "ChatGPT" if plan else "OpenAI"
     return AccountError(f"{who} could not answer: {(message or code or 'unknown error')[:300]}",
-                        code=DECLINED if declines(code) else None)  # fmt: skip
+                        code=DECLINED if declines(code)
+                        else OVERLOADED if code in OVERLOADED_CODES else None)  # fmt: skip
 
 
 def explain(exc: openai.OpenAIError, plan: bool) -> AccountError:
@@ -255,4 +260,6 @@ def explain(exc: openai.OpenAIError, plan: bool) -> AccountError:
     error = _from_code(code, message, plan)
     if isinstance(exc, openai.RateLimitError):  # whatever it calls it, it is used up for now
         error.code, error.back_at = "USAGE_LIMIT", back_at(exc.response.headers)
+    elif exc.status_code >= SERVER_TROUBLE:
+        error.code = OVERLOADED
     return error

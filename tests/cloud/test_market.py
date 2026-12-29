@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +12,7 @@ import pytest
 from PIL import Image
 
 from forge_studio.errors import AccountError, NotFound
-from forge_studio.studio import support
+from forge_studio.studio import market, support
 from forge_studio.studio.market import FILES, PREVIEWS, Draft
 from tests.cloud.conftest import PNG, sign_in
 from tests.cloud.platform import SUPABASE, Database, Platform, Refused
@@ -409,3 +410,15 @@ def test_the_app_and_the_database_know_the_same_files(db: Database) -> None:
             for end in every - set(turned):
                 fits = db.sql(f"select private.fits('{kind}', '{role}', 'a.{end}')") == "t"
                 assert fits == (end in ends), (kind, role, end)
+
+
+def test_many_pictures_at_once_share_one_small_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(market, "MOST_CACHE_BYTES", 3000)
+    kept = market.Market(None, tmp_path / "seen", tmp_path)  # type: ignore[arg-type]
+    with ThreadPoolExecutor(8) as pool:
+        list(
+            pool.map(lambda n: kept._keep(tmp_path / "seen" / f"{n}.webp", b"x" * 1000), range(600))
+        )
+    assert sum(p.stat().st_size for p in (tmp_path / "seen").iterdir()) <= 11_000

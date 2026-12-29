@@ -2,8 +2,8 @@
 
 import { call, get, post } from "../api.js";
 import { CodeBox, languageOf } from "../codebox.js";
-import { askText, confirm, fill, h, icon, toast, toggleMenu } from "../dom.js";
-import { Tree, askForFolder, chooseFolder } from "../folder.js";
+import { confirm, fill, h, icon, toast, toggleMenu } from "../dom.js";
+import { Tree, askForFolder, askPlace, chooseFolder } from "../folder.js";
 import { number, t } from "../i18n.js";
 
 const at = (name, what = "file") => `/api/folders/code/${what}?path=${encodeURIComponent(name)}`;
@@ -158,7 +158,7 @@ export class Area {
   }
 
   async create(start = "") {
-    const path = await askText(t("New file"), { label: t("Name, with its folder"), value: start, go: t("Create file"), close: t("Close") });
+    const path = await askPlace(t("New file"), { value: start, go: t("Create file") });
     if (!path) return;
     await this.app.attempt(async () => {
       await call("PUT", "/api/folders/code/file", { path, text: "", seen: null });
@@ -168,7 +168,7 @@ export class Area {
   }
 
   async rename(path) {
-    const to = await askText(t("Rename or move"), { label: t("Name, with its folder"), value: path, go: t("Rename"), close: t("Close") });
+    const to = await askPlace(t("Rename or move"), { value: path, go: t("Rename") });
     if (!to || to === path) return;
     await this.app.attempt(async () => {
       if ([...this.files].some(([p, f]) => (p === path || p.startsWith(`${path}/`)) && f.dirty)) return void toast(t("Save the open file first."), { bad: true });

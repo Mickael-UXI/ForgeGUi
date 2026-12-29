@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -11,7 +12,7 @@ import pytest
 
 from forge_studio.errors import ForgeError
 from forge_studio.studio.desk import code_tools, skill_tool, vault_tools
-from forge_studio.studio.folders import Folder
+from forge_studio.studio.folders import Folder, places
 from forge_studio.studio.skills import SHIPPED, SkillShelf
 from forge_studio.studio.vault import Vault, known_vaults, tags_of
 from tests.studio.conftest import Window
@@ -121,6 +122,37 @@ def test_a_file_that_changed_is_not_written_over(tmp_path: Path) -> None:
     with pytest.raises(ForgeError):
         folder.write("a.lua", "x", None)
     assert Path(folder.throw_away("a.lua")).read_bytes() == b"one\r\nthree\r\n"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="making links needs a right there")
+def test_one_strange_entry_does_not_close_a_folder(tmp_path: Path) -> None:
+    (tmp_path / "loop").symlink_to(tmp_path / "loop")
+    (tmp_path / "src").mkdir()
+    assert [f["name"] for f in places(tmp_path)["folders"]] == ["src"]
+    assert [e["path"] for e in Folder(tmp_path, tmp_path / ".bin").tree()] == ["src"]
+
+
+@pytest.mark.parametrize(
+    ("name", "says"),
+    [("", "needs a name"), ("src/", "needs a name"), ("../x.lua", "not inside the open folder")],
+)
+def test_a_name_that_does_not_work_is_explained(tmp_path: Path, name: str, says: str) -> None:
+    with pytest.raises(ForgeError, match=says) as caught:
+        Folder(tmp_path, tmp_path / ".bin").write(name, "", None)
+    assert "FORGE_HOME" not in (caught.value.hint or "")
+
+
+def test_a_text_of_an_old_program_says_what_to_do(tmp_path: Path) -> None:
+    (tmp_path / "old.md").write_bytes("Dragão de ação".encode("cp1252"))
+    (tmp_path / "wide.md").write_bytes("Dragão".encode("utf-16"))
+    (tmp_path / "picture.md").write_bytes(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR")
+    folder = Folder(tmp_path, tmp_path / ".bin")
+    for name in ("old.md", "wide.md"):
+        with pytest.raises(ForgeError, match="not stored as UTF-8") as caught:
+            folder.read(name)
+        assert "Save as" in (caught.value.hint or "")
+    with pytest.raises(ForgeError, match="not a text file"):
+        folder.read("picture.md")
 
 
 def test_not_the_whole_disk(tmp_path: Path) -> None:

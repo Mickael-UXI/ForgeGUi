@@ -154,6 +154,11 @@ pictures is told so and works with the words. An agent can also take an attached
 Choose a file in the conversation to see it, to show it in its folder, to open it with its own program (never programs and scripts)
 or to put a 3D model into the scene. The files lie in `FORGE_HOME/studio/files` and go away with the conversation.
 
+## Into Roblox
+
+The area **Roblox** puts maps, scripts, screens and models into the game that is open in Roblox Studio, through a free plugin of our own,
+and uploads models, pictures and sounds to your Roblox account. [How to connect both](roblox.md).
+
 ## What agents may do
 
 - They have Forge's tools and nothing else: no shell, no files outside Forge's folders and the files you attach, no web.
@@ -165,7 +170,8 @@ or to put a 3D model into the scene. The files lie in `FORGE_HOME/studio/files` 
 
 Your messages, the files you attach to them, the scene's details and the previews go to the accounts you chose, and only while an agent works. There is no
 telemetry. The app also opens a connection to the services of your accounts to see whether they can be reached, and asks GitHub
-at each start whether there is a newer version (Settings, Help and updates turns that off). Keys and the ChatGPT sign-in are kept in the system's password store (Windows Credential Manager, macOS
+at each start whether there is a newer version (Settings, Help and updates turns that off). To Roblox goes only what you upload or
+let an agent upload, after asking you. Keys and the ChatGPT sign-in are kept in the system's password store (Windows Credential Manager, macOS
 Keychain, Secret Service), never in a file. Conversations are stored in `FORGE_HOME/studio`.
 
 The window is served at `127.0.0.1` with a new key at every start, so other computers and other web pages cannot use it.
@@ -191,6 +197,7 @@ The window is served at `127.0.0.1` with a new key at every start, so other comp
 | `max_steps` | | Tool calls in one turn; empty: no limit |
 | `max_tokens_per_run` | `2000000` | Tokens after which a run stops |
 | `claude_path` | | The `claude` program, when it is not found |
+| `roblox_client` | | The public id for ["Sign in with Roblox"](roblox.md#for-the-owner-of-a-build-sign-in-with-roblox); empty: only keys |
 | `cloud_url`, `cloud_key` | | The Supabase project for the [sign-in with Discord](cloud.md); empty: no sign-in |
 
 ## Not tried

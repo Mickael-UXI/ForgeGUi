@@ -31,6 +31,8 @@ SKIPPED = frozenset(
     ["node_modules", "__pycache__", "venv", "target", "dist", "build", "bin", "obj", "Library",
      "Temp", "DerivedDataCache", "Intermediate", "Binaries"]
 )  # fmt: skip
+TO_UTF_8 = "Open it in Notepad, choose Save as and the encoding UTF-8. Then it opens here."
+AS_IN = "Write it as the list shows it, for example src/Main.luau."
 _BAD_NAME = re.compile(r'[<>:"|?*\\\x00-\x1f]')
 
 
@@ -67,10 +69,14 @@ class Folder:
     def at(self, name: str) -> Path:
         """The place of ``name``, which is relative, with ``/`` between its parts."""
         parts = name.split("/")
+        if not parts[-1].strip():
+            raise PathNotAllowed("The file needs a name.", hint=AS_IN)
         if Path(name).is_absolute() or any(not p.strip() or p.startswith(".") for p in parts):
-            raise PathNotAllowed("This path is not inside the open folder.")
+            raise PathNotAllowed("This path is not inside the open folder.", hint=AS_IN)
         if _BAD_NAME.search(name) or any(p.endswith((" ", ".")) for p in parts):
-            raise PathNotAllowed('A name cannot hold < > : " | ? * or end with a dot or a space.')
+            raise PathNotAllowed(
+                'A name cannot hold < > : " | ? * or end with a dot or a space.', hint=AS_IN
+            )
         return self._policy.resolve(name, base=self.root)
 
     def name_of(self, path: Path) -> str:
@@ -83,12 +89,13 @@ class Folder:
         while waiting:
             try:
                 entries = sorted(
-                    os.scandir(waiting.pop()), key=lambda e: (e.is_file(), e.name.casefold())
+                    (e for e in os.scandir(waiting.pop()) if not e.is_symlink()),
+                    key=lambda e: (e.is_file(), e.name.casefold()),
                 )
             except OSError:
                 continue
             for entry in entries:
-                if entry.name.startswith(".") or entry.is_symlink():
+                if entry.name.startswith("."):
                     continue
                 is_folder = entry.is_dir()
                 if is_folder and entry.name in self.skipped:
@@ -130,12 +137,14 @@ class Folder:
         if info.st_size > MAX_FILE_BYTES:
             raise StudioError("This file is too big to open here.")
         data = path.read_bytes()
+        wide = data.startswith((b"\xff\xfe", b"\xfe\xff"))  # UTF-16, where every letter has a zero
+        if b"\0" in data and not wide:
+            raise StudioError("This is not a text file.")
         try:
-            if b"\0" in data:
-                raise ValueError
             text = data.decode("utf-8")
-        except ValueError as exc:
-            raise StudioError("This is not a text file.") from exc
+        except UnicodeDecodeError as exc:
+            # Guessing would change letters when the file is saved again.
+            raise StudioError("This text is not stored as UTF-8.", hint=TO_UTF_8) from exc
         return TextFile(name, text, info.st_mtime)
 
     def write(self, name: str, text: str, seen: float | None) -> TextFile:
@@ -243,13 +252,13 @@ def places(path: Path | None) -> dict[str, Any]:
         if sys.platform == "win32":
             starts += [Path(f"{letter}:\\") for letter in string.ascii_uppercase]
         return {"path": None, "parent": None,
-                "folders": [{"name": str(p), "path": str(p)} for p in starts if p.is_dir()]}  # fmt: skip
+                "folders": [{"name": str(p), "path": str(p)} for p in starts if os.path.isdir(p)]}  # fmt: skip
     path = path.expanduser()
     if not path.is_absolute() or not path.is_dir():
         raise NotFound("This folder does not exist.", hint=str(path))
     try:
         inside = sorted(
-            (e for e in os.scandir(path) if e.is_dir() and not e.name.startswith(".")),
+            (e for e in os.scandir(path) if not e.name.startswith(".") and os.path.isdir(e.path)),
             key=lambda e: e.name.casefold(),
         )
     except OSError as exc:

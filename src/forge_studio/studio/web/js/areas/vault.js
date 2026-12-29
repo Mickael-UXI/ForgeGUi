@@ -2,8 +2,8 @@
 
 import { call, get, post } from "../api.js";
 import { CodeBox } from "../codebox.js";
-import { askText, confirm, fill, h, icon, toast, toggleMenu } from "../dom.js";
-import { Tree, askForFolder, chooseFolder } from "../folder.js";
+import { confirm, fill, h, icon, toast, toggleMenu } from "../dom.js";
+import { Tree, askForFolder, askPlace, chooseFolder } from "../folder.js";
 import { number, t } from "../i18n.js";
 import { NoteMap } from "../notemap.js";
 import { markdown } from "../markdown.js";
@@ -197,7 +197,7 @@ export class Area {
   }
 
   async create(start = "") {
-    const name = await askText(t("New note"), { label: t("Name, with its folder"), value: start, go: t("Create note"), close: t("Close") });
+    const name = await askPlace(t("New note"), { value: start, go: t("Create note") });
     if (!name) return;
     const path = name.endsWith(".md") ? name : `${name}.md`;
     await this.app.attempt(async () => {
@@ -218,7 +218,7 @@ export class Area {
 
   async rename() {
     const { path } = this.note;
-    const wanted = await askText(t("Rename or move"), { label: t("Name, with its folder"), value: path.slice(0, -3), go: t("Rename"), close: t("Close") });
+    const wanted = await askPlace(t("Rename or move"), { value: path.slice(0, -3), go: t("Rename") });
     if (!wanted) return;
     const to = wanted.endsWith(".md") ? wanted : `${wanted}.md`;
     if (to === path) return;

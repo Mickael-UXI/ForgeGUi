@@ -101,7 +101,7 @@ def pluck(
     # number of samples: stretch both away, to the exact pitch.
     where = np.arange(size) * (pitch * (period + 0.5) / RATE)
     found = np.interp(where, np.arange(len(out)), out, right=0.0)
-    return np.asarray(found / (np.abs(found).max(initial=0) + 1e-9))
+    return np.asarray(found / (np.max(np.abs(found), initial=0) + 1e-9))
 
 
 def _oscillator(r: Recipe, step: Samples, rng: np.random.Generator) -> Samples:
@@ -141,7 +141,7 @@ def _oscillator(r: Recipe, step: Samples, rng: np.random.Generator) -> Samples:
                 + 0.10 / k
             )
             out += loud * np.sin(2 * np.pi * (turned * k + rng.random()))
-        return np.asarray(out / (np.abs(out).max(initial=0) + 1e-9) * (0.8 + 0.2 * shake))
+        return np.asarray(out / (np.max(np.abs(out), initial=0) + 1e-9) * (0.8 + 0.2 * shake))
     if r.wave == "fm":
         fade = np.linspace(1, 0, size) ** 2
         return np.asarray(

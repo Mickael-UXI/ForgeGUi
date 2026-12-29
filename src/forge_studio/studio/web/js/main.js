@@ -5,7 +5,7 @@ import { Problem, call, get, post, tool } from "./api.js";
 import { Chat } from "./chat.js";
 import { Composer } from "./composer.js";
 import { lastTime, profileChip, showGate } from "./cloud.js";
-import { byId, closeMenu, fill, h, icon, outside, toast } from "./dom.js";
+import { byId, closeMenu, fill, h, icon, keepClicks, outside, toast } from "./dom.js";
 import { setLanguage, t } from "./i18n.js";
 import { achievementName, medal } from "./medals.js";
 import { BLOW, move, slide, sparks, spread } from "./motion.js";
@@ -49,6 +49,7 @@ class App {
   }
 
   async start() {
+    keepClicks();
     this.state = await get("/api/state");
     if (this.state.cloud?.required && !this.state.cloud.inside) return showGate(this);
     setLanguage(this.state.preferences.language);

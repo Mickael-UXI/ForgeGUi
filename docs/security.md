@@ -49,6 +49,8 @@ not appear in the server's output.
 | The window's server listens on 127.0.0.1, wants a key that is new at every start, and refuses other hosts and origins | `tests/studio/test_server.py` |
 | Nothing is loaded from elsewhere (content security policy), and words from people, files and agents are never read as markup | `tests/studio/test_page.py`, `tests/studio/test_texts.py` |
 | Agents have Forge's tools and nothing else; what deletes or rewrites asks first | `tests/studio/test_talking.py` |
+| Roblox Studio's plugin is heard only with the secret that this computer gave it; it asks for work, and pages of a browser are refused | `tests/studio/test_studio_link.py` |
+| Nothing goes to Roblox twice by itself, and an agent asks before it uploads | `tests/studio/test_roblox.py` |
 | Keys and sign-ins are in the system's password store. Reports to copy hold no keys, messages or names | `tests/studio/test_accounts.py`, `tests/studio/test_support.py` |
 
 ## The online part

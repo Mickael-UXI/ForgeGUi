@@ -1,7 +1,7 @@
 // Choosing a folder of this computer, and showing what is in it as a tree.
 
 import { call, get } from "./api.js";
-import { dialog, fill, h, icon, toggleMenu } from "./dom.js";
+import { askText, dialog, fill, h, icon, toggleMenu } from "./dom.js";
 import { t } from "./i18n.js";
 
 /** A window that walks through the folders. `which` is "vault" or "code". */
@@ -27,6 +27,12 @@ export function chooseFolder(app, which) {
     h("form", { class: "inline-form", onsubmit: (e) => { e.preventDefault(); walk(at.value.trim()); } }, at, h("button", { class: "button" }, t("Go"))),
     list, h("div", { class: "row end" }, use)), { size: "small", close: t("Close") });
   walk(null);
+}
+
+/** Where a file should be. The folder in front of its name stays when one begins to type. */
+export async function askPlace(title, { value = "", go }) {
+  const typed = await askText(title, { label: t("Name, with its folder"), value, go, close: t("Close"), from: value.lastIndexOf("/") + 1 });
+  return typed && typed.replace(/[\\/]+/g, "/").replace(/^\//, "");
 }
 
 /** An area without its folder. */

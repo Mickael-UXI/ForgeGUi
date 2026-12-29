@@ -3116,6 +3116,10 @@ export const PT = {
   "Wait until some are done, or take one out.": "Espere alguns terminarem, ou tire um da fila.",
   "The computer refused to read or write a file.": "O computador não deixou ler ou gravar um arquivo.",
   "It is tried again.": "Vou tentar de novo.",
+  "The file needs a name.": "O arquivo precisa de um nome.",
+  "Write it as the list shows it, for example src/Main.luau.": "Escreva como aparece na lista, por exemplo src/Main.luau.",
+  "This text is not stored as UTF-8.": "Este texto não está salvo em UTF-8.",
+  "Open it in Notepad, choose Save as and the encoding UTF-8. Then it opens here.": "Abra no Bloco de Notas, escolha Salvar como e a codificação UTF-8. Depois ele abre aqui.",
 };
 
 // Messages of the server with something variable inside.

@@ -67,12 +67,12 @@ async def test_the_plugin_is_installed_and_kept_up_to_date(window: Window, plugi
     assert (await window.get("/api/state"))["roblox"]["link"]["plugin"] == "no"
     await window.post("/api/roblox/plugin")
     assert link.state()["plugin"] == "yes" and window.studio.bridge.port
-    text = plugin.read_text()
+    text = plugin.read_text(encoding="utf-8")
     assert link._token in text and link._token not in json.dumps(await window.get("/api/state"))
-    plugin.write_text(text.replace("--!strict", "-- an older one"))
+    plugin.write_text(text.replace("--!strict", "-- an older one"), encoding="utf-8")
     assert link.state()["plugin"] == "old"
     await link.start()
-    assert link.state()["plugin"] == "yes" and plugin.read_text() == text
+    assert link.state()["plugin"] == "yes" and plugin.read_text(encoding="utf-8") == text
     await window.send("DELETE", "/api/roblox/plugin")
     assert not plugin.exists() and link._token == ""
 
@@ -202,6 +202,7 @@ async def test_a_screen_and_the_ids_go_into_the_game(
 
 
 @needs_lune
+@pytest.mark.blender
 async def test_the_scene_goes_into_the_game(window: Window, studio: Studio, roblox: Roblox) -> None:
     for name, params in (NEW_PROJECT, ("forge_create_3d_object", CUBE)):
         assert (await window.post(f"/api/tools/{name}", arguments=params))["ok"]
@@ -220,6 +221,7 @@ async def test_the_scene_goes_into_the_game(window: Window, studio: Studio, robl
 
 
 @needs_lune
+@pytest.mark.blender
 async def test_a_map_goes_into_an_empty_game(window: Window, studio: Studio) -> None:
     await with_map(window)
     await wait_for(lambda: window.studio.stage.state["maps"] == ["Candies"])
@@ -246,6 +248,7 @@ async def test_a_map_goes_into_an_empty_game(window: Window, studio: Studio) -> 
 
 
 @needs_lune
+@pytest.mark.blender
 async def test_a_map_leaves_alone_what_somebody_built(window: Window, studio: Studio) -> None:
     await with_map(window)
     await studio.say("template")
@@ -264,6 +267,7 @@ async def test_a_map_leaves_alone_what_somebody_built(window: Window, studio: St
 
 
 @needs_lune
+@pytest.mark.blender
 async def test_an_agent_puts_a_map_into_the_game(window: Window, studio: Studio) -> None:
     await with_map(window)
     tool = next(t for t in window.studio.game.tools() if t.name == "roblox_insert_map")

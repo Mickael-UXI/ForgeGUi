@@ -27,6 +27,8 @@ while the version is 0.x the tool contract may still change (breaking changes ar
   the text stays in the box, and an answer is shown even when it could not be saved.
 - What you wrote while a message was still on its way (with a large file, for example) was thrown away, and Enter did nothing.
 - Two quick clicks opened an area twice.
+- **Clicks got lost.** When news of the agents or the accounts drew the page anew between pressing a button and letting go, nothing
+  happened, for example at the side bar while the app was starting. The button that stands there under the same name gets the click now.
 - **Work goes on when the connection breaks off** in the middle of an answer, or when the service is overloaded for a moment. Before, the
   whole request failed. Text that a service sent twice is shown once, and several tool calls at the same time no longer get mixed up
   with services that number them all alike (Gemini).
@@ -38,12 +40,18 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 - Claude Code that was refused once and then got through counted as failed.
 - Agents could read only the first 40,000 characters of a file, note, skill or script. They read on now.
 - Renaming a note stopped halfway when another file of the vault could not be read.
+- One broken link in a folder made the whole folder look empty, or kept it from being chosen.
+- **New file in here** marked the folder together with the name, so that the file landed beside the folder as soon as you typed. Only the
+  name is marked now. Backslashes in a name work too, and a name that does not work says why.
+- A note or script of an old program, not stored as UTF-8, says how to open it here.
 - Menus and the model's reasoning could stand outside of the window, and in a small window the side bar could not be opened.
 
 ### Added
 - **Requests in line.** Write on while the agents work: what you send waits above the message box and begins when they are done, also for
   another conversation. Take one out with a click. When you stop the agents, when one fails or when the app was closed, the line waits
   for your **Go on**, because the next request often builds on the one before.
+- **The area Roblox.** A free plugin of our own puts maps, scripts, screens and models into the game that is open in Roblox Studio, and
+  models, pictures and sounds go to your Roblox account with a key of your own or a sign-in ([how](docs/roblox.md)).
 - **Whole maps for Roblox games in one call.** `forge_create_game_map` plans a map for "steal a ..." games (a belt between bases with pedestals),
   simulators (a square and terraces, each of them another land behind a gate), tycoons (a plot for each player with droppers, upgraders and
   a pad for everything one buys), obbies (up to twelve stages over the sky, each with another kind of obstacle, where every jump can be

@@ -329,10 +329,14 @@ def _arrow(mark: Mark, width: int, height: int) -> Pixels:
     across = np.array([-tip[1], tip[0]])
     neck = b - tip * head
     stem = [p for p in line if float(np.dot(p - neck, tip)) < 0] or [a]
+
+    def points(*found: Any) -> list[tuple[float, float]]:
+        return [(float(x), float(y)) for x, y in found]
+
     shape = draw.shape(
         width, height,
-        lines=[([tuple(p) for p in stem] + [tuple(neck)], thick)],
-        fills=[[tuple(b), tuple(neck + across * head * 0.72), tuple(neck - across * head * 0.72)]],
+        lines=[(points(*stem, neck), thick)],
+        fills=[points(b, neck + across * head * 0.72, neck - across * head * 0.72)],
     )  # fmt: skip
     return shape
 

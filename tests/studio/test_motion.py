@@ -104,6 +104,7 @@ async def test_streamed_words_come_out_hot_and_stay_the_same_text(
     window: Window, vendor: Vendor, watched: Any
 ) -> None:
     await connected(window, vendor, Say("One **two** three.\n\n- four\n- five"))
+    vendor.pace = 0.1  # as a service does it, also when this computer is slow
     await watched.evaluate("""() => {
       window.fresh = new Set();
       new MutationObserver(() => { for (const el of document.querySelectorAll(".body .fresh")) fresh.add(el.textContent); })

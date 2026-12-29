@@ -153,13 +153,13 @@ def trimmed(samples: Samples, quiet: float = 0.0008) -> Samples:
 
 
 def peak_of(samples: Samples) -> float:
-    return float(np.abs(samples).max(initial=0.0))
+    return float(np.max(np.abs(samples), initial=0.0))
 
 
 def limited(samples: Samples, ceiling: float = 0.89, *, wrap: bool = False) -> Samples:
     """Hold back what is louder than ``ceiling``, slowly enough not to distort."""
     loud = np.abs(samples) if samples.ndim == 1 else np.abs(samples).max(axis=1)
-    if loud.max(initial=0.0) <= ceiling:
+    if np.max(loud, initial=0.0) <= ceiling:
         return samples
     need = np.minimum(1.0, ceiling / np.maximum(loud, 1e-9))
     reach = int(0.004 * RATE)
@@ -242,7 +242,7 @@ def seamless(samples: Samples, seconds: float) -> Samples:
     blend = min(size // 3, int(seconds * RATE))
     if blend < 2:
         return samples
-    part = np.linspace(0, 1, blend, endpoint=False)
+    part: Samples = np.linspace(0, 1, blend, endpoint=False)
     if samples.ndim == 2:
         part = part[:, None]
     out = samples[: size - blend].copy()

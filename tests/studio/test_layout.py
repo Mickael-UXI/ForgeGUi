@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from tests.studio.conftest import Window
-from tests.studio.test_page import page, playwright  # noqa: F401 - a fixture
+from tests.studio.test_page import at_rest, page, playwright  # noqa: F401 - a fixture
 
 pytestmark = [pytest.mark.blender, pytest.mark.browser]
 
@@ -54,6 +54,7 @@ async def test_the_side_bar_opens_in_every_window(
 ) -> None:
     expect = playwright.expect
     await page.set_viewport_size({"width": width, "height": height})
+    await at_rest(page)
     rail = page.locator("#rail")
     opened = rail.get_by_text("Sounds and music")
     if not await opened.is_visible():
@@ -65,3 +66,54 @@ async def test_the_side_bar_opens_in_every_window(
     await expect(opened).to_have_count(0)
     for place in await rail.locator("button").all():
         assert await place.evaluate(OUTSIDE) is None
+
+
+async def test_a_click_counts_when_its_button_is_drawn_anew(
+    window: Window,
+    page: Any,  # noqa: F811
+) -> None:
+    """News of the agents draw the side bar again, also between pressing a button and letting go."""
+    expect = playwright.expect
+    await page.set_viewport_size({"width": 960, "height": 620})
+
+    async def press(name: str, meanwhile: Any) -> None:
+        await at_rest(page)
+        box = await page.get_by_role("button", name=name, exact=True).bounding_box()
+        await page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        await page.mouse.down()
+        await meanwhile
+        await page.mouse.up()
+
+    async def news(names: bool) -> None:
+        await page.evaluate("""() => { window.drawn = false;
+          new MutationObserver(() => { window.drawn = true; }).observe(document.querySelector("#rail"), { childList: true }); }""")
+        await window.prefer(look={"names": names})
+        for _ in range(100):
+            if await page.evaluate("window.drawn"):
+                return
+            await page.wait_for_timeout(20)
+        raise AssertionError("the side bar was not drawn again")
+
+    opened = page.locator("#rail").get_by_text("Sounds and music")
+    await press("Open the side bar", news(False))
+    await expect(opened).to_be_visible()
+    await press("Close the side bar", news(True))
+    await expect(opened).to_have_count(0)
+    await press("Sounds and music", news(False))
+    await expect(page.locator("#area-sound")).to_be_visible()
+
+    # Another button in the same place gets nothing.
+    await page.evaluate("""() => {
+      window.clicked = [];
+      window.put = (name) => { document.querySelector("#trial")?.remove();
+        const el = Object.assign(document.createElement("button"), { id: "trial", textContent: name, onclick: () => clicked.push(name) });
+        el.style = "position: fixed; left: 300px; top: 300px; width: 120px; height: 40px; z-index: 99";
+        document.body.append(el); };
+      put("Keep");
+    }""")
+    await press("Keep", page.evaluate("put('Delete')"))
+    await page.wait_for_timeout(100)
+    assert await page.evaluate("clicked") == []
+    await page.get_by_role("button", name="Delete", exact=True).click()
+    await page.wait_for_timeout(100)
+    assert await page.evaluate("clicked") == ["Delete"]

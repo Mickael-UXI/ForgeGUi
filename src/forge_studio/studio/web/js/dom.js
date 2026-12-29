@@ -141,7 +141,8 @@ document.addEventListener("scroll", (event) => { // its button went somewhere el
 }, true);
 
 /** Ask for one line of text. Resolves with it, or with null. */
-export function askText(title, { label, value = "", go, close }) {
+/** `from`: the letter where the marked part begins, which typing replaces. */
+export function askText(title, { label, value = "", go, close, from = 0 }) {
   return new Promise((resolve) => {
     let answer = null;
     const input = h("input", { type: "text", value, maxlength: "300", required: true });
@@ -151,8 +152,34 @@ export function askText(title, { label, value = "", go, close }) {
       box.close();
     } }, h("label", { class: "field" }, h("span", {}, label), input),
     h("div", { class: "row end" }, h("button", { class: "button main" }, go)))), { size: "small", close, onclose: () => resolve(answer) });
-    input.select();
+    input.focus();
+    input.setSelectionRange(from, value.length);
   });
+}
+
+/** Browsers drop a click when its button leaves the page between press and release, also when the same
+ * button comes back at once. News of the agents draw much of this page anew at any moment, so the
+ * button that now stands there under the same name gets the click. */
+export function keepClicks() {
+  const buttonAt = (target) => target?.closest?.("button, a[href], summary");
+  const nameOf = (el) => `${el.localName} ${el.getAttribute("aria-label") ?? el.textContent}`;
+  let held = null;
+  const watch = new MutationObserver((changes) => {
+    if (held && changes.some(({ removedNodes }) => [...removedNodes].some((node) => node.contains(held.button)))) held.left = true;
+  });
+  document.addEventListener("pointerdown", (event) => {
+    const button = event.button === 0 && event.pointerType === "mouse" && buttonAt(event.target); // a finger presses and lets go at once
+    held = button ? { button, name: nameOf(button) } : null;
+    if (held) watch.observe(document, { childList: true, subtree: true });
+  }, true);
+  document.addEventListener("click", () => { held = null; }, true); // the browser counted it
+  document.addEventListener("pointerup", ({ clientX, clientY }) => setTimeout(() => { // after the browser's own click
+    watch.disconnect();
+    const was = held;
+    held = null;
+    const now = was?.left && buttonAt(document.elementFromPoint(clientX, clientY));
+    if (now && nameOf(now) === was.name) now.click();
+  }), true);
 }
 
 /** Ask before something that is hard to take back. */

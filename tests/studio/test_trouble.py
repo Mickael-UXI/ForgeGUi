@@ -107,6 +107,7 @@ async def test_a_file_that_the_computer_refuses_is_named(
     assert "a.luau" in problem["hint"]
 
 
+@pytest.mark.blender
 async def test_a_full_disk_takes_only_the_picture_of_an_answer(
     window: Window, vendor: Vendor, monkeypatch: pytest.MonkeyPatch
 ) -> None:

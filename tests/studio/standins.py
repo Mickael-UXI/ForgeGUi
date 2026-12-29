@@ -6,6 +6,7 @@ They speak the formats of the official SDKs and documents, and a small script de
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import io
@@ -58,6 +59,7 @@ class Vendor:
 
     def __init__(self) -> None:
         self.brain: Brain = quiet
+        self.pace = 0.0  # seconds before each piece of an answer
         self.url = ""
         self.requests: list[tuple[str, dict[str, Any], dict[str, str]]] = []
         self.drawings: list[dict[str, Any]] = []
@@ -230,6 +232,7 @@ class Vendor:
         breaks, self.hangs_up = self.hangs_up > 0, max(self.hangs_up - 1, 0)
         number = 0
         async for piece in pieces:
+            await asyncio.sleep(self.pace)
             yield piece
             number += 1
             if breaks and number == 4:

@@ -111,6 +111,31 @@ até 200 MB cada.
 
 Clique em um arquivo da conversa para ver, mostrar na pasta ou abrir com o programa dele.
 
+## Mandar para o Roblox
+
+A área **Roblox** tem dois caminhos. Um não depende do outro.
+
+**O cabo**, para mapas, scripts, telas e peças entrarem direto no jogo que está aberto no Roblox Studio (Windows ou Mac):
+
+1. Clique em **Instalar o plugin**. É nosso, grátis, e só conversa com este computador.
+2. Feche o Roblox Studio, abra de novo e abra o seu jogo.
+3. Se ele perguntar se o plugin pode acessar `127.0.0.1`, permita. Para escrever scripts, ele também pode pedir a permissão de mudar scripts.
+4. Quando os dois plugues se encontram na tela, está ligado. **Ctrl+Z no Roblox Studio desfaz** o que entrou.
+
+**A sua conta**, para enviar modelos, imagens e sons e receber os ids. Um modelo 3D precisa dela: ele é enviado e depois entra no jogo.
+
+1. Clique em **Abrir a página de chaves do Roblox** e crie uma chave de API.
+2. Adicione o acesso **assets** com leitura e escrita, para você ou para o seu grupo.
+3. Copie a chave e cole no app. Ele testa na hora e guarda no cofre de senhas do computador.
+
+O Roblox aceita até 20 MB por arquivo, imagens menores que 8000 × 8000 e sons de até 7 minutos; são 100 sons por mês para conta com
+identidade verificada e 10 para as outras. **Tudo passa pela moderação do Roblox**, então envie só o que é seu.
+
+Se ficar em **Esperando o Roblox Studio**, feche o Studio por completo e abra outra vez; em *Plugins, Gerenciar plugins*, veja se o Forge
+Studio está ligado e com as permissões. O [guia completo](../roblox.md) tem o resto, também como o dono do app liga o "Entrar com Roblox".
+
+> Esta parte foi testada com substitutos, não com o Roblox Studio nem com uma conta real.
+
 ## Marketplace
 
 Quem entra na mesma comunidade pode publicar e baixar modelos, sons, efeitos, código, skills, prompts, notas, servidores MCP e serviços.

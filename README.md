@@ -29,6 +29,9 @@ measured: triangle counts, quality findings, file hashes, a re-import check of e
 | ![The agents at work in their workshop](docs/images/workshop.jpg) | ![The start of the app](docs/images/start.jpg) |
 | **A team of agents.** One plans, one builds, one reviews. Watch them in the workshop. | **One message box.** Choose who answers, how they work and how hard they think. |
 
+**Into Roblox.** Maps, scripts, screens and models go into the game that is open in Roblox Studio through a free plugin, and uploads to your
+own account give you the ids ([how](docs/roblox.md)). Playable maps for five kinds of games come with parts that scripts can find by name.
+
 Apps that are built for a community also have a [marketplace](docs/market.md), where people share what they made, and a panel for
 moderators.
 

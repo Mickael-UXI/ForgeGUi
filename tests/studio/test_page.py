@@ -57,6 +57,16 @@ async def page(window: Window) -> AsyncIterator[Any]:
     assert problems == []
 
 
+async def at_rest(page: Any) -> None:
+    """Wait until nothing slides or grows any more. What glows for ever does not count."""
+    for _ in range(400):
+        if not await page.evaluate("""() => document.getAnimations().filter((a) =>
+              a.playState === "running" && a.effect.getComputedTiming().endTime !== Infinity).length"""):
+            return
+        await page.wait_for_timeout(25)
+    raise AssertionError("the page still moves after ten seconds")
+
+
 async def test_from_a_message_to_an_export(window: Window, vendor: Vendor, page: Any) -> None:
     expect = playwright.expect
     await page.get_by_role("button", name="Settings", exact=True).click()
@@ -219,8 +229,8 @@ async def test_a_sound_and_a_drawing_are_saved(window: Window, page: Any) -> Non
     await expect(page.get_by_text("Saved as “coin”")).to_be_visible()
 
     await page.get_by_role("button", name="Sprites and effects").click()
-    slides = "() => !document.querySelector('#area-pixels').getAnimations().length"
-    await page.wait_for_function(slides)  # the area comes in from its side of the rail
+    await page.locator(".easel canvas").first.wait_for()
+    await at_rest(page)  # the area comes in from its side of the rail
     easel = await page.locator(".easel canvas").first.bounding_box()
     step = easel["width"] / 16
     await page.mouse.move(easel["x"] + step * 2.5, easel["y"] + step * 3.5)
@@ -236,6 +246,25 @@ async def test_a_sound_and_a_drawing_are_saved(window: Window, page: Any) -> Non
     rows = files["Bar"]["drawing"]["frames"][0]
     assert rows[3][2:7] == rows[3][2] * 5
     assert sum(c != "." for row in rows for c in row) == 5
+
+
+async def test_a_new_file_goes_where_it_was_asked_for(
+    window: Window, page: Any, tmp_path: Path
+) -> None:
+    (tmp_path / "game" / "src").mkdir(parents=True)
+    await window.send("PUT", "/api/folders/code", path=str(tmp_path / "game"))
+    await page.locator("[data-area=code]").click()
+    await page.get_by_role("button", name="More for “src”").click()
+    await page.get_by_role("button", name="New file in here").click()
+    await page.keyboard.type("Main.luau")  # the folder is there already
+    await page.keyboard.press("Enter")
+    await page.locator("[role=treeitem]", has_text="Main.luau").wait_for()
+    assert (tmp_path / "game" / "src" / "Main.luau").is_file()
+    await page.get_by_role("button", name="New file", exact=True).click()
+    await page.keyboard.type("src\\server\\Pets.luau")  # as Windows writes it
+    await page.keyboard.press("Enter")
+    await page.locator("[role=treeitem]", has_text="Pets.luau").wait_for()
+    assert (tmp_path / "game" / "src" / "server" / "Pets.luau").is_file()
 
 
 async def test_notes_and_code_are_changed_on_the_disk(
@@ -309,6 +338,7 @@ async def test_the_3d_view_fills_its_place_on_sharp_screens(
     await other.goto(window.running.address.split("/?")[0])
     await other.get_by_role("button", name="3D studio").click()
     await playwright.expect(other.locator("#view")).to_be_visible()
+    await at_rest(other)
     place, view = [await other.locator(s).bounding_box() for s in ("#stage", "#view")]
     assert view == pytest.approx(place, abs=1)
     await sharp.close()

@@ -93,6 +93,7 @@ CONTENT_POLICY = (
 
 
 MOST_SHOWN_TEXT = 200_000
+MOST_TRIALS = 2  # sounds and pictures that are made at the same moment, to be tried out
 PLAYED = {
     ".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/mp4", ".webm": "video/webm",
     ".mkv": "video/webm", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".ogg": "audio/ogg",
@@ -771,12 +772,17 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     # sounds and pictures
 
+    trying = asyncio.Semaphore(MOST_TRIALS)
+
     @route("/api/media/try", "POST")
     async def try_out(request: Request) -> Response:
         wanted = (await read(request, TryBody)).root
-        data, type_, facts = await asyncio.to_thread(
-            _make, wanted.arguments, studio.app.media.picture
-        )
+        async with trying:  # each one keeps a processor busy, and people change their mind quickly
+            if await request.is_disconnected():
+                return Response(status_code=204)
+            data, type_, facts = await asyncio.to_thread(
+                _make, wanted.arguments, studio.app.media.picture
+            )
         headers = {"Cache-Control": "no-store", "X-Forge-Facts": json.dumps(facts)}
         return Response(data, media_type=type_, headers=headers)
 

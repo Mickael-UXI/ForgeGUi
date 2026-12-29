@@ -311,7 +311,8 @@ class App {
       toast(t("Achievement: {name}", { name: achievementName(event) }), { picture: won, action: h("button", { class: "button", onclick: () => this.go("journey") }, t("Open the journey")) });
       move(won, { transform: "rotateY(900deg) scale(.3)" }, { ms: 1100 });
       sparks(won, { many: 30, force: 1.2 });
-    } else if (event.kind === "folders") state.folders = event.folders;
+    } else if (event.kind === "trouble") toast(t(event.message), { hint: event.hint && t(event.hint), bad: true });
+    else if (event.kind === "folders") state.folders = event.folders;
     else if (event.kind === "run") {
       state.run = event.run;
       if (event.run) this.moved = false;

@@ -1,11 +1,10 @@
 // The screens of a game: ready ones to start from, every part changed by clicking on it, and what people would stumble over.
 
 import { banner } from "../banners.js";
-import { get, tool } from "../api.js";
+import { get, tool, tryOut } from "../api.js";
 import { fill, h, icon, slider, toast } from "../dom.js";
 import { language, number, plain, t } from "../i18n.js";
 import { Library, addressOf } from "../library.js";
-import { tryOut } from "./sound.js";
 
 const ROLES = [["primary", "Main button"], ["secondary", "Other buttons"], ["accent", "Selected"], ["panel", "Windows"], ["ink", "Text"], ["outline", "Outline"], ["good", "Good"], ["danger", "Danger"], ["page", "Behind it"]];
 const WORDED = ["text", "title", "button", "window", "slot", "bar", "badge", "field"];
@@ -190,11 +189,12 @@ export class Area {
     const turn = this.turnNumber = (this.turnNumber ?? 0) + 1;
     const slow = setTimeout(() => { this.waiting.hidden = false; }, 250);
     return this.app.attempt(async () => {
-      const { data, facts } = await tryOut(this.wanted).finally(() => {
+      const made = await tryOut(this, this.wanted).finally(() => {
         clearTimeout(slow);
         if (turn === this.turnNumber) this.waiting.hidden = true;
       });
-      if (turn !== this.turnNumber) return;
+      if (!made) return;
+      const { data, facts } = made;
       this.facts = facts;
       this.show_picture(URL.createObjectURL(new Blob([data], { type: "image/png" })));
       const typing = this.knobs.contains(document.activeElement) && document.activeElement.matches("input");

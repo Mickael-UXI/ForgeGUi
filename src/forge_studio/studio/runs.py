@@ -151,10 +151,9 @@ class Runs:
         message = Message(
             author="you", to=to, parts=parts, ask_first=mode == "ask" and not chat, small_talk=chat
         )
-        conversation.messages.append(message)
         if not conversation.title and not chat:
             conversation.title = title_from(text.strip() or files[0])
-        self._store.save(conversation)
+        self.say(conversation, message)
         self.publish(run, message)
         self._hub.publish("conversation", **conversation.head())
         if chat:
@@ -194,7 +193,7 @@ class Runs:
             order = f"{GO_ON.format(name=name_of(last.author), why=why)}\n\n{order}".strip()
         else:
             conversation.messages.pop()
-            self._store.save(conversation)
+            self.save(conversation)
             self._hub.publish("message_gone", conversation=conversation.id, message=last.id)
         self.go(run, self._chat(run) if run.small_talk else self.talk(run, order))
 
@@ -228,6 +227,17 @@ class Runs:
             self.current = None
             raise
         return run
+
+    def say(self, conversation: Conversation, message: Message) -> None:
+        """Add what the user said to a run that is about to go. When that cannot be saved, nothing
+        was said and nobody works; the page keeps the text."""
+        conversation.messages.append(message)
+        try:
+            self._store.save(conversation)
+        except BaseException:
+            conversation.messages.remove(message)
+            self.current = None
+            raise
 
     def go(self, run: Run, work: Coroutine[Any, Any, None]) -> None:
         self._hub.publish("run", run=self.status())
@@ -348,12 +358,12 @@ class Runs:
                     run.conversation.messages.append(last)
                 assert last.problem is not None
                 last.problem.hint = exc.hint
-                self._store.save(run.conversation)
+                self.save(run.conversation)
                 self.publish(run, last)
                 return last
             if last is not None and last.problem is not None:
                 last.problem.next = agent
-                self._store.save(run.conversation)
+                self.save(run.conversation)
                 self.publish(run, last)
                 self._chain.moved(last.author, agent)
                 gone = GO_ON.format(name=AGENT_NAMES[last.author], why=last.problem.message)
@@ -438,7 +448,7 @@ class Runs:
                 hint="Try again. The log has the details.", agent=agent,
             )  # fmt: skip
         finally:
-            self._store.save(run.conversation)
+            self.save(run.conversation)
             plan = agent in VENDORS and run.preferences.of(agent).via == "account"
             ended = message.problem is not None and message.problem.code == "USAGE_LIMIT"
             most = run.preferences.limits.day_tokens
@@ -490,7 +500,13 @@ class Runs:
         self._book.journey.count(what)
 
     def save(self, conversation: Conversation) -> None:
-        self._store.save(conversation)
+        """Keep what was done. A full disk must not take the answer away from the page, or stop
+        the agents: the user is told, and the next time everything is written."""
+        try:
+            self._store.save(conversation)
+        except StudioError as exc:
+            log.warning("%s %s", exc.message, exc.hint)
+            self._hub.publish("trouble", message=exc.message, hint=exc.hint)
 
     def tell_versions(self, conversation: Conversation) -> None:
         self._hub.publish("versions", conversation=conversation.id, chosen=conversation.chosen)
@@ -501,7 +517,7 @@ class Runs:
 
     def tell_goal(self, conversation: Conversation) -> None:
         """Save it too: a goal has to survive the end of the app."""
-        self._store.save(conversation)
+        self.save(conversation)
         goal = conversation.goal
         self._hub.publish(
             "goal", conversation=conversation.id, goal=goal.model_dump() if goal else None

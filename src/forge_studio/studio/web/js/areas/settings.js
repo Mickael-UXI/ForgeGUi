@@ -4,6 +4,7 @@ import { Accounts } from "../accounts.js";
 import { nameOf, tint } from "../agents.js";
 import { post } from "../api.js";
 import { banner } from "../banners.js";
+import { tokenBars } from "../charts.js";
 import { fill, h, icon, outside, toast } from "../dom.js";
 import { language, number, short, t } from "../i18n.js";
 import { count, deal, move } from "../motion.js";

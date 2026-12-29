@@ -1,6 +1,6 @@
 // A camera on the scene with its light: knobs, and a small picture of what it sees.
 
-import { Problem } from "./api.js";
+import { Problem, ask } from "./api.js";
 import { fill, h, icon, slider } from "./dom.js";
 import { plain, t } from "./i18n.js";
 
@@ -59,8 +59,7 @@ export class Camera {
     this.busy.hidden = false;
     try {
       const [width, height] = this.size();
-      const answer = await fetch("/api/media/view", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ width, height, samples: 4, ...this.set, ...this.more() }) });
-      if (!answer.ok) throw new Problem((await answer.json()).error);
+      const answer = await ask("POST", "/api/media/view", { width, height, samples: 4, ...this.set, ...this.more() });
       const address = URL.createObjectURL(await answer.blob());
       if (this.address) URL.revokeObjectURL(this.address);
       this.address = this.picture.src = address;

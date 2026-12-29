@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field, ValidationError
 
-from forge_studio.errors import ForgeError, NotFound
+from forge_studio.errors import ForgeError, NotFound, StudioError
 from forge_studio.gateway.files import read_private_json, write_private_json
 from forge_studio.ids import new_ulid
 from forge_studio.projects.store import now_iso
@@ -229,7 +229,14 @@ class ConversationStore:
 
     def save(self, conversation: Conversation) -> None:
         conversation.updated_at = now_iso()
-        write_private_json(self._path(conversation.id), conversation.model_dump(mode="json"))
+        try:
+            write_private_json(self._path(conversation.id), conversation.model_dump(mode="json"))
+        except OSError as exc:
+            raise StudioError(
+                "This conversation could not be saved.",
+                hint="Is the disk full, or does another program hold the file? "
+                f"The computer says: {exc.strerror or exc}",
+            ) from exc
 
     def rename(self, id_: str, title: str) -> Conversation:
         conversation = self.get(id_)

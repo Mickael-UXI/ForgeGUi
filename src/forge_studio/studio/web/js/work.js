@@ -1,6 +1,6 @@
 // What a long run shows: the board of Ultra Code, and the goal of the persistent mode.
 
-import { nameOf, tint } from "./agents.js";
+import { tint } from "./agents.js";
 import { call, post } from "./api.js";
 import { fill, h, icon } from "./dom.js";
 import { short, t } from "./i18n.js";

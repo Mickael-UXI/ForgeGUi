@@ -1,12 +1,11 @@
 // Thumbnails and icons: a template, the characters of the project, words to drag, and what is wrong at the size of a list.
 
 import { banner } from "../banners.js";
-import { get, post, tool } from "../api.js";
+import { get, post, tool, tryOut } from "../api.js";
 import { Camera, angle, drawPictures } from "../camera.js";
 import { dialog, fill, h, icon, slider, toast } from "../dom.js";
 import { number, plain, t } from "../i18n.js";
 import { Library, addressOf } from "../library.js";
-import { tryOut } from "./sound.js";
 
 const percent = (v) => `${Math.round(v * 100)}%`;
 const NO_WORDS = "icon";
@@ -280,11 +279,12 @@ export class Area {
     const turn = this.turnNumber = (this.turnNumber ?? 0) + 1;
     const slow = setTimeout(() => { this.waiting.hidden = false; }, 250);
     return this.app.attempt(async () => {
-      const { data, facts } = await tryOut(this.wanted).finally(() => {
+      const made = await tryOut(this, this.wanted).finally(() => {
         clearTimeout(slow);
         if (turn === this.turnNumber) this.waiting.hidden = true;
       });
-      if (turn !== this.turnNumber) return;
+      if (!made) return;
+      const { data, facts } = made;
       this.facts = facts;
       if (this.address) URL.revokeObjectURL(this.address);
       this.address = this.picture.src = URL.createObjectURL(new Blob([data], { type: "image/png" }));

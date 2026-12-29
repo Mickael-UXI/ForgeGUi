@@ -1,11 +1,10 @@
 // 2D: a pixel editor with frames, and effect sheets (explosions, fire, magic) that play in place.
 
 import { banner } from "../banners.js";
-import { tool } from "../api.js";
+import { tool, tryOut } from "../api.js";
 import { fill, h, icon, slider, toast } from "../dom.js";
 import { plain, t } from "../i18n.js";
 import { Library, addressOf } from "../library.js";
-import { tryOut } from "./sound.js";
 
 const EFFECTS = ["explosion", "fire", "smoke", "sparks", "magic", "heal", "slash", "portal", "lightning", "splash", "shockwave", "muzzle_flash"];
 const SIZES = [8, 16, 24, 32, 48, 64];
@@ -318,11 +317,12 @@ export class Area {
   make() {
     const turn = this.turnNumber = (this.turnNumber ?? 0) + 1;
     return this.app.attempt(async () => {
-      const { data, facts } = await tryOut({ kind: "vfx", arguments: Object.fromEntries(Object.entries(this.effect).filter(([, v]) => v !== undefined)) });
-      const sheet = await createImageBitmap(new Blob([data], { type: "image/png" }));
+      const made = await tryOut(this, { kind: "vfx", arguments: Object.fromEntries(Object.entries(this.effect).filter(([, v]) => v !== undefined)) });
+      if (!made) return;
+      const sheet = await createImageBitmap(new Blob([made.data], { type: "image/png" }));
       if (turn !== this.turnNumber) return;
       const first = !this.facts;
-      [this.sheet, this.facts] = [sheet, facts];
+      [this.sheet, this.facts] = [sheet, made.facts];
       if (first) this.drawSide();
     });
   }

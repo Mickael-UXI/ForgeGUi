@@ -202,7 +202,7 @@ class Versions:
                 self._runs.current = None
                 raise
         fix = Message(author="you", to=to, fix_of=now, reason=reason, parts=[TextPart(text=text)])
-        conversation.messages.append(fix)
+        self._runs.say(conversation, fix)
         conversation.chosen[root] = fix.id
         self._runs.save(conversation)
         self._runs.publish(run, fix)

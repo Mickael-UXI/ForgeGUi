@@ -556,7 +556,6 @@ export const PT = {
   "Purple": "Roxo",
   "Cyan": "Ciano",
   "Your colour": "Sua cor",
-  "Choose the colour": "Escolha a cor",
   "Light background": "Fundo claro",
   "Text keeps enough contrast in every theme, also with your own colour.": "O texto mantém contraste suficiente em todos os temas, também com a sua cor.",
   "Low": "Baixo",
@@ -3104,10 +3103,12 @@ export const PT = {
   "Replace the map of this name": "Trocar o mapa que tem este nome",
   "Variation": "Variação",
   "Game maps": "Mapas de jogos",
+  "This conversation could not be saved.": "Não consegui salvar esta conversa.",
 };
 
 // Messages of the server with something variable inside.
 export const PT_PATTERNS = [
+  [/^Is the disk full, or does another program hold the file\? The computer says: (.*)$/, "O disco está cheio, ou outro programa está segurando o arquivo? O computador diz: $1"],
   [/^'(.*)' cannot be sent to Roblox\.$/, "'$1' não pode ser enviado ao Roblox."],
   [/^'(.*)' may be at Roblox already: the answer to its upload got lost\.$/, "'$1' talvez já esteja no Roblox: a resposta do envio se perdeu."],
   [/^Roblox Studio says: (.*)$/, "O Roblox Studio diz: $1"],

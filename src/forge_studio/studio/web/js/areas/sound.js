@@ -1,7 +1,7 @@
 // Sounds and music: pads that play at once, sliders for every part of the sound, and the project's files.
 
 import { banner } from "../banners.js";
-import { Problem, get, tool } from "../api.js";
+import { Problem, get, tool, tryOut } from "../api.js";
 import { fill, h, icon, slider, toast } from "../dom.js";
 import { number, plain, t } from "../i18n.js";
 import { Library, addressOf, seconds } from "../library.js";
@@ -185,13 +185,16 @@ export class Area {
     if (play) this.context; // while it is still the user's click
     const slow = setTimeout(() => fill(this.player, h("span", { class: "spin" })), 250); // a tune takes a moment
     return this.app.attempt(async () => {
-      const { data, facts } = await tryOut(this.wanted).finally(() => {
+      const made = await tryOut(this, this.wanted).finally(() => {
         clearTimeout(slow);
         if (turn === this.turnNumber) fill(this.player, icon(this.source ? "stop" : "play"));
       });
-      if (turn !== this.turnNumber) return;
+      if (!made) return;
+      const { data, facts } = made;
       this.audio ??= new AudioContext();
-      this.sample = await this.audio.decodeAudioData(data);
+      const sample = await this.audio.decodeAudioData(data);
+      if (turn !== this.turnNumber) return;
+      this.sample = sample;
       this.facts = facts;
       this.recipe = facts.recipe ?? null;
       this.tempo = facts.tempo;
@@ -279,11 +282,4 @@ export class Area {
       toast(t("Saved as “{name}”", { name: made.data.file.name }));
     }
   }
-}
-
-/** Make a sound or an effect without keeping it. */
-export async function tryOut(wanted) {
-  const answer = await fetch("/api/media/try", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(wanted) });
-  if (!answer.ok) throw new Problem((await answer.json()).error);
-  return { data: await answer.arrayBuffer(), facts: JSON.parse(answer.headers.get("X-Forge-Facts")) };
 }

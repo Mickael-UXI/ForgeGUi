@@ -10,6 +10,7 @@ import json
 import os
 import re
 import socket
+import threading
 import time
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -19,6 +20,7 @@ import pytest
 from PIL import Image
 
 from forge_studio.errors import AccountError
+from forge_studio.studio import server
 from forge_studio.studio.accounts import reach
 from forge_studio.studio.accounts.reach import Set, Way
 from tests.protocol.test_transports import free_port
@@ -941,3 +943,50 @@ async def test_a_model_is_named_by_hand_where_a_server_has_no_list(
     await own.get_by_role("button", name="Use this model").click()
     await expect(own.locator("summary")).to_contain_text("big")
     assert window.studio.preferences.value.provider("own").model == "big"
+
+
+async def test_quick_changes_do_not_hold_up_the_app(
+    window: Window, page: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A browser keeps six connections to the app. A tune takes seconds, and each change of a knob
+    asks for another one: only the newest may count, or the whole app waits for all of them."""
+    expect = playwright.expect
+    going_on = threading.Event()
+    asked: list[Any] = []
+    make = server._make
+
+    def slowly(arguments: Any, picture: Any) -> Any:
+        asked.append(arguments)
+        going_on.wait(30)
+        return make(arguments, picture)
+
+    monkeypatch.setattr(server, "_make", slowly)
+    try:
+        await page.get_by_role("button", name="Sounds and music").click()
+        await page.locator("#area-sound [data-kind=music]").click()
+        for mood in ("heroic", "happy", "calm", "battle", "boss", "mystery", "horror", "sad"):
+            await page.locator(f"#area-sound [data-name={mood}]").click()
+        await page.get_by_role("button", name="Skills", exact=True).click()
+        await expect(page.locator("#area-skills .line").first).to_be_visible(timeout=5000)
+    finally:
+        going_on.set()
+    await page.get_by_role("button", name="Sounds and music").click()
+    await expect(page.locator("#area-sound .spin")).to_have_count(0, timeout=20_000)
+    assert asked[-1].mood == "sad"
+    assert len(asked) <= 3  # the others were called off before their turn
+
+
+async def test_every_page_of_the_settings_opens(window: Window, vendor: Vendor, page: Any) -> None:
+    expect = playwright.expect
+    vendor.brain = lambda _i, _r, _done: Say("Here I am.")
+    await window.prefer(chatgpt={"via": "key", "model": "gpt-9"})
+    await window.send("PUT", "/api/accounts/chatgpt/key", key="sk-good")
+    await window.talk("A box", "chatgpt")
+    await page.get_by_role("button", name="Settings", exact=True).click()
+    pages = page.locator("#area-settings nav button")
+    for number in range(await pages.count()):
+        await pages.nth(number).click()
+        title = (await pages.nth(number).inner_text()).strip()
+        await expect(page.locator("#area-settings h2").first).to_have_text(title)
+    await page.get_by_role("button", name="Limits and use").click()
+    await expect(page.locator("#area-settings .bars .bar")).to_have_count(1)

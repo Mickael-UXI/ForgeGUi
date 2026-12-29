@@ -5,6 +5,7 @@ import { call, get } from "../api.js";
 import { confirm, fill, h, icon, toast } from "../dom.js";
 import { plain, t } from "../i18n.js";
 import { markdown } from "../markdown.js";
+import { deal, move } from "../motion.js";
 import { CodeBox } from "../codebox.js";
 
 const START = `---
@@ -41,6 +42,7 @@ export class Area {
 
   async show() {
     await this.load();
+    deal(this.list.querySelectorAll(".line"), { each: 16 });
   }
 
   take(event) {
@@ -73,6 +75,8 @@ export class Area {
     const skill = this.all.find((s) => s.name === this.now);
     if (!skill) return fill(this.page);
     this.page.scrollTop = 0;
+    if (this.read && this.read !== skill.name) move(this.page, { opacity: 0, transform: "translateX(18px)" }, { ms: 220 }); // another recipe
+    this.read = skill.name;
     return fill(this.page,
       h("header", {}, h("div", {}, h("h2", {}, title(skill)), h("p", { class: "dim" }, skill.description)),
         h("div", { class: "row" }, h("button", { class: "button main", onclick: () => { this.app.go("home"); this.app.composer.insert(t("Use the skill {name}.", { name: skill.name })); } }, t("Use it now")),

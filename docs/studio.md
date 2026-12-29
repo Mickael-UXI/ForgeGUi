@@ -170,8 +170,8 @@ The window is served at `127.0.0.1` with a new key at every start, so other comp
 
 **Settings, Look and language** has the themes and these switches:
 
-- **Movement**: the characters, the small scenes beside the names and the glow while agents work. Your system's setting for
-  less movement is followed too.
+- **Movement**: the characters at work, the sparks, the glow, and how messages, tabs, areas and new 3D objects arrive. Your system's
+  setting for less movement is followed too.
 - **Names of the areas**: beside the pictures at the left, in windows at least 1360 pixels wide.
 - **Low-power mode**: nothing moves, no glow, and the 3D view has no shadows and fewer pixels. On a computer without a graphics
   card, turning a sphere went from 6 to 60 pictures a second.

@@ -4,7 +4,8 @@ import { nameOf, tint } from "./agents.js";
 import { call, post } from "./api.js";
 import { fill, h, icon } from "./dom.js";
 import { short, t } from "./i18n.js";
-import { portrait } from "./sprites.js";
+import { BLOW, move, sparks } from "./motion.js";
+import { portrait, smith } from "./sprites.js";
 
 const used = (m) => (m ? m.usage.input_tokens + m.usage.output_tokens : 0);
 const words = { waiting: "waits for its turn", working: "working", done: "finished", failed: "did not work", skipped: "left out", stopped: "stopped" };
@@ -33,7 +34,7 @@ export function TeamBoard(app, lead, turns, live, show) {
   const add = (state, agent, role, title, message) => {
     const now = state === "working" ? doing(message) : message?.problem ? t(message.problem.message) : message?.verdict === "changes" ? t("Asks for changes") : message?.verdict === "approved" ? t("Approved") : t(words[state]);
     rows.push(h("li", { class: `${state} ${tint(agent)}` }, h("button", { disabled: !message, onclick: () => show(message.id) },
-      mark(state), portrait(agent), h("span", { class: "what" }, h("b", {}, title), h("small", {}, now)),
+      mark(state), state === "working" ? smith(agent, () => (message?.parts.at(-1)?.state === "running" ? "hammer" : "think")) : portrait(agent), h("span", { class: "what" }, h("b", {}, title), h("small", {}, now)),
       h("span", { class: "job" }, names[role]), h("span", { class: "size" }, message ? t("{n} tokens", { n: short(used(message)) }) : ""))));
   };
   const own = new Set(lead.tasks.map((task) => task.message));
@@ -68,10 +69,27 @@ export class GoalCard {
 
   take(id, goal) {
     const opened = this.goal?.status !== goal?.status || this.id !== id;
+    const news = this.id === id && this.goal && goal ? { met: this.goal.criteria.map((c) => c.met), over: this.over } : null;
     this.id = id;
     this.goal = goal;
     this.editing = opened ? goal?.status === "draft" : this.editing;
     this.draw();
+    if (news && !this.editing) this.cheer(news);
+  }
+
+  get over() {
+    return ["met", "approved"].includes(this.goal?.status);
+  }
+
+  /** Every point that became true is struck into its place, and the goal itself throws many sparks. */
+  cheer({ met, over }) {
+    [...this.el.querySelectorAll(".criteria li")].forEach((line, i) => {
+      if (!this.goal.criteria[i]?.met || met[i]) return;
+      const stamp = line.querySelector("i");
+      move(stamp, { transform: "scale(2.6) rotate(45deg)", opacity: 0 }, { ms: 360, ease: BLOW, wait: i * 90 });
+      setTimeout(() => sparks(stamp, { many: 8, force: 0.5 }), 200 + i * 90);
+    });
+    if (this.over && !over) sparks(this.el.querySelector("h3"), { many: 46, force: 1.7 });
   }
 
   send(path, body, method = "POST") {
@@ -86,7 +104,7 @@ export class GoalCard {
     if (this.editing) return void this.form();
     const titles = { working: t("Working until all of this is true"), paused: t("Paused"), question: t("A question for you"), limit: t("The limit was reached"), stuck: t("No progress"), met: t("Goal reached"), approved: t("You approved it") };
     const met = goal.criteria.filter((c) => c.met).length;
-    const over = ["met", "approved"].includes(goal.status);
+    const { over } = this;
     const last = goal.rounds.at(-1);
     fill(this.el, h("header", {}, h("h3", {}, titles[goal.status]), h("span", { class: "size" }, t("{n} of {all}", { n: met, all: goal.criteria.length }))),
       goal.reason && h("p", {}, t(goal.reason)),

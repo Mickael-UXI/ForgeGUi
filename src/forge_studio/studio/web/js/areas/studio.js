@@ -5,6 +5,7 @@ import { blenderHelp } from "../blender.js";
 import { confirm, fill, h, icon, toast } from "../dom.js";
 import { formFor } from "../fields.js";
 import { language, known, number, plain, t } from "../i18n.js";
+import { deal } from "../motion.js";
 import { exportMenu, measure, projectMenu } from "../project.js";
 import { StageView, WAYS } from "../stage.js";
 import { Keys } from "./keys.js";
@@ -167,12 +168,15 @@ export class Area {
     this.making = null;
     for (const button of this.side.parentElement.querySelectorAll("[data-part]")) button.setAttribute("aria-current", String(button.dataset.part === part));
     this.drawSide();
+    deal(this.side.querySelectorAll(".world, .chip"), { each: 22 });
   }
 
   drawSide() {
     const scroll = this.side.scrollTop;
+    const listed = new Set([...this.side.querySelectorAll(".objects button")].map((el) => el.title));
     fill(this.side, ...[this[`draw_${this.part}`]()].flat(2).filter(Boolean));
     this.side.scrollTop = scroll;
+    if (listed.size) deal([...this.side.querySelectorAll(".objects button")].filter((el) => !listed.has(el.title))); // what an agent has just made
   }
 
   draw_scene() {

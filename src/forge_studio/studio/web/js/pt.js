@@ -2367,7 +2367,7 @@ export const PT = {
   "Skip": "Pular",
   "Next": "Próximo",
   "Start creating": "Começar a criar",
-  "The characters, the scenes beside the names, and the glow while the agents work.": "Os personagens, as cenas ao lado dos nomes e o brilho enquanto os agentes trabalham.",
+  "The figures at work, the sparks, the glow, and how everything new arrives.": "Os bonequinhos trabalhando, as faíscas, o brilho e o jeito como tudo que é novo chega.",
   "Names of the areas": "Nomes das áreas",
   "Beside their pictures at the left, when the window is wide enough.": "Ao lado dos ícones, à esquerda, quando a janela tem largura para isso.",
   "For slow computers: no glow, no shadows in 3D, fewer pixels, and nothing moves.": "Para computadores lentos: sem brilho, sem sombras no 3D, menos pixels e nada se mexe.",

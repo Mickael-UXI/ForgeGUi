@@ -1,6 +1,7 @@
 // Small helpers to build the page. Text always becomes a text node, never HTML.
 
 import { t } from "./i18n.js";
+import { BLOW, leave, move, slide } from "./motion.js";
 
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -39,16 +40,25 @@ const READING_MS = 25000; // of a problem with advice, which can be long
 /** A link that opens in the system's browser. */
 export const outside = (href, text, cls) => h("a", { href, class: cls, target: "_blank", rel: "noreferrer noopener" }, text);
 
-export function toast(text, { hint, bad = false, action } = {}) {
-  const box = h("div", { class: bad ? "toast bad-toast" : "toast" },
-    h("div", {}, h("p", {}, text), hint && h("p", {}, hint)), action, h("button", { class: "quiet small-square", "aria-label": t("Close"), onclick: () => close() }, icon("close")));
+/** `picture`: an element that stands before the words. */
+export function toast(text, { hint, bad = false, action, picture } = {}) {
+  const box = h("div", { class: bad ? "toast bad-toast" : "toast" }, picture,
+    h("div", { class: "says" }, h("p", {}, text), hint && h("p", {}, hint)), action, h("button", { class: "quiet small-square", "aria-label": t("Close"), onclick: () => close() }, icon("close")));
   const all = byId("toasts");
   all.append(box);
   if (all.matches(":popover-open")) all.hidePopover();
   all.showPopover(); // again each time, so that it is above a dialog that opened since
+  move(box, { opacity: 0, transform: "translateX(48px)" }, { ms: 340, ease: BLOW });
+  let gone = false;
   const close = () => {
-    box.remove();
-    if (!all.childElementCount && all.matches(":popover-open")) all.hidePopover();
+    if (gone) return;
+    gone = true;
+    leave(box, { opacity: 0, transform: "translateX(48px)" }, () => {
+      const were = [...all.children].map((el) => [el, el.getBoundingClientRect()]);
+      box.remove();
+      for (const [el, was] of were) if (el !== box) slide(el, was); // the others move up
+      if (!all.childElementCount && all.matches(":popover-open")) all.hidePopover();
+    });
   };
   setTimeout(close, bad && hint ? READING_MS : bad || action ? 9000 : 4000);
   return close;
@@ -102,6 +112,7 @@ export function toggleMenu(button, items, { right = false, up = false, wide = fa
   button.after(menu);
   menu.showPopover(); // above everything, also above what would cut it off
   placeMenu({ menu, button, right, up });
+  move(menu, { opacity: 0, transform: "scale(.92)" }, { ms: 150 }); // out of its button
   button.setAttribute("aria-expanded", "true");
   openMenu = { menu, button, right, up };
   menu.addEventListener("click", (event) => {
@@ -176,5 +187,6 @@ export function dialog(title, content, { size = "", close = "Close", onclose } =
   box.addEventListener("click", (event) => { if (event.target === box) box.close(); });
   document.body.append(box);
   box.showModal();
+  move(box, { opacity: 0, transform: "translateY(22px) scale(.96)" }, { ms: 260 });
   return box;
 }

@@ -7,7 +7,8 @@ import { Composer } from "./composer.js";
 import { lastTime, profileChip, showGate } from "./cloud.js";
 import { byId, closeMenu, fill, h, icon, outside, toast } from "./dom.js";
 import { setLanguage, t } from "./i18n.js";
-import { achievementName } from "./medals.js";
+import { achievementName, medal } from "./medals.js";
+import { BLOW, move, slide, sparks, spread } from "./motion.js";
 import { Pulse } from "./pulse.js";
 import { showReport } from "./report.js";
 import { still } from "./sprites.js";
@@ -98,7 +99,10 @@ class App {
     const root = document.documentElement;
     root.dataset.motion = motion && !lean ? "on" : "off";
     root.toggleAttribute("data-lean", lean);
-    wear(look);
+    const worn = `${look.theme} ${look.light}`;
+    if (this.worn && this.worn !== worn) spread(() => wear(look));
+    else wear(look);
+    this.worn = worn;
     root.classList.toggle("dots", dots);
   }
 
@@ -162,6 +166,7 @@ class App {
     const top = here?.parentElement.offsetTop;
     if (was.top !== undefined && top !== undefined && was.top !== top && was.wide === rail.offsetWidth) {
       here.animate([{ transform: `translateY(${was.top - top}px)` }, { transform: "none" }], { duration: 260, easing: "cubic-bezier(.3, 1.25, .5, 1)" });
+      move(here.parentElement.querySelector(".icon"), { transform: "rotate(-18deg) scale(.7)" }, { ms: 380, ease: BLOW });
     }
     const grown = rail.offsetWidth - was.wide;
     if (!was.wide || !grown) return;
@@ -176,6 +181,8 @@ class App {
 
   async go(name, part) {
     this.closeDrawer();
+    const way = Math.sign(this.rank(name) - this.rank(this.area));
+    const talk = this.area !== name && !byId("talk").hidden && byId("talk").getBoundingClientRect();
     if (this.area !== name) {
       this.areas[this.area]?.hide?.();
       this.area = name;
@@ -183,7 +190,11 @@ class App {
       this.drawRail();
       this.tabs.draw();
     }
-    if (name === "home") return byId("write")?.focus();
+    if (name === "home") {
+      if (way) this.arrive(byId("talk"), way);
+      return byId("write")?.focus();
+    }
+    if (talk && !byId("talk").hidden) slide(byId("talk"), { left: talk.left, top: byId("talk").getBoundingClientRect().top });
     if (!this.areas[name]) {
       const root = h("section", { id: `area-${name}` });
       byId("area").append(root);
@@ -192,7 +203,17 @@ class App {
     }
     if (this.area !== name) return undefined; // another click was faster
     for (const section of byId("area").children) section.hidden = section.id !== `area-${name}`;
+    if (way) this.arrive(byId(`area-${name}`), way);
     return this.areas[name].show?.(part);
+  }
+
+  rank(name) {
+    return Object.keys(AREAS).indexOf(name); // the conversation stands above all: -1
+  }
+
+  /** An area comes from the side of the rail on which it lies: from below, or from above. */
+  arrive(el, way) {
+    move(el, { opacity: 0, transform: `translateY(${way * 28}px)` }, { ms: 260 });
   }
 
   /** Places: the area alone, the conversation alone, or both side by side. */
@@ -286,7 +307,10 @@ class App {
     else if (event.kind === "roblox") state.roblox = event.roblox;
     else if (event.kind === "blender_setup") state.blender_setup = event.setup;
     else if (event.kind === "achievement") {
-      toast(t("Achievement: {name}", { name: achievementName(event) }), { action: h("button", { class: "button", onclick: () => this.go("journey") }, t("Open the journey")) });
+      const won = medal({ ...event, reached: true }, 3);
+      toast(t("Achievement: {name}", { name: achievementName(event) }), { picture: won, action: h("button", { class: "button", onclick: () => this.go("journey") }, t("Open the journey")) });
+      move(won, { transform: "rotateY(900deg) scale(.3)" }, { ms: 1100 });
+      sparks(won, { many: 30, force: 1.2 });
     } else if (event.kind === "folders") state.folders = event.folders;
     else if (event.kind === "run") {
       state.run = event.run;

@@ -10,6 +10,9 @@ import { TransformControls } from "../vendor/three/TransformControls.js";
 import { still } from "./sprites.js";
 import { ink } from "./themes.js";
 
+const [GROWS_MS, GOES_MS] = [420, 380]; // a new object, and one that has another place
+const BUILDS_MS = 520; // until the last one of many new objects begins
+
 const CLAY = { color: 0xd8d6d0, roughness: 0.72, metalness: 0 };
 
 // The dots of the app go on as the floor, in a pool of light that also shows the shadows.
@@ -37,6 +40,7 @@ export class StageView {
     this.selected = null;
     this.wire = false;
     this.version = 0;
+    this.travels = []; // objects on the way from what they were to what they are
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.toneMapping = THREE.NeutralToneMapping;
@@ -84,7 +88,7 @@ export class StageView {
     this.handles = new TransformControls(this.camera, canvas);
     this.handles.setSize(0.8);
     this.handles.addEventListener("change", () => this.draw());
-    this.handles.addEventListener("dragging-changed", ({ value }) => { this.controls.enabled = !value; this.dragged = true; });
+    this.handles.addEventListener("dragging-changed", ({ value }) => { this.travel(Infinity); this.controls.enabled = !value; this.dragged = true; });
     this.handles.addEventListener("mouseUp", () => this.letGo());
     this.scene.add(this.handles.getHelper());
     this.clock = null; // {action, clip, playing}
@@ -126,9 +130,10 @@ export class StageView {
       if (this.flight) this.fly(now);
       const moving = this.controls.update();
       const playing = this.advance(now);
+      const travelling = this.travel(now);
       this.renderer.render(this.scene, this.camera);
       this.on.move();
-      if (moving || playing || this.flight || this.controls.autoRotate) this.draw();
+      if (moving || playing || travelling || this.flight || this.controls.autoRotate) this.draw();
     });
   }
 
@@ -147,9 +152,7 @@ export class StageView {
   // --- the model ---
 
   async show({ version, has_model: hasModel, objects, project, rigs, clips, bounds, from = "/api/stage.glb" }) {
-    this.names = new Set([...objects.map((o) => o.name), ...rigs.flatMap((r) => r.meshes)]);
-    this.rigs = rigs;
-    this.clips = clips;
+    const names = new Set([...objects.map((o) => o.name), ...rigs.flatMap((r) => r.meshes)]);
     const turn = ++this.version;
     let model = null;
     let moves = [];
@@ -163,6 +166,9 @@ export class StageView {
     this.handles.detach();
     this.halt();
     this.moves = moves;
+    const were = this.stood ? this.places() : null;
+    this.stood = true;
+    Object.assign(this, { names, rigs, clips });
     if (this.model) {
       this.mixer.uncacheRoot(this.model);
       this.scene.remove(this.model);
@@ -189,9 +195,59 @@ export class StageView {
       const grew = before && size(this.bounds) / size(before);
       if (other || !before || grew > 1.4 || grew < 0.5) this.frame();
     }
-    this.select(this.selected && this.names.has(this.selected) ? this.selected : null);
+    const chosen = this.selected && this.names.has(this.selected) ? this.selected : null;
+    this.select(chosen);
+    this.travels = [];
+    if (were && model && !still() && !document.hidden) this.setOut(were);
     this.draw();
     return undefined;
+  }
+
+  // --- what an agent changed can be seen: new things grow, moved ones go to their new place ---
+
+  /** Where everything stands at this moment, in the way it is shown. */
+  places() {
+    const all = new Map();
+    this.model?.traverse((part) => {
+      const name = nameOf(part);
+      if (this.names.has(name) && !all.has(name)) all.set(name, { place: part.position.clone(), turn: part.quaternion.clone(), scale: part.scale.clone() });
+    });
+    return all;
+  }
+
+  setOut(were) {
+    const now = performance.now();
+    const parts = new Map();
+    this.model.traverse((part) => { if (this.names.has(nameOf(part)) && !part.isBone && !parts.has(nameOf(part))) parts.set(nameOf(part), part); });
+    const fresh = new Set([...parts].filter(([name]) => !were.has(name)).map(([, part]) => part));
+    const inside = (part) => { for (let up = part.parent; up; up = up.parent) if (fresh.has(up)) return true; return false; };
+    let number = 0;
+    for (const [name, part] of parts) {
+      const to = { place: part.position.clone(), turn: part.quaternion.clone(), scale: part.scale.clone() };
+      const was = were.get(name);
+      if (was) {
+        const same = was.place.distanceTo(to.place) < 1e-4 && was.scale.distanceTo(to.scale) < 1e-4 && was.turn.angleTo(to.turn) < 1e-3;
+        if (!same) this.travels.push({ part, from: was, to, start: now, ms: GOES_MS, eased: (t) => 1 - (1 - t) ** 3 });
+      } else if (!inside(part)) { // its parts come with it
+        const wait = Math.min(number++ * 40, (number / fresh.size) * BUILDS_MS);
+        this.travels.push({ part, from: { ...to, scale: to.scale.clone().multiplyScalar(0.01) }, to, start: now + wait, ms: GROWS_MS, eased: (t) => 1 + 2.5 * (t - 1) ** 3 + 1.5 * (t - 1) ** 2 });
+      }
+    }
+    this.travel(now);
+  }
+
+  /** One step of the way. Infinity: all are where they belong. */
+  travel(now) {
+    if (!this.travels.length) return false;
+    this.travels = this.travels.filter(({ part, from, to, start, ms, eased }) => {
+      const t = Math.min(Math.max((now - start) / ms, 0), 1);
+      const e = eased(t);
+      part.position.lerpVectors(from.place, to.place, t === 1 ? 1 : e);
+      part.quaternion.slerpQuaternions(from.turn, to.turn, t === 1 ? 1 : Math.min(e, 1));
+      part.scale.lerpVectors(from.scale, to.scale, t === 1 ? 1 : e);
+      return t < 1;
+    });
+    return this.travels.length > 0;
   }
 
   /** Lines and dots in the colours of the theme. */
@@ -262,6 +318,7 @@ export class StageView {
   // --- the camera ---
 
   frame(name = null, direction = null) {
+    if (name) this.travel(Infinity);
     const part = name && this.find(name);
     const box = part ? new THREE.Box3().setFromObject(part) : this.bounds;
     if (!box || box.isEmpty()) return;
@@ -402,6 +459,7 @@ export class StageView {
 
   use(clip) {
     this.halt();
+    this.travel(Infinity);
     if (!clip || !this.model) return 0;
     const action = this.mixer.clipAction(clip);
     action.setLoop(THREE.LoopRepeat).play();

@@ -5,6 +5,7 @@ import { post } from "../api.js";
 import { fill, h, icon } from "../dom.js";
 import { moment } from "../goods.js";
 import { closed, language, short, t } from "../i18n.js";
+import { BLOW, slide } from "../motion.js";
 import { portrait } from "../sprites.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -70,6 +71,7 @@ export class Area {
         : !now ? t("All of them have run out. The first one is back at {when}.", { when: clock(back) })
           : next ? t("{a} answers now. When it runs out, {b} goes on.", { a: nameOf(now), b: nameOf(next.agent) })
             : t("{a} answers now. Nobody else could go on: connect another service, or switch one on.", { a: nameOf(now) });
+    const were = this.standing();
     fill(this.page,
       h("header", {}, h("div", {}, h("h1", {}, "ForgeInfinity"), h("p", {}, t("When one service runs out in the middle of the work, the next one goes on. It knows what was said and built."))),
         now && h("button", { class: "button main", onclick: () => { this.app.go("home"); this.app.composer.choose("infinity"); } }, t("Talk here"))),
@@ -86,8 +88,15 @@ export class Area {
       const all = [...this.page.querySelectorAll(`[data-link="${CSS.escape(agent)}"] [data-go]`)].filter((b) => !b.disabled);
       (all.find((b) => b.dataset.go === held.dataset.go) ?? all.at(-1))?.focus();
     }
+    if (were.size) for (const [who, [el]] of this.standing()) slide(el, were.get(who)?.[1], { ms: 320, ease: BLOW }); // to their new places
     clearTimeout(this.timer); // when somebody has rested enough, nobody sends news of it
     if (Number.isFinite(back)) this.timer = setTimeout(() => this.draw(), Math.min(Math.max(back * 1000 - Date.now() + 500, 500), 3.6e6));
+  }
+
+  /** The services on the loop and in the list, and where they are now. */
+  standing() {
+    const all = this.shown ? this.page.querySelectorAll("[data-link], [data-bead]") : [];
+    return new Map([...all].map((el) => [el.dataset.link ? `row ${el.dataset.link}` : `bead ${el.dataset.bead}`, [el, el.getBoundingClientRect()]]));
   }
 
   // --- the loop ---
@@ -116,7 +125,7 @@ export class Area {
     }
     const beads = sitting.map((link, i) => {
       const [x, y] = at(angles[i]);
-      const bead = h("li", { class: link.agent === now ? "now" : resting(link) ? "cold" : "" }, portrait(link.agent, 3), h("b", {}, nameOf(link.agent)),
+      const bead = h("li", { "data-bead": link.agent, class: link.agent === now ? "now" : resting(link) ? "cold" : "" }, portrait(link.agent, 3), h("b", {}, nameOf(link.agent)),
         resting(link) && h("small", {}, t("back at {when}", { when: clock(link.until) })));
       bead.style.left = `${(x / WIDE) * 100}%`;
       bead.style.top = `${(y / HIGH) * 100}%`;

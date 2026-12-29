@@ -7,6 +7,7 @@ import { byId, fill, h, icon, menuIn, toggleMenu } from "./dom.js";
 import { t } from "./i18n.js";
 import { Files } from "./files.js";
 import { Meter, brainPicture, levelName } from "./meter.js";
+import { BLOW, move, sparks } from "./motion.js";
 import { ember, still } from "./sprites.js";
 
 const MODES = {
@@ -305,6 +306,9 @@ export class Composer {
     const text = this.text.trim();
     if (!(text || this.files.list.length) || app.state.run || this.sending) return;
     this.sending = true;
+    const go = this.root.querySelector(".go");
+    move(go, { transform: "scale(.72)" }, { ms: 300, ease: BLOW });
+    sparks(go, { many: 16 });
     app.attempt(async () => {
       const id = app.chat.id ?? (await post("/api/conversations")).id;
       if (!app.chat.id) await app.open(id);

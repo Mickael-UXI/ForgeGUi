@@ -6,6 +6,7 @@ import { post } from "../api.js";
 import { banner } from "../banners.js";
 import { fill, h, icon, outside, toast } from "../dom.js";
 import { language, number, short, t } from "../i18n.js";
+import { count, deal, move } from "../motion.js";
 import { showReport } from "../report.js";
 import { palette } from "../themes.js";
 
@@ -39,11 +40,16 @@ export class Area {
   }
 
   show(part) {
-    if (part && part !== this.part) {
+    const order = Object.keys(this.parts);
+    const way = part ? Math.sign(order.indexOf(part) - order.indexOf(this.part)) : 0;
+    if (way) {
       this.part = part;
       this.page.scrollTop = 0;
     }
     this.draw();
+    if (way) move(this.page, { opacity: 0, transform: `translateY(${way * 22}px)` }, { ms: 220 });
+    for (const meter of this.page.querySelectorAll("meter")) count(meter.value, (n) => { meter.value = n; });
+    deal(this.page.querySelectorAll(".themes label"), { each: 45 });
   }
 
   take(event) {
@@ -149,7 +155,7 @@ export class Area {
         h("label", { class: "switch" }, h("input", { type: "checkbox", id: "theme-light", checked: look.light, onchange: (e) => change({ light: e.target.checked }) }), h("span", {}, t("Light background")))),
       h("p", { class: "dim" }, t("Text keeps enough contrast in every theme, also with your own colour.")),
       flip("dots", t("Dots on the background"), t("The grid that goes on as the floor of the 3D studio.")),
-      flip("motion", t("Movement"), t("The characters, the scenes beside the names, and the glow while the agents work.")),
+      flip("motion", t("Movement"), t("The figures at work, the sparks, the glow, and how everything new arrives.")),
       flip("names", t("Names of the areas"), t("Beside their pictures at the left, when the window is wide enough.")),
       flip("lean", t("Low-power mode"), t("For slow computers: no glow, no shadows in 3D, fewer pixels, and nothing moves.")),
       h("label", { class: "field narrow" }, h("span", {}, t("Language")), h("select", { id: "language", onchange: async (e) => {

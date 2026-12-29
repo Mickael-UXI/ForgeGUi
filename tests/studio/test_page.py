@@ -216,6 +216,8 @@ async def test_a_sound_and_a_drawing_are_saved(window: Window, page: Any) -> Non
     await expect(page.get_by_text("Saved as “coin”")).to_be_visible()
 
     await page.get_by_role("button", name="Sprites and effects").click()
+    slides = "() => !document.querySelector('#area-pixels').getAnimations().length"
+    await page.wait_for_function(slides)  # the area comes in from its side of the rail
     easel = await page.locator(".easel canvas").first.bounding_box()
     step = easel["width"] / 16
     await page.mouse.move(easel["x"] + step * 2.5, easel["y"] + step * 3.5)

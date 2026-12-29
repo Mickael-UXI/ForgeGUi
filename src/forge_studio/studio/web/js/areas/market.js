@@ -7,6 +7,7 @@ import { sizeOf } from "../files.js";
 import { day, fileAt, hangtag, isFilm, isSound, kinds, moment, portrait, sight, states } from "../goods.js";
 import { short, t } from "../i18n.js";
 import { markdown } from "../markdown.js";
+import { deal } from "../motion.js";
 import { Offer } from "../offer.js";
 
 const SEARCH_MS = 300;
@@ -129,13 +130,15 @@ export class Area {
           : which === "mine" ? t("Your drafts and what you published stay here.") : t("Nobody has offered anything yet. You can be the first.");
       return fill(this.shelf, h("div", { class: "nothing" }, h("p", {}, text)));
     }
-    return fill(this.shelf, h("ul", { class: "wares" }, this.items.map((item) => this.thing(item))),
+    const known = new Set([...this.shelf.querySelectorAll(".thing")].map((el) => el.dataset.id));
+    fill(this.shelf, h("ul", { class: "wares" }, this.items.map((item) => this.thing(item))),
       more && h("button", { class: "button further", onclick: (e) => { e.target.disabled = true; this.browse(this.items.length); } }, t("Show more")));
+    return deal([...this.shelf.querySelectorAll(".thing")].filter((el) => !known.has(el.dataset.id)), { each: 45 });
   }
 
   thing(item) {
     const heard = item.kind === "audio" && item.files.find(isSound);
-    return h("li", { class: "thing" },
+    return h("li", { class: "thing", "data-id": item.id },
       h("button", { class: "thing-open", onclick: () => this.open(item.id) }, sight(item), h("b", {}, item.title),
         this.look.which === "mine" ? h("small", { class: `state-${item.status}` }, states()[item.status])
           : h("small", {}, item.by.name)),

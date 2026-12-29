@@ -12,6 +12,11 @@ while the version is 0.x the tool contract may still change (breaking changes ar
   the agents of the app never saw the tools for maps, creatures, animation and sound. What a model reads again counts a tenth.
 - The Windows files bring the licence texts of the libraries that they are made of.
 
+- **The app moves.** A hammer falls on the anvil when it opens, your message leaves the box, the agents hammer, think and hop beside
+  their answers, new words glow and cool down, tabs and areas slide to their place, medals turn, and what an agent makes or moves in the
+  3D view grows or goes there before your eyes. Turn it off with Movement in the settings; nothing moves in Low-power mode, or when your
+  system asks for less movement.
+
 ### Fixed
 - A greeting such as "oi" started questions, criteria or a plan. It gets one short answer now, and "Ask first" counts for one wish instead of
   staying on.

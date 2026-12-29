@@ -66,6 +66,43 @@ export function ember(ctx, x, y, agent, { mood = "idle", step = 0, flame = 0, to
   if (tool === "glass") { put(14, 9, "#d6dbe4", 3, 1); put(13, 10, "#d6dbe4", 1, 3); put(17, 10, "#d6dbe4", 1, 3); put(14, 13, "#d6dbe4", 3, 1); put(14, 10, "#86b0e655", 3, 3); put(13, 14, "#7a5a3c", 1, 2); }
 }
 
+// Who works stands at the anvil: a figure in 22 x 20, so that its hammer has room.
+const SMITH = [22, 20];
+const BEAT_MS = 180;
+const smiths = new Map(); // canvas -> what it does: () => "hammer", "think" or "ask"
+let beat = 0;
+
+function work(canvas, agent, doing) {
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const n = still() ? 0 : beat;
+  const down = doing === "hammer" && n % 4 === 3;
+  const y = 3 - (doing === "ask" && n % 6 < 2 ? 1 : 0); // it hops, because it waits for the user
+  ember(ctx, 0, y, agent, { flame: n, mood: n % 19 === 4 ? "blink" : "idle", tool: doing === "hammer" ? (down ? "down" : "up") : doing === "think" ? "pencil" : null });
+  if (down) for (const [x, at] of [[15, 12], [21, 9], [20, 15]]) { ctx.fillStyle = x > 20 ? "#ffe3a0" : "#f0953f"; ctx.fillRect(x, at - (n % 3), 1, 1); }
+}
+
+setInterval(() => {
+  if (!smiths.size || document.hidden || still()) return;
+  beat++;
+  for (const [canvas, { agent, doing }] of smiths) {
+    if (canvas.isConnected) work(canvas, agent, doing());
+    else smiths.delete(canvas);
+  }
+}, BEAT_MS);
+
+/** A picture of an agent at work. `doing()` says at what: "hammer", "think" or "ask" (it waits). */
+export function smith(agent, doing, scale = 2) {
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = SMITH.map((n) => n * scale);
+  canvas.className = "smith";
+  canvas.setAttribute("aria-hidden", "true");
+  canvas.getContext("2d").scale(scale, scale);
+  smiths.set(canvas, { agent, doing });
+  work(canvas, agent, doing());
+  return canvas;
+}
+
 /** A still picture of an agent, for lists. */
 export function portrait(agent, scale = 2) {
   const canvas = document.createElement("canvas");

@@ -5,6 +5,7 @@ import { dayAfter, sayDay, tokenBars } from "../charts.js";
 import { fill, h } from "../dom.js";
 import { number, short, t } from "../i18n.js";
 import { achievementName, medal } from "../medals.js";
+import { BLOW, count, deal, move } from "../motion.js";
 import { still } from "../sprites.js";
 
 const TILE = 8;
@@ -113,6 +114,18 @@ export class Area {
   async show() {
     this.fire.run();
     await this.load();
+    if (this.found) this.unfold();
+  }
+
+  /** The numbers run up, the calendar lights up week by week, the bars grow and the medals turn. */
+  unfold() {
+    const streak = this.streak.querySelector("b");
+    count(this.found.streak, (n) => { streak.textContent = number(Math.round(n)); });
+    for (const meter of this.goals.querySelectorAll("meter")) count(meter.value, (n) => { meter.value = n; });
+    this.grid.querySelectorAll(".day:not(.after)").forEach((day, i) => move(day, { opacity: 0, transform: "scale(.2)" }, { ms: 260, ease: BLOW, wait: Math.floor(i / 7) * 11 + (i % 7) * 14 }));
+    this.use.querySelectorAll(".bar").forEach((bar, i) => move(bar, { transform: "scaleY(0)" }, { ms: 420, wait: 120 + i * 24 }));
+    deal(this.medals.querySelectorAll("li"));
+    this.medals.querySelectorAll("li.got canvas").forEach((one, i) => move(one, { transform: "rotateY(540deg)" }, { ms: 900, wait: 160 + i * 70 }));
   }
 
   hide() {

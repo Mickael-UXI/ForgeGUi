@@ -24,7 +24,7 @@ while the version is 0.x the tool contract may still change (breaking changes ar
   done and none can be left out) and arenas (two castles, three lanes with cover and zones to capture, the same for both teams, a crowd that
   watches, and a lobby behind glass). Eight themes, each with its own ground, plants, gates and landmark. Every way is wide enough and leads
   somewhere, no place is bare, and parts carry names, tags and attributes for scripts. It comes as a scene, as a model and as a place that
-  Roblox Studio opens, and the Roblox page puts it into the game that is open.
+  Roblox Studio opens, and the Roblox page puts it into the game that is open. The 3D studio offers them by hand too, under Create.
 - Creatures and characters can be turned when they are made (`rotation_deg`), so that they look at the way in front of them.
 - **ForgeInfinity.** An area where the services that you connected take turns: when one reaches its limit or does not answer, the next one
   goes on with the same work, and the conversation shows who took over. You choose the order. It uses one account of your own for each

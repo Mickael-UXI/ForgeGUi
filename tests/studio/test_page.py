@@ -143,6 +143,36 @@ async def test_a_reload_brings_the_conversation_back(
     await playwright.expect(page.locator(".message.you")).to_have_text("Hello")
 
 
+async def test_a_map_for_a_game_is_made_by_hand(window: Window, page: Any) -> None:
+    expect = playwright.expect
+    await page.get_by_role("button", name="3D studio").click()
+    await page.get_by_role("button", name="Create something").click()
+    maps = page.locator(".studio-side section", has_text="Maps for games")
+    cards = maps.locator("button")
+    await expect(cards).to_have_text(["Steal a …", "Simulator", "Tycoon", "Obby", "Arena"])
+    for card in await cards.all():  # each shows what such a map looks like
+        await expect(card.locator("img")).to_have_js_property("naturalWidth", 560)
+    await maps.get_by_role("button", name="Simulator").click()
+    await expect(page.get_by_text("Land of each zone")).to_be_visible()
+    await page.get_by_role("button", name="All things").click()
+    await maps.get_by_role("button", name="Arena").click()
+    await expect(page.locator(".studio-side .world-view")).to_be_in_viewport()
+    await expect(page.get_by_text("Land of each zone")).to_be_hidden()
+    await expect(page.get_by_text("Hiding places of each team")).to_be_visible()
+    await page.get_by_label("Theme").select_option("snow")
+    await page.get_by_label("Title").fill("Ice Battle")
+    create = page.locator(".studio-side button.main")
+    await create.click()
+    answer = page.locator(".studio-side .answer")
+    await expect(answer).to_contain_text("The map is ready", timeout=60_000)
+    await expect(answer.get_by_role("button", name="Show file")).to_have_count(2)
+    await create.click()  # another try takes the place of the first one
+    await expect(create).to_be_enabled(timeout=60_000)
+    await answer.get_by_role("button", name="Open in Roblox").click()
+    await expect(page.locator("#area-roblox")).to_be_visible()
+    await expect(page.locator("#area-roblox").get_by_text("Map", exact=True)).to_have_count(1)
+
+
 async def test_a_figure_gets_an_animation_of_its_own(window: Window, page: Any) -> None:
     expect = playwright.expect
     await page.get_by_role("button", name="3D studio").click()

@@ -13,6 +13,7 @@ const PARTS = [["scene", "cube", "Scene"], ["create", "plus", "Create"], ["anima
 const GROUPS = { modeling: "Modelling", materials: "Materials", uv: "UV maps", animation: "Animation", world: "Nature and maps", media: "Sounds and pictures", rendering: "Pictures of the scene",
   qc: "Quality", inspection: "Looking closely", export: "Export", project: "Project", jobs: "Long tasks", system: "System", meta: "Help for agents" };
 const MAKE = [
+  ["Maps for games", "forge_create_game_map", "game", ["theme", "title", "zones", "places", "slots", "size", "density", "seed", "name", "replace"]],
   ["Characters", "forge_create_character", "kind", ["name", "style", "height", "build", "head_scale", "hair", "horns", "colors", "location"]],
   ["Creatures", "forge_create_creature", "kind", ["name", "height", "hue", "saturation", "brightness", "location"]],
   ["Ready-made things", "forge_create_prop", "kind", ["color", "height", "seed", "rotation_deg", "location"]],
@@ -21,7 +22,16 @@ const MAKE = [
   ["Land", "forge_create_terrain", "kind", ["size", "height", "detail", "water", "seed", "name"]],
   ["Shapes", "forge_create_3d_object", "primitive", ["name", "color", "dimensions", "text", "segments", "roughness", "metallic", "smooth", "location"]],
 ];
-const SELF_PLACED = new Set(["forge_create_map", "forge_create_terrain"]);
+// The name of each kind of game, what it is, and what its places and slots are.
+const GAMES = {
+  steal: ["Steal a …", "Creatures come along a belt, everybody has a base, and others break in to steal them.", "Bases", "Pedestals in each base"],
+  simulator: ["Simulator", "A start with shops, and lands behind gates that open one after the other.", "Zones", "Things to break in each zone"],
+  tycoon: ["Tycoon", "Everybody builds a factory with droppers, a belt and pads to buy at.", "Plots", "Things to buy on each plot"],
+  obby: ["Obby", "Stages of jumps over the sky, each with another obstacle and a checkpoint.", "Stages", "Jumps in each stage"],
+  arena: ["Arena", "Two castles, three lanes and zones to capture, the same for both teams.", "Zones to capture", "Hiding places of each team"],
+};
+const view = (game) => h("img", { src: `/static/maps/${game}.webp`, alt: "", width: "560", height: "350", loading: "lazy", draggable: "false" });
+const SELF_PLACED = new Set(["forge_create_game_map", "forge_create_map", "forge_create_terrain"]);
 
 export class Area {
   constructor(app, root) {
@@ -203,7 +213,11 @@ export class Area {
       const { schema } = this.tools.find((x) => x.name === name);
       const spec = schema.properties[kind];
       const all = spec.enum ?? schema.$defs[spec.$ref.split("/").at(-1)].enum;
-      return h("section", {}, h("h3", {}, t(title)), h("div", { class: "chips" }, all.map((v) => h("button", { class: "chip", onclick: () => { this.making = { name, title, kind, value: v }; this.drawSide(); this.side.querySelector("button.main").focus(); } }, plain(v)))));
+      const start = (v) => ({ onclick: () => { this.making = { name, title, kind, value: v }; this.drawSide(); this.side.scrollTop = 0; this.side.querySelector("button.main").focus({ preventScroll: true }); } });
+      const choices = name === "forge_create_game_map"
+        ? h("div", { class: "worlds" }, all.map((v) => h("button", { class: "world", title: t(GAMES[v][1]), ...start(v) }, view(v), h("b", {}, t(GAMES[v][0])))))
+        : h("div", { class: "chips" }, all.map((v) => h("button", { class: "chip", ...start(v) }, plain(v))));
+      return h("section", {}, h("h3", {}, t(title)), choices);
     });
   }
 
@@ -213,14 +227,29 @@ export class Area {
     let only = MAKE.find((m) => m[1] === name)[3];
     if (name === "forge_create_character") only = only.filter((f) => (value === "humanoid" ? f !== "horns" : f !== "hair"));
     if (name === "forge_create_3d_object") only = only.filter((f) => (f !== "text" || value === "text"));
-    const form = formFor(schema, { only, objects: [], start: { [kind]: value, ...(value === "text" ? { text: "Forge" } : {}) } });
+    const game = name === "forge_create_game_map";
+    if (game && value !== "simulator") only = only.filter((f) => f !== "zones");
+    const form = formFor(schema, { only, objects: [], titles: game ? { zones: t("Land of each zone"), places: t(GAMES[value][2]), slots: t(GAMES[value][3]), seed: t("Variation"), replace: t("Replace the map of this name") } : {},
+      start: { [kind]: value, ...(value === "text" ? { text: "Forge" } : {}), ...(game ? { language, replace: true } : {}) } });
+    const out = h("div", { class: "answer", role: "status" });
     return [h("button", { class: "quiet back", onclick: () => { this.making = null; this.drawSide(); } }, icon("undo"), t("All things")),
       h("form", { class: "make", onsubmit: (e) => {
         e.preventDefault();
         const args = form.read();
         if (!SELF_PLACED.has(name) && !args.location) args.location = this.freePlace();
-        this.run(name, args, (made) => { this.wanted = made.data.object?.name ?? made.data.objects?.[0]?.name ?? null; this.pickWanted(); });
-      } }, h("h3", {}, plain(value)), form.el, h("button", { class: "button main" }, t("Create")))];
+        this.run(name, args, (made) => {
+          if (game) return fill(out, ...this.mapMade(made));
+          this.wanted = made.data.object?.name ?? made.data.objects?.[0]?.name ?? null;
+          this.pickWanted();
+        });
+      } }, game && h("div", { class: "world-view" }, view(value)), h("h3", {}, game ? t(GAMES[value][0]) : plain(value)), game && h("p", { class: "dim" }, t(GAMES[value][1])), form.el, h("button", { class: "button main" }, t("Create"))), out];
+  }
+
+  mapMade({ data, artifacts }) {
+    return [h("p", {}, t("The map is ready: {wide} × {deep} studs and {n} parts in Roblox. The first file is a model, the second one a place to try it in.",
+      { wide: number(data.size_studs[0]), deep: number(data.size_studs[1]), n: number(data.roblox_parts) })),
+      ...artifacts.filter((a) => a.path).map((a) => h("button", { type: "button", class: "button", title: a.path, onclick: () => this.app.reveal(a.path) }, t("Show file"))),
+      h("button", { type: "button", class: "button", onclick: () => this.app.go("roblox") }, icon("map"), t("Open in Roblox"))];
   }
 
   pickWanted() {

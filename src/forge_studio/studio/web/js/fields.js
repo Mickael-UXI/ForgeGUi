@@ -8,9 +8,9 @@ const COLOUR = /(^|_)colou?r$/;
 const ONE_OBJECT = new Set(["target", "object", "surface", "cutter", "active", "source"]);
 const MANY_OBJECTS = new Set(["objects", "names", "sources", "targets", "cutters"]);
 
-/** `objects`: names to choose from. `start`: values to begin with. `only`: show just these. `leave`: hide these. */
-export function formFor(schema, { objects = [], start = {}, only = null, leave = [], about = false } = {}) {
-  const context = { defs: schema.$defs ?? {}, objects, about };
+/** `objects`: names to choose from. `start`: values to begin with. `only`: show just these. `leave`: hide these. `titles`: what else than its name stands over a field. */
+export function formFor(schema, { objects = [], start = {}, only = null, leave = [], about = false, titles = {} } = {}) {
+  const context = { defs: schema.$defs ?? {}, objects, about, titles };
   const fields = Object.entries(schema.properties ?? {})
     .filter(([name]) => !HIDDEN.has(name) && !leave.includes(name) && (!only || only.includes(name)))
     .map(([name, raw]) => [name, field(name, raw, { ...context, value: start[name], required: (schema.required ?? []).includes(name) })]);
@@ -45,14 +45,15 @@ function field(name, raw, context) {
   const { spec, optional } = solve(raw, context.defs);
   const { objects, value, required, about } = context;
   const first = value ?? spec.default ?? undefined;
+  const title = context.titles[name] ?? plain(name);
   const words = spec.description && known(spec.description);
   const frame = (control, tag = "label") => h(tag, { class: "field", title: words ?? spec.description },
-    h("span", {}, plain(name), required && h("i", { title: t("Needed") }, " *")), control, about && words && h("small", { class: "dim" }, words));
+    h("span", {}, title, required && h("i", { title: t("Needed") }, " *")), control, about && words && h("small", { class: "dim" }, words));
 
   if (spec.enum) return choice(name, spec, first, optional || (!required && first === undefined), frame);
   if (spec.type === "boolean") {
     const box = h("input", { type: "checkbox", checked: first === true });
-    return { el: h("label", { class: "switch", title: words ?? spec.description }, box, h("span", {}, plain(name))), read: () => (box.checked === (spec.default ?? false) ? undefined : box.checked) };
+    return { el: h("label", { class: "switch", title: words ?? spec.description }, box, h("span", {}, title)), read: () => (box.checked === (spec.default ?? false) ? undefined : box.checked) };
   }
   if (spec.type === "string" && ONE_OBJECT.has(name) && objects.length) return choice(name, { ...spec, enum: objects }, first ?? objects[0], optional, frame, false);
   if (spec.type === "string" && COLOUR.test(name) || spec.type === "string" && context.colours) return colour(spec, first, frame);
@@ -62,7 +63,7 @@ function field(name, raw, context) {
     if (long) box.value = first ?? "";
     return { el: frame(box), read: () => box.value.trim() || undefined };
   }
-  if (spec.type === "number" || spec.type === "integer") return amount(name, spec, first, required, words, frame);
+  if (spec.type === "number" || spec.type === "integer") return amount(name, title, spec, first, required, words, frame);
   if (spec.type === "array" && spec.maxItems === 3 && spec.minItems === 3) return vector(first, frame, required);
   if (spec.type === "array") {
     const items = solve(spec.items ?? {}, context.defs).spec;
@@ -80,7 +81,7 @@ function field(name, raw, context) {
       const all = Object.fromEntries(inner.map(([n, f]) => [n, f.read()]).filter(([, v]) => v !== undefined));
       return Object.keys(all).length ? all : undefined;
     };
-    return { el: h("details", { class: "inner", open: required || colours }, h("summary", {}, plain(name)), h("div", { class: colours ? "fields colours" : "fields" }, inner.map(([, f]) => f.el))), read };
+    return { el: h("details", { class: "inner", open: required || colours }, h("summary", {}, title), h("div", { class: colours ? "fields colours" : "fields" }, inner.map(([, f]) => f.el))), read };
   }
   return raw_(first, frame, required);
 }
@@ -95,7 +96,7 @@ function choice(name, spec, first, empty, frame, translate = true) {
   return { el: frame(box), read };
 }
 
-function amount(name, spec, first, required, words, frame) {
+function amount(name, title, spec, first, required, words, frame) {
   const { minimum, maximum, default: usual } = spec;
   const whole = spec.type === "integer";
   if (name === "seed") {
@@ -104,7 +105,7 @@ function amount(name, spec, first, required, words, frame) {
   }
   if (typeof usual === "number" && minimum !== undefined && maximum !== undefined && maximum - minimum <= 100) {
     let value = first;
-    return { el: slider(plain(name), { min: minimum, max: maximum, step: whole ? 1 : (maximum - minimum) / 200, value, title: words, show: (v) => number(v, 2), oninput: (v) => { value = whole ? Math.round(v) : Number(v.toFixed(4)); } }), read: () => (value === usual ? undefined : value) };
+    return { el: slider(title, { min: minimum, max: maximum, step: whole ? 1 : (maximum - minimum) / 200, value, title: words, show: (v) => number(v, 2), oninput: (v) => { value = whole ? Math.round(v) : Number(v.toFixed(4)); } }), read: () => (value === usual ? undefined : value) };
   }
   const box = h("input", { type: "number", min: minimum !== undefined && String(minimum), max: maximum !== undefined && String(maximum), step: whole ? "1" : "any", value: String(first ?? ""), placeholder: t("Automatic"), required });
   return { el: frame(box), read: () => (box.value === "" || Number(box.value) === usual ? undefined : Number(box.value)) };

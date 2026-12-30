@@ -58,3 +58,9 @@ def test_an_answer_that_goes_on_knows_what_it_did() -> None:
     assert text.index("A forest") < text.index("Made tree 2.")
     assert "Go on where you stopped" in text
     assert "Answer the user now" not in text
+
+
+def test_every_agent_is_told_not_to_build_cubes() -> None:
+    for role in (None, "planner", "builder", "reviewer"):
+        said = crew.instructions("chatgpt", role, None)
+        assert "cube" in said and "voxel" in said, role

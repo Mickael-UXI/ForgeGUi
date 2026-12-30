@@ -5,7 +5,7 @@
 **Build your own creature** · group: animation
 
 ```text
-Builds a creature from pieces that you describe: blocks on a grid, tubes with leaves, feathers or scales, horns, crystals, eyes. Every piece gets a bone at its joint, one side can be mirrored, shapes can melt into one skin, and ready motions for two or four legs move it at once.
+Builds a creature from pieces that you describe: shapes on a grid (rounded unless look is 'blocks'), tubes with leaves, feathers or scales, horns, crystals, eyes. Every piece gets a bone at its joint, one side can be mirrored, shapes can melt into one skin, and ready motions for two or four legs move it at once.
 Engine: Procedural generation: deterministic Blender geometry, no AI involved.
 When to use: For a pet, monster or boss that nobody has. Write its one idea in a sentence first, then the big shapes, then layers, then small things. Render it, change the pieces, delete the old one and call it again.
 Returns: The mesh, its skeleton, and the clips with their marks in seconds.
@@ -20,6 +20,7 @@ Units: metres, Z-up (Blender); angles in degrees.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
+| `look` | `smooth` \| `blocks` | no | `"smooth"` | smooth: rounded bodies, the default. blocks: the look of little cubes (voxels, toy bricks, studs), only when the user asks for it. |
 | `name` | string (min length 1, max length 50) | yes | — | Name of the mesh. |
 | `pieces` | list[object] | yes | — | Rigid pieces on joints, all placed where they are at rest, feet at Z = 0. |
 | `height` | number (≥ 0.05, ≤ 200) | no | `1.7` | How tall your pieces are together, in metres. The motions are fitted to it; it does not scale the shapes. |

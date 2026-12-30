@@ -5,7 +5,7 @@
 **Create a block prop** · group: world
 
 ```text
-Builds one of 107 map props made of studded blocks: trees, light versions of them for the far view, cacti, flowers, houses, a windmill, fences, gates, clouds, and floors, banks, peaks and rivers of six biomes. All blocks have one size, so everything fits together.
+Only for who wants a toy-brick or voxel world. Builds one of 107 map props made of studded blocks: trees, light versions of them for the far view, cacti, flowers, houses, a windmill, fences, gates, clouds, and floors, banks, peaks and rivers of six biomes. All blocks have one size, so everything fits together.
 Engine: Procedural generation: deterministic Blender geometry, no AI involved.
 When to use: For Roblox maps in the look of toy bricks. For smooth low-poly props use forge_create_prop; do not mix the two in one map.
 Returns: The object with its size, triangles and materials.

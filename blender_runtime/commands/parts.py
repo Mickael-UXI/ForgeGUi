@@ -159,6 +159,23 @@ def _plate(b: Builder, part: dict[str, Any], look: dict[str, Any]) -> None:
     bmesh.ops.triangulate(b.bm, faces=flat, ngon_method="EAR_CLIP")
 
 
+def _rounding(part: dict[str, Any]) -> float:
+    """How far the hard edges are rounded when nothing is said: enough to be seen from far."""
+    if part["bevel"] is not None:
+        return part["bevel"]
+    kind = part["shape"]
+    if kind == "box":
+        return 0.2 * min(part["size"])
+    if kind == "plate":
+        return 0.0 if part["edge"] else 0.35 * part["thickness"]
+    if kind == "lathe":
+        radii = [r for r, _ in part["profile"]]
+        heights = [h for _, h in part["profile"]]
+        return 0.12 * min(max(radii), max(heights) - min(heights))
+    wide = [min(pair) for pair in part["widths"] if min(pair) > 0]
+    return 0.3 * min(wide) if wide else 0.0
+
+
 def _shape(slots: list[Any], part: dict[str, Any]) -> Builder:
     b = Builder()
     b._materials = slots  # one list of colours for the whole model
@@ -175,10 +192,11 @@ def _shape(slots: list[Any], part: dict[str, Any]) -> Builder:
     else:
         {"lathe": _lathe, "tube": _tube, "plate": _plate}[kind](b, part, look)
     bmesh.ops.recalc_face_normals(b.bm, faces=b.bm.faces)
-    if part["bevel"] and kind != "ball":
+    rounding = 0.0 if kind == "ball" else _rounding(part)
+    if rounding:
         hard = [e for e in b.bm.edges if e.is_manifold and e.calc_face_angle(0.0) > HARD]
         bmesh.ops.bevel(
-            b.bm, geom=hard, offset=part["bevel"], offset_type="OFFSET", affect="EDGES",
+            b.bm, geom=hard, offset=rounding, offset_type="OFFSET", affect="EDGES",
             segments=part["bevel_steps"], profile=0.5, clamp_overlap=True, material=-1,
         )  # fmt: skip
         bmesh.ops.dissolve_degenerate(b.bm, dist=POINT, edges=b.bm.edges)
@@ -278,6 +296,17 @@ def _flicker(pieces: list[Piece], size: float) -> list[tuple[int, int]]:
     return sorted(found)
 
 
+def _boxes(parts: list[dict[str, Any]], pieces: list[Piece]) -> list[int]:
+    """The box parts, when boxes make up most of what is seen: it reads as stacked cubes."""
+    area = {True: 0.0, False: 0.0}
+    for piece in pieces:
+        area[parts[piece.part]["shape"] == "box"] += sum(flat[3] for flat in piece.flats)
+    found = [p.part for p in pieces if parts[p.part]["shape"] == "box"]
+    if len(found) < 3 or area[True] < 0.6 * (area[True] + area[False]):
+        return []
+    return sorted(set(found))
+
+
 # --- the command ------------------------------------------------------------------------------------
 
 
@@ -331,6 +360,7 @@ def build(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
     size = max((high - low).length, 1e-6)
     names = [p["name"] for p in parts]
     findings = {
+        "boxes": [names[i] for i in _boxes(parts, pieces)],
         "loose": [names[i] for i in _loose(pieces, size)],
         "flicker": [[names[i], names[j]] for i, j in _flicker(pieces, size)],
     }

@@ -56,6 +56,9 @@ a live 3D view of the scene next to this conversation. You change the scene only
 tools, which run in the user's Blender.
 
 - Units are metres and Z is up. Pick sensible real-world sizes when none are given.
+- Give things round, organic shapes. Never deliver something that reads as stacked cubes, voxels or a
+  grid: build it with lathe, ball, tube and plate, leave the edges rounded, and use a voxel or block
+  look only when the user asks for it.
 - If no project is open, create one with a short name before you build.
 - Use the exact object names that the tools return.
 - Some calls wait for the user's permission. If one is refused, do not repeat it.

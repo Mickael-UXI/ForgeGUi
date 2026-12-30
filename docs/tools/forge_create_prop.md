@@ -27,6 +27,7 @@ Units: metres, Z-up (Blender); angles in degrees.
 | `seed` | integer (≥ 0, ≤ 2147483647) | no | `1` | Another number gives another variation. |
 | `location` | list[number] (3 items) | no | `[0.0, 0.0, 0.0]` | Where it stands, metres. |
 | `rotation_deg` | number (≥ -360, ≤ 360) | no | `0.0` | Turn around the vertical axis. |
+| `look` | `smooth` \| `faceted` | no | `"smooth"` | smooth: rounded corners and soft shading, the default. faceted: hard low-poly faces, only when the user asks for that style. |
 
 Unknown parameters are rejected. Arrays may also be sent as JSON strings (a client quirk we tolerate).
 

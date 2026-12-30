@@ -27,7 +27,7 @@ from blender_runtime.commands._meshutil import check_tri_limit, scene_tris
 from blender_runtime.commands.animation import _begin, _finish, fps
 from blender_runtime.commands.characters import KIND, bind, rig_facts
 from blender_runtime.commands.uv import TILED_UV
-from blender_runtime.forgekit import anims, blocks, creatures
+from blender_runtime.forgekit import anims, blocks, creatures, voxel
 from blender_runtime.registry import (
     CommandContext,
     CommandError,
@@ -46,6 +46,7 @@ HIDDEN = 1e-3
 MAX_CELLS = 60_000  # blocks of one creature; each is a step in Python
 MOTIONS = ("none", "quadruped", "biped")
 SKINS = ("studs", "flat")
+LOOKS = ("smooth", "blocks")
 SHAPES = ("blocks", "block_ball", "pillow", "box", "ball", "tube", "horn", "crystal", "leaf", "eye")
 GRID = ("blocks", "block_ball", "pillow")  # these fill cells, all others are drawn in metres
 KINDS = ("stud", "plain", "metal", "glow")
@@ -311,6 +312,14 @@ def _clip(
     return {**facts, "marks": [[mark, round(at, 3)] for at, mark in clip["marks"]]}
 
 
+def _soften(c: Any) -> None:
+    """A creature whose blocks were rounded is shaded soft all over."""
+    if any(voxel.ROUNDED in piece.mesh.k for piece in c.pieces.values()):
+        c.smooth = 180
+        for piece in c.pieces.values():
+            piece.mesh.k = ["plain" if kind == voxel.ROUNDED else kind for kind in piece.mesh.k]
+
+
 def _place(
     ctx: CommandContext, c: Any, params: dict[str, Any], scale: float
 ) -> dict[str, Any]:  # fmt: skip
@@ -360,12 +369,15 @@ def _place(
         "brightness": S.num(default=1, minimum=0.3, maximum=2),
         "location": S.vec(3, default=[0.0, 0.0, 0.0]),
         "rotation_deg": S.num(default=0, minimum=-360, maximum=360),
+        "look": S.str(default="smooth", choices=LOOKS),
         "max_tris": S.int(default=None, minimum=1),
     },
     mutating=True,
 )  # fmt: skip
 def ready(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
-    c = creatures.build(params["kind"])
+    with voxel.soft(params["look"] == "smooth"):
+        c = creatures.build(params["kind"])
+    _soften(c)
     for piece in c.pieces.values():
         _tint(piece.mesh, params["hue"], params["saturation"], params["brightness"])
     low, high = c.bounds()
@@ -562,6 +574,7 @@ def _checked(piece: dict[str, Any]) -> dict[str, Any]:
         "seed": S.int(default=1, minimum=0),
         "location": S.vec(3, default=[0.0, 0.0, 0.0]),
         "rotation_deg": S.num(default=0, minimum=-360, maximum=360),
+        "look": S.str(default="smooth", choices=LOOKS),
         "max_tris": S.int(default=None, minimum=1),
     },
     mutating=True,
@@ -580,7 +593,9 @@ def build(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
     names = [p["name"] for p in params["pieces"]]
     if len(set(names)) != len(names):
         raise InvalidParams("two pieces have the same name")
-    c = _Pieces(params, params["height"] / TALL).build()
+    with voxel.soft(params["look"] == "smooth"):
+        c = _Pieces(params, params["height"] / TALL).build()
+    _soften(c)
     if not any(len(p.mesh.f) for p in c.pieces.values()):
         raise InvalidParams("none of the shapes gave a surface")
     c.unstick()  # pieces that share a plane flicker in a game

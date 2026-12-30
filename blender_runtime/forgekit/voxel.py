@@ -1,9 +1,24 @@
 """Painted voxels with one stud per cell: maps, props and block pets. Coordinates are whole cells; cell (0, 0, 0) goes from 0 to 1,
 so an even width is centered with x from -n to n - 1. The result is an ordinary Mesh, so rig, preview and export work as usual."""
 from __future__ import annotations
+import contextlib
 import math
 import numpy as np
 from .geo import Mesh, rgb
+
+ROUNDED = "rounded"                   # the kind of a face that soft_mesh made
+_soft = False
+
+
+@contextlib.contextmanager
+def soft(on: bool):
+    """While on, block shapes come out as rounded bodies instead of little cubes."""
+    global _soft
+    before, _soft = _soft, on
+    try:
+        yield
+    finally:
+        _soft = before
 
 SHADES = (.70, .85, 1., 1.12)         # few steps, so a whole map fits in one palette texture
 DIRS = (((1, 0, 0), (0, 1, 0), (0, 0, 1)), ((-1, 0, 0), (0, 1, 0), (0, 0, -1)), ((0, 1, 0), (0, 0, 1), (1, 0, 0)),
@@ -173,9 +188,51 @@ class Vox:
             known[point] = {a: group[0] for group in _touching(around) for a in group}
         return known[point][cell]
 
+    def _toned(self):
+        """Cell colours with near tones made one: single lighter cells look like a chequered cloth."""
+        count = {}
+        for color, kind in self.d.values():
+            key = (tuple(rgb(color)), kind)
+            count[key] = count.get(key, 0) + 1
+        kept, to = [], {}
+        for key in sorted(count, key=count.get, reverse=True):
+            color, kind = key
+            to[key] = next((k for k in kept if k[1] == kind and np.abs(np.subtract(k[0], color)).max() < .16), key)
+            if to[key] == key:
+                kept.append(key)
+        return {cell: to[tuple(rgb(color)), kind] for cell, (color, kind) in self.d.items()}
+
+    def soft_mesh(self, rounds=14) -> Mesh:
+        """The same shape with round edges, without steps or studs."""
+        v, f, c, kinds, index, joined = [], [], [], [], {}, {}
+        for cell, (color, kind) in self._toned().items():
+            for n, u, w in DIRS:
+                if (cell[0] + n[0], cell[1] + n[1], cell[2] + n[2]) in self.d:
+                    continue
+                a, b = np.array(u), np.array(w)
+                first = np.array(cell) + np.maximum(n, 0) - np.minimum(a, 0) - np.minimum(b, 0)
+                corners = [first, first + b, first + a + b, first + a]
+                if np.dot(np.cross(corners[1] - corners[0], corners[2] - corners[0]), n) < 0:
+                    corners = corners[::-1]
+                ids = []
+                for p in corners:
+                    key = (tuple(p), self._joined(tuple(int(i) for i in p), cell, joined))
+                    if key not in index:
+                        index[key] = len(v)
+                        v.append(p)
+                    ids.append(index[key])
+                f.append(tuple(ids))
+                c.append(color)
+                kinds.append(kind if kind in ("glow", "metal") else ROUNDED)
+        m = Mesh(_rounded(np.array(v, float), f, rounds) * self.cell if v else (), f)
+        m.c, m.k = np.array(c) if c else np.zeros((0, 3)), kinds
+        return m
+
     def smooth_mesh(self, bump=.4, every=4, size=2, keep=lambda x, y, z, n: True, ao=1., tones=.05) -> Mesh:
         """Flat faces joined into big rectangles, with few raised studs of size x size cells: the look of a sculpted block pet.
         bump: height of a stud in cells, 0 for none. keep(x, y, z, normal): False where no stud may sit, as on the face."""
+        if _soft:
+            return self.soft_mesh()
         grid = {}                                  # (axis, sign, layer) -> {(u, w): (color, kind)}
         for (x, y, z), (color, kind) in self.d.items():
             base = rgb(color)
@@ -268,6 +325,8 @@ class Vox:
 
     def mesh(self, skip=(), jitter=.14, ao=1.) -> Mesh:
         """Only visible faces. skip: directions never seen, as '-y' for things that lie on the ground. Corners get darker, some cells lighter."""
+        if _soft:
+            return self.soft_mesh()
         v, f, c, kinds, uv, index, joined = [], [], [], [], [], {}, {}
         n = self.studs
         for (x, y, z), (color, kind) in self.d.items():
@@ -310,6 +369,37 @@ class Vox:
     def size(self):
         p = np.array(list(self.d))
         return (np.ptp(p, 0) + 1) * self.cell
+
+
+def _rounded(points, faces, rounds):
+    """Each corner moves towards its neighbours; then every closed part gets its old size back."""
+    edges = np.array(sorted({tuple(sorted((face[i - 1], face[i]))) for face in faces for i in range(len(face))}))
+    near = np.zeros(len(points))
+    np.add.at(near, edges.ravel(), 1)
+    out = points.copy()
+    for _ in range(rounds):
+        total = np.zeros_like(out)
+        np.add.at(total, edges[:, 0], out[edges[:, 1]])
+        np.add.at(total, edges[:, 1], out[edges[:, 0]])
+        out += .6 * (total / near[:, None] - out)
+    head = list(range(len(points)))
+
+    def find(i):
+        while head[i] != i:
+            head[i] = i = head[head[i]]
+        return i
+
+    for a, b in edges:
+        head[find(a)] = find(b)
+    parts = {}
+    for i in range(len(points)):
+        parts.setdefault(find(i), []).append(i)
+    for part in parts.values():
+        was, now = points[part], out[part]
+        size, new = np.ptp(was, axis=0), np.ptp(now, axis=0)
+        middle = (now.max(0) + now.min(0)) / 2
+        out[part] = (now - middle) * (size / np.maximum(new, 1e-6)) + (was.max(0) + was.min(0)) / 2
+    return out
 
 
 def disc(v: Vox, center, r, h, color, rough=0., kind="stud"):

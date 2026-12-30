@@ -16,24 +16,25 @@ PINK = (0.80, 0.40, 0.38, 1)
 
 # back: height of the back. body: its half width. long: chest to hips, in back heights. leg and foot:
 # thickness of the legs. neck: reach forward and lift. head: size. nose: width, length and depth of the muzzle.
+# Compact bodies, sturdy legs and large heads: a soft toy reads well, a long body on thin legs does not.
 ORDINARY: dict[str, Any] = {
-    "back": 0.72, "long": 1.30, "body": 0.20, "deep": 1.0, "leg": 1.0, "neck": (0.22, 0.30), "thick": 1.0,
-    "head": 1.0, "nose": (0.50, 0.72, 0.44), "ears": "pointy", "tail": "dog", "feet": "paw", "mane": "",
+    "back": 0.66, "long": 0.95, "body": 0.27, "deep": 1.0, "leg": 1.40, "neck": (0.14, 0.22), "thick": 1.25,
+    "head": 1.35, "nose": (0.50, 0.62, 0.44), "ears": "pointy", "tail": "dog", "feet": "paw", "mane": "",
     "pattern": "", "wings": False, "belly": False,
 }  # fmt: skip
 KINDS: dict[str, dict[str, Any]] = {
     "dog": {"ears": "floppy"},
-    "cat": {"long": 1.25, "body": 0.165, "leg": 0.85, "head": 1.12, "nose": (0.42, 0.34, 0.30), "tail": "cat", "neck": (0.20, 0.24)},
-    "fox": {"body": 0.165, "leg": 0.80, "nose": (0.36, 0.86, 0.32), "ears": "tall", "tail": "fox", "belly": True},
-    "wolf": {"body": 0.215, "leg": 1.05, "nose": (0.44, 0.90, 0.42), "tail": "wolf", "mane": "ruff", "belly": True, "thick": 1.15},
-    "bear": {"back": 0.80, "long": 1.20, "body": 0.31, "deep": 1.05, "leg": 1.10, "head": 0.86, "neck": (0.16, 0.16), "nose": (0.46, 0.58, 0.40), "ears": "round", "tail": "stub", "thick": 1.1},
-    "lion": {"body": 0.215, "leg": 1.05, "head": 1.02, "nose": (0.52, 0.56, 0.44), "ears": "round", "tail": "tuft", "mane": "lion"},
-    "horse": {"back": 0.64, "long": 1.05, "body": 0.175, "deep": 1.05, "leg": 0.82, "neck": (0.24, 0.42), "thick": 1.10, "head": 0.72, "nose": (0.62, 1.35, 0.62), "tail": "horse", "feet": "hoof", "mane": "horse"},
-    "cow": {"back": 0.78, "long": 1.35, "body": 0.27, "deep": 1.15, "leg": 0.80, "neck": (0.20, 0.10), "thick": 1.10, "head": 0.72, "nose": (0.72, 0.92, 0.62), "ears": "side", "tail": "tuft", "feet": "hoof", "pattern": "patches"},
-    "pig": {"back": 0.78, "long": 1.35, "body": 0.34, "deep": 1.0, "leg": 0.68, "neck": (0.12, 0.04), "thick": 1.15, "head": 0.80, "nose": (0.42, 0.52, 0.38), "ears": "folded", "tail": "curl", "feet": "hoof"},
-    "rabbit": {"back": 0.50, "long": 1.10, "body": 0.27, "leg": 0.72, "neck": (0.10, 0.28), "head": 1.10, "nose": (0.44, 0.34, 0.32), "ears": "long", "tail": "puff"},
-    "deer": {"back": 0.60, "long": 1.10, "body": 0.150, "leg": 0.66, "neck": (0.22, 0.46), "thick": 0.92, "head": 0.86, "nose": (0.44, 0.98, 0.40), "ears": "side", "tail": "puff", "feet": "hoof", "pattern": "spots", "belly": True},
-    "dragon": {"back": 0.62, "long": 1.35, "body": 0.205, "leg": 1.10, "neck": (0.26, 0.50), "thick": 1.0, "head": 0.98, "nose": (0.58, 0.92, 0.46), "ears": "none", "tail": "dragon", "mane": "spikes", "wings": True, "belly": True},
+    "cat": {"long": 0.92, "body": 0.245, "leg": 1.20, "head": 1.45, "nose": (0.42, 0.30, 0.30), "tail": "cat", "neck": (0.12, 0.18)},
+    "fox": {"body": 0.26, "leg": 1.25, "head": 1.40, "nose": (0.36, 0.64, 0.32), "ears": "tall", "tail": "fox", "belly": True},
+    "wolf": {"body": 0.29, "leg": 1.45, "nose": (0.44, 0.70, 0.42), "tail": "wolf", "mane": "ruff", "belly": True, "thick": 1.35},
+    "bear": {"back": 0.74, "body": 0.36, "deep": 1.05, "leg": 1.55, "head": 1.40, "neck": (0.10, 0.12), "nose": (0.46, 0.48, 0.40), "ears": "round", "tail": "stub", "thick": 1.30},
+    "lion": {"body": 0.29, "leg": 1.45, "head": 1.30, "nose": (0.52, 0.48, 0.44), "ears": "round", "tail": "tuft", "mane": "lion"},
+    "horse": {"back": 0.62, "body": 0.24, "deep": 1.05, "leg": 1.15, "neck": (0.18, 0.36), "head": 0.95, "nose": (0.62, 1.0, 0.62), "tail": "horse", "feet": "hoof", "mane": "horse"},
+    "cow": {"back": 0.72, "long": 1.05, "body": 0.33, "deep": 1.15, "leg": 1.15, "neck": (0.12, 0.08), "thick": 1.30, "head": 1.20, "nose": (0.72, 0.70, 0.62), "ears": "side", "tail": "tuft", "feet": "hoof", "pattern": "patches"},
+    "pig": {"back": 0.70, "long": 1.0, "body": 0.37, "leg": 0.95, "neck": (0.08, 0.04), "thick": 1.30, "head": 1.45, "nose": (0.42, 0.42, 0.38), "ears": "folded", "tail": "curl", "feet": "hoof"},
+    "rabbit": {"back": 0.48, "long": 0.90, "body": 0.31, "leg": 1.0, "neck": (0.08, 0.22), "nose": (0.44, 0.34, 0.32), "ears": "long", "tail": "puff"},
+    "deer": {"back": 0.58, "long": 0.92, "body": 0.21, "leg": 0.95, "neck": (0.18, 0.40), "thick": 1.15, "head": 1.10, "nose": (0.44, 0.70, 0.40), "ears": "side", "tail": "puff", "feet": "hoof", "pattern": "spots", "belly": True},
+    "dragon": {"back": 0.60, "long": 1.05, "body": 0.28, "leg": 1.45, "neck": (0.20, 0.40), "thick": 1.2, "head": 1.20, "nose": (0.58, 0.70, 0.46), "ears": "none", "tail": "dragon", "mane": "spikes", "wings": True, "belly": True},
 }  # fmt: skip
 
 
@@ -58,20 +59,24 @@ def animal(b: Builder, p: dict[str, Any]) -> _skeletons.Bones:
         (front * 0.4, 0.78, 1.06, 1.12, _mix("Spine", "Chest", 0.5)),
         (front * 0.9, 0.82, 1.08, 1.18, {"Chest": 1.0}), (front * 1.14, 0.88, 0.62, 0.7, {"Chest": 1.0}),
     )  # fmt: skip
-    b.tube([(Vector((0, y, h * z)), half * x, half * d * deep, w) for y, z, x, d, w in trunk],
+    neck, nape, thick = Vector(bones["Neck"][1]), Vector(bones["Neck"][2]), look["thick"]
+    along = nape - neck
+    big = h * 0.172 * look["head"] * p["head_scale"] * (0.9 + 0.2 * p["build"])
+    # One skin from the rump to the nape: a neck of its own would leave a ring where it meets the chest.
+    # It never gets thicker than the body or the head, or it would stand around the face like a collar.
+    base, mid, top = (min(half * 0.88 * thick, half), min(half * 0.64 * thick, big * 0.90),
+                      min(half * 0.52 * thick, big * 0.76))  # fmt: skip
+    rise = [
+        (neck.lerp(nape, 0.34), base, base * 1.05, _mix("Chest", "Neck", 0.5)),
+        (neck.lerp(nape, 0.66), mid, mid * 1.06, {"Neck": 1.0}),
+        (nape, top, top * 1.04, _mix("Neck", "Head", 0.6)),
+    ]  # fmt: skip
+    b.tube([(Vector((0, y, h * z)), half * x, half * d * deep, w) for y, z, x, d, w in trunk[:-1]] + rise,
            body, sides=sides, up=(0, 0, 1), smooth=not blocky)  # fmt: skip
     if look["belly"]:
         b.tube([(Vector((0, y, h * z - half * d * deep * 0.24)), half * x * 0.80, half * d * deep * 0.82, w)
                 for y, z, x, d, w in trunk[1:-1]], belly, sides=sides, up=(0, 0, 1))  # fmt: skip
 
-    neck, nape, thick = Vector(bones["Neck"][1]), Vector(bones["Neck"][2]), look["thick"]
-    along = nape - neck
-    b.tube([(neck + Vector((0, h * 0.05, -h * 0.08)), half * 0.78 * thick, half * 0.86 * thick, {"Chest": 1.0}),
-            (neck.lerp(nape, 0.5), half * 0.62 * thick, half * 0.68 * thick, {"Neck": 1.0}),
-            (nape, half * 0.56 * thick, half * 0.58 * thick, _mix("Neck", "Head", 0.6))],
-           body, sides=sides, up=(0, 1, 0), smooth=not blocky)  # fmt: skip
-
-    big = h * 0.172 * look["head"] * p["head_scale"] * (0.9 + 0.2 * p["build"])
     skull = nape + Vector((0, -h * 0.10, h * 0.03))
     _head(b, p, look, skull, big, blocky)
     _legs(b, p, look, bones, h, half, sides, blocky)
@@ -183,14 +188,20 @@ def _legs(b: Builder, p: dict[str, Any], look: dict[str, Any], bones: _skeletons
             upper, lower = f"{leg}UpperLeg", f"{leg}LowerLeg"
             back = 1.30 if end == "Back" else 1.05
             start = hip + Vector((0, 0, h * 0.03))
-            b.tube([(start, size * 0.52, size * 0.62 * back, _mix("Chest" if end == "Front" else "Hips", upper, 0.6)),
-                    (hip.lerp(knee, 0.4), size * 0.50, size * 0.56 * back, {upper: 1.0}),
-                    (hip.lerp(knee, 0.85), size * 0.35, size * 0.36, _mix(upper, lower, 0.2)),
-                    (knee, size * 0.31, size * 0.32, _mix(upper, lower, 0.5))], body, sides=sides, smooth=not blocky)  # fmt: skip
-            b.tube([(knee, size * 0.31, size * 0.32, _mix(upper, lower, 0.5)),
-                    (knee.lerp(ankle, 0.15), size * 0.29, size * 0.30, {lower: 1.0}),
-                    (knee.lerp(ankle, 0.8), size * 0.235, size * 0.25, {lower: 1.0}),
-                    (ankle, size * 0.25, size * 0.26, _mix(lower, f"{leg}Foot", 0.5))], low, sides=sides, smooth=not blocky)  # fmt: skip
+            rings = [
+                (start, size * 0.52, size * 0.62 * back, _mix("Chest" if end == "Front" else "Hips", upper, 0.6)),
+                (hip.lerp(knee, 0.4), size * 0.50, size * 0.56 * back, {upper: 1.0}),
+                (hip.lerp(knee, 0.85), size * 0.35, size * 0.36, _mix(upper, lower, 0.2)),
+                (knee, size * 0.31, size * 0.32, _mix(upper, lower, 0.5)),
+                (knee.lerp(ankle, 0.15), size * 0.29, size * 0.30, {lower: 1.0}),
+                (knee.lerp(ankle, 0.8), size * 0.235, size * 0.25, {lower: 1.0}),
+                (ankle, size * 0.25, size * 0.26, _mix(lower, f"{leg}Foot", 0.5)),
+            ]  # fmt: skip
+            # One tube from hip to ankle: two would hide faces on top of each other in the knee.
+            verts = b.tube(rings, body, sides=sides, smooth=not blocky)
+            shin_verts = set(verts[3 * len(verts) // len(rings) :])
+            b.paint({f for v in shin_verts for f in v.link_faces if all(o in shin_verts for o in f.verts)},
+                    low, not blocky)  # fmt: skip
             on: Weights = {f"{leg}Foot": 1.0}
             foot = Vector(bones[f"{leg}Foot"][1])
             if look["feet"] == "hoof":
@@ -218,7 +229,11 @@ def _tail(b: Builder, p: dict[str, Any], look: dict[str, Any], bones: _skeletons
     first: Weights = {"Hips": 0.5, "Tail1": 0.5}
 
     def rope(places: list[Vector], sizes: list[float], color: Any, sides: int = 10) -> None:
-        weights = [first, one, joint, two, two]
+        weights = [first, one, joint, two, two, two]
+        end = (
+            places[-1] + (places[-1] - places[-2]).normalized() * half * sizes[-1] * 0.7
+        )  # a round tip
+        places, sizes = [*places, end], [*sizes, sizes[-1] * 0.45]
         b.tube([(q, s * half, s * half, w) for q, s, w in zip(places, sizes, weights, strict=True)], color, sides=sides, up=(1, 0, 0))  # fmt: skip
 
     along = [root, root.lerp(bend, 0.5), bend, bend.lerp(tip, 0.6), tip]
@@ -231,10 +246,10 @@ def _tail(b: Builder, p: dict[str, Any], look: dict[str, Any], bones: _skeletons
         line(b, points, [half * (0.10 - 0.007 * i) for i in range(11)], colors["top"], first, up=(0, 1, 0))  # fmt: skip
     elif kind == "dog":
         up = [v + Vector((0, -abs(i) * h * 0.02, i * i * h * 0.045)) for i, v in enumerate(along)]
-        rope(up, [0.26, 0.26, 0.24, 0.19, 0.05], colors["bottom"])
+        rope(up, [0.34, 0.33, 0.30, 0.25, 0.17], colors["bottom"])
     elif kind == "cat":
         up = [v + Vector((0, 0, h * z)) for v, z in zip(along, (0, 0.02, 0.10, 0.32, 0.62), strict=True)]  # fmt: skip
-        rope(up, [0.20, 0.18, 0.17, 0.16, 0.12], colors["bottom"])
+        rope(up, [0.26, 0.24, 0.23, 0.22, 0.18], colors["bottom"])
     elif kind in ("fox", "wolf"):
         fat = 1.0 if kind == "fox" else 0.72
         rope(along, [0.24, 0.50 * fat, 0.64 * fat, 0.52 * fat, 0.30 * fat], colors["top"], 12)

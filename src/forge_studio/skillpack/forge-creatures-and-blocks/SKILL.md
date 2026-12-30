@@ -3,7 +3,7 @@ name: forge-creatures-and-blocks
 description: Makes creatures, bosses, guardians and pets that move, and maps of studded blocks, from ready ones or from described pieces with joints and ready motions. Use when someone wants a monster, dragon, boss, pet, mascot, voxel or brick animal, or trees, houses and floors in the look of toy bricks. Do not use for people, weapons or furniture, or for smooth low-poly maps.
 license: MIT
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   area: models
 ---
 
@@ -36,6 +36,9 @@ the mesh comes out coloured. So the work is in the idea and the outline, not in 
 Any other name is a bone that stays still until `forge_set_keyframes` moves it. A bird uses `quadruped` with front legs only. Wings add `Fly`.
 
 ## Blocks or smooth
+
+Block shapes come out **rounded** (`look: "smooth"`, the default): the cells are melted into soft bodies, and near colours are
+made one. Set `look: "blocks"` only when the user asks for voxel, toy brick or studded pets.
 
 | | Blocks | Smooth |
 |---|---|---|
@@ -113,5 +116,6 @@ border, tufts by `forge_scatter_objects` with a gap of 1.5 m.
 
 ## Changes
 
+- 1.2.0: block shapes are rounded unless `look: "blocks"` is asked for.
 - 1.1.0: flat faces, pillows, three pets made of them, and trees for the far view.
 - 1.0.0: first version.

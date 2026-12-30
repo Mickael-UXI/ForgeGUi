@@ -164,7 +164,12 @@ def animate_character(ctx: CommandContext, params: dict[str, Any]) -> dict[str, 
             "a %s has no clip '%s'; it has %s" % (kind, params["clip"], ", ".join(clips)),
             {"choices": list(clips)},
         )
-    pose_at, loop, seconds = clips[params["clip"]]
+    moves = clips[params["clip"]]
+    _, loop, seconds = moves
+
+    def posed(t: float) -> Any:
+        return _skeletons.pose_at(moves, t, params["strength"])
+
     action = _begin(rig, params["name"] or params["clip"].capitalize())
     hips = rig.pose.bones["Hips"]
     hips_rest = rest_matrix(rig, "Hips")
@@ -174,11 +179,11 @@ def animate_character(ctx: CommandContext, params: dict[str, Any]) -> dict[str, 
     ground = _lowest_foot(rig)
     last = max(4, round(seconds / params["speed"] * fps()))
     frames = sorted({*range(0, last, EVERY), last})
-    used = sorted({b for f in frames for b in pose_at(f / last, params["strength"]) if b != "root"})
+    used = sorted({b for f in frames for b in posed(f / last) if b != "root"})
     before: dict[str, Quaternion] = {}
     for frame in frames:
         ctx.check_cancelled()
-        pose = pose_at(frame / last, params["strength"])
+        pose = posed(frame / last)
         for name in used:
             bone = rig.pose.bones[name]
             turn = _rotation(rig, name, pose.get(name, {}))

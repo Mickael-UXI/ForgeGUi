@@ -90,26 +90,34 @@ def front(o: Body, x: float, z: float, out: float = 0.0) -> Vector:
 
 
 def limb(o: Body, chain: list[str], sizes: list[float], colors: list[Any], grow: float = 1.0) -> None:  # fmt: skip
-    """A tube along ``chain``. ``sizes`` are the radii at every joint; it bends softly there."""
+    """One tube along ``chain``: ``sizes`` are the radii at every joint, ``colors`` one per bone. It
+    bends softly at the joints, and nothing is hidden inside them."""
+    rings: list[tuple[Any, float, float, Weights | None]] = []
+    starts = []  # of each bone: the ring at which its colour begins
     for index, name in enumerate(chain):
         head, tail = Vector(o.bones[name][1]), Vector(o.bones[name][2])
         before = chain[index - 1] if index else None
         after = chain[index + 1] if index + 1 < len(chain) else None
         low, high = sizes[index], sizes[index + 1]
-        rings: list[tuple[Any, float, float, Weights | None]] = []
+        starts.append(max(len(rings) - 1, 0))
         for part in (0.0, 0.12, 0.5, 0.88, 1.0):
+            if part == 0.0 and before:
+                continue  # the ring of the joint is there already
             size = (low + (high - low) * part) * grow
             weights: Weights = {name: 1.0}
-            if part == 0.0 and before:
-                weights = mix(before, name, 0.5)
-            elif part == 0.12 and before:
+            if part == 0.12 and before:
                 weights = mix(before, name, 0.8)
             elif part == 0.88 and after:
                 weights = mix(name, after, 0.2)
             elif part == 1.0 and after:
                 weights = mix(name, after, 0.5)
             rings.append((head.lerp(tail, part), size, size, weights))
-        _tube(o, rings, colors[index])
+    verts = _tube(o, rings, colors[0])
+    per = len(verts) // len(rings)
+    smooth = o.p["style"] != "brick"
+    for color, start in zip(colors[1:], starts[1:], strict=True):
+        rest = set(verts[start * per :])
+        o.b.paint({f for v in rest for f in v.link_faces if all(c in rest for c in f.verts)}, color, smooth)  # fmt: skip
 
 
 def _lower_leg(o: Body, shin: str, color: Any) -> None:

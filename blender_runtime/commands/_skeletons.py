@@ -317,4 +317,29 @@ CLIPS: dict[str, dict[str, Clip]] = {
         "attack": (_animal_attack, False, 0.8), "fall": (_animal_fall, False, 1.2),
     },
 }  # fmt: skip
+# How late each bone does its part, as a share of the clip. What hangs on something follows it: the
+# chest after the hips, the hands after the arms, the tip of a tail last. Legs are on time, because
+# the feet carry the body.
+LAG = {
+    "Spine": 0.02, "Chest": 0.04, "Neck": 0.07, "Head": 0.1,
+    "LeftUpperArm": 0.03, "RightUpperArm": 0.03, "LeftLowerArm": 0.09, "RightLowerArm": 0.09,
+    "LeftHand": 0.13, "RightHand": 0.13, "Tail1": 0.05, "Tail2": 0.17, "Tail3": 0.26,
+}  # fmt: skip
+
+
+def pose_at(clip: Clip, t: float, strength: float) -> Pose:
+    """The pose at ``t`` (0 to 1) with every bone a little behind what carries it."""
+    make, loop, _ = clip
+    main = make(t, strength)
+    out: Pose = {}
+    for bone in set(main) - {"root"}:
+        lag = LAG.get(bone, 0.0)
+        # A loop goes round; a single movement begins and ends where it always did.
+        late = (t - lag) % 1.0 if loop else max(0.0, t - lag * (1 - t))
+        out[bone] = main[bone] if not lag else make(late, strength).get(bone, main[bone])
+    if "root" in main:
+        out["root"] = main["root"]
+    return out
+
+
 IN_THE_AIR = frozenset(["sit", "fall"])  # the feet do not carry the body in these

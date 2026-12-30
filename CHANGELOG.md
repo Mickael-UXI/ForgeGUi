@@ -6,6 +6,11 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 ## [Unreleased]
 
 ### Changed
+- **Nothing comes out boxy any more.** Creatures, parts, ready props and animals are rounded and soft, the ground of a world no longer
+  looks like a checkerboard, and a person's arms and legs are one piece each. A voxel or brick look is made only when you ask for it
+  (`look`), and every agent is told so. Animals have toy proportions, and in animations the head, hands and tail follow a moment after
+  the body.
+- Skill `forge-smooth-forms`: round forms and a clear outline for every model.
 - **Long work no longer stops at 40 tool calls.** Agents go on until they are done, also in a fresh request when a conversation became too
   long for the model. One that goes in circles is told so and then stopped. A limit of your own still counts, and **Go on** continues after it.
 - **Agents see about 25 tools instead of all of them,** chosen by what the request is about, and open more when they need them. Before,

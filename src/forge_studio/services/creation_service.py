@@ -284,8 +284,15 @@ class CreationService:
             f"{a} and {b} lie in the same plane and flicker: move one by a millimetre or more."
             for a, b in found["flicker"]
         ]
+        if found["boxes"]:
+            findings.append(
+                f"It looks like stacked boxes ({', '.join(found['boxes'])}): give what is round in "
+                "life a lathe, ball or tube, and draw curved outlines with plate."
+            )
         raw = [
-            p.name for p in params.parts if p.shape in {"box", "plate"} and not (p.bevel or p.edge)
+            p.name
+            for p in params.parts
+            if p.shape in {"box", "plate"} and p.bevel == 0 and not p.edge
         ]
         if raw:
             findings.append(f"No bevel, so their edges catch no light: {', '.join(raw)}.")

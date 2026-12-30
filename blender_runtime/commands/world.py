@@ -24,7 +24,14 @@ from blender_runtime.commands._meshutil import (
     mesh_objects,
     scene_tris,
 )
-from blender_runtime.registry import CommandContext, InvalidParams, LimitExceeded, S, command
+from blender_runtime.registry import (
+    CommandContext,
+    CommandError,
+    InvalidParams,
+    LimitExceeded,
+    S,
+    command,
+)
 
 Color = tuple[float, ...]
 GRASS, SAND, STONE, SNOW, DIRT = (
@@ -69,6 +76,38 @@ def _height(kind: str, x: float, y: float, size: float, shift: Vector) -> float:
     return max(0.0, 0.42 + base * 0.52)
 
 
+# Where _color_at changes its mind, so that the ground can be cut there: (which value, at what).
+HEIGHT, STEEP, GREEN, WAY = range(4)
+CUTS: dict[str, tuple[tuple[int, float], ...]] = {
+    "hills": ((HEIGHT, 0.60), (STEEP, 0.52), (GREEN, 0.25)),
+    "plains": ((HEIGHT, 0.60), (STEEP, 0.52), (GREEN, 0.25)),
+    "mountains": ((HEIGHT, 0.60), (STEEP, 0.52), (STEEP, 1.3), (GREEN, 0.25)),
+    "island": ((HEIGHT, 0.10), (HEIGHT, 0.60), (STEEP, 0.62), (GREEN, 0.25)),
+    "canyon": ((STEEP, 0.45),),
+}
+
+
+def _cut(
+    grid: bmesh.types.BMesh,
+    values: dict[bmesh.types.BMVert, list[float]],
+    which: int,
+    level: float,
+) -> None:
+    """Splits the faces along the line where one value crosses ``level``, so that the border between
+    two colours follows the land and not the grid."""
+    made = []
+    for edge in list(grid.edges):
+        a, b = edge.verts
+        low, high = values[a][which] - level, values[b][which] - level
+        if low * high < 0:
+            part = low / (low - high)
+            vert = bmesh.utils.edge_split(edge, a, part)[1]
+            values[vert] = [u + (w - u) * part for u, w in zip(values[a], values[b], strict=True)]
+            made.append(vert)
+    if made:
+        bmesh.ops.connect_verts(grid, verts=made)
+
+
 def _color_at(kind: str, height: float, slope: float) -> Color:
     if kind == "canyon":
         return (0.74, 0.44, 0.27, 1) if slope > 0.45 else (0.83, 0.63, 0.40, 1)
@@ -81,10 +120,11 @@ def _color_at(kind: str, height: float, slope: float) -> Color:
     return GRASS if height < 0.60 else (*tuple(c * 0.86 for c in GRASS[:3]), 1)
 
 
-def _beside(point: Vector, start: Vector, end: Vector, half: float) -> bool:
+def _outside(point: Vector, start: Vector, end: Vector, half: float) -> float:
+    """How far a point is outside a path: below zero it is on it."""
     line = (end - start).to_2d()
     along = (point - start).to_2d().dot(line) / max(line.length_squared, 1e-9)
-    return bool(((point - start).to_2d() - line * max(0.0, min(1.0, along))).length < half)
+    return float(((point - start).to_2d() - line * max(0.0, min(1.0, along))).length - half)
 
 
 def make_terrain(
@@ -107,19 +147,29 @@ def make_terrain(
                 z = level + (z - level) * part * part * (3 - 2 * part)
         vert.co.z = z * height
     grid.normal_update()
+    values = {
+        v: [
+            v.co.z / height,
+            (1 - abs(v.normal.z)) * 2.2,
+            _fractal(v.co.x, v.co.y, shift, 14, 2),
+            min((_outside(v.co, *path) for path in paths or []), default=1.0),
+        ]
+        for v in grid.verts
+    }
+    for which, level in CUTS[kind] + (((WAY, 0.0),) if paths else ()):
+        _cut(grid, values, which, level)
     colors: list[Color] = []
     for face in grid.faces:
-        slope = 1 - abs(face.normal.z)
-        middle = face.calc_center_median()
-        color = _color_at(kind, middle.z / height, slope * 2.2)
-        if any(_beside(middle, *path) for path in paths or []):
+        here = [sum(values[v][i] for v in face.verts) / len(face.verts) for i in range(4)]
+        color = _color_at(kind, here[HEIGHT], here[STEEP])
+        if here[WAY] < 0:
             color = DIRT
-        elif color == GRASS and _fractal(middle.x, middle.y, shift, 14, 2) > 0.25:
+        elif color == GRASS and here[GREEN] > 0.25:
             color = MEADOW
         if color not in colors:
             colors.append(color)
         face.material_index = colors.index(color)
-        face.smooth = False
+        face.smooth = True
     mesh = bpy.data.meshes.new(name)
     grid.to_mesh(mesh)
     grid.free()
@@ -165,6 +215,11 @@ def terrain(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
     collection = get_or_create_collection(None)
     made = [make_terrain(params["name"], params["kind"], params["size"], params["height"], params["detail"],
                          params["seed"], collection)]  # fmt: skip
+    try:  # cutting along the colour borders adds some triangles to the grid
+        check_tri_limit(scene_tris(), before, params["max_tris"], "This terrain")
+    except CommandError:
+        bpy.data.meshes.remove(made[0].data)
+        raise
     if params["water"]:
         level = params["height"] * {"island": 0.03, "canyon": 0.07}.get(params["kind"], 0.18)
         reach = params["size"] * (2 if params["kind"] == "island" else 1)

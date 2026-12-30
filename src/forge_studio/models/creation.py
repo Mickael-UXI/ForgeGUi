@@ -454,6 +454,11 @@ class CreatePropInput(ToolInput):
         default_factory=lambda: [0.0, 0.0, 0.0], description="Where it stands, metres."
     )
     rotation_deg: float = Field(0.0, ge=-360, le=360, description="Turn around the vertical axis.")
+    look: Literal["smooth", "faceted"] = Field(
+        "smooth",
+        description="smooth: rounded corners and soft shading, the default. faceted: hard low-poly "
+        "faces, only when the user asks for that style.",
+    )
 
 
 class PropData(BaseModel):
@@ -477,7 +482,7 @@ class ModelPart(ToolInput):
     )
     size: Vec3 | None = Field(None, description="box and ball: width, depth and height.")
     taper: float = Field(1.0, ge=0, le=3, description="box: how wide the upper side is.")
-    detail: int = Field(2, ge=1, le=4, description="ball: 1 is a rough gem, 3 is round.")
+    detail: int = Field(3, ge=1, le=4, description="ball: 1 is a rough gem, 3 is round.")
     profile: Annotated[list[Pair], Field(min_length=2, max_length=100)] | None = Field(
         None,
         description="lathe: [radius, height] from the bottom to the top. Radius 0 makes a point; "
@@ -489,7 +494,7 @@ class ModelPart(ToolInput):
         description="tube: [width, depth] for all of it or for every point; [0, 0] is a point.",
     )
     smooth_steps: int = Field(1, ge=1, le=12, description="tube: more bends the path softly.")
-    sides: int = Field(12, ge=3, le=64, description="lathe and tube: corners around; 4 is square.")
+    sides: int = Field(20, ge=3, le=64, description="lathe and tube: corners around; 4 is square.")
     outline: Annotated[list[Pair], Field(min_length=3, max_length=200)] | None = Field(
         None, description="plate: [x, z] corners in order; it faces the front."
     )
@@ -500,11 +505,15 @@ class ModelPart(ToolInput):
     color: Color = Field("#9AA0A8", description="Hex or a basic name.")
     roughness: float = Field(0.6, ge=0, le=1, description="0 is a mirror, 1 is chalk.")
     metallic: float = Field(0.0, ge=0, le=1, description="1 for bare metal.")
-    smooth: bool = Field(False, description="Soft shading; edges that bend sharply stay hard.")
-    bevel: float = Field(
-        0.0, ge=0, le=10, description="Width of the cut along hard edges. It catches the light."
+    smooth: bool = Field(True, description="Soft shading; edges that bend sharply stay hard.")
+    bevel: float | None = Field(
+        None,
+        ge=0,
+        le=10,
+        description="Width of the rounding along hard edges. Leave it out: the edges are then "
+        "rounded to suit the part. 0 keeps sharp corners, only for a cube-like look on purpose.",
     )
-    bevel_steps: int = Field(1, ge=1, le=4, description="1 is a flat cut, 3 is round.")
+    bevel_steps: int = Field(3, ge=1, le=4, description="1 is a flat cut, 3 is round.")
     at: Vec3 = Field(default_factory=lambda: [0.0, 0.0, 0.0], description="Where its middle is.")
     turn: Vec3 = Field(
         default_factory=lambda: [0.0, 0.0, 0.0], description="Degrees around X, then Y, then Z."

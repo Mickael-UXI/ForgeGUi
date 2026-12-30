@@ -1663,7 +1663,7 @@
       "read_only_hint": false,
       "title": "Build your own creature"
     },
-    "description": "Builds a creature from pieces that you describe: blocks on a grid, tubes with leaves, feathers or scales, horns, crystals, eyes. Every piece gets a bone at its joint, one side can be mirrored, shapes can melt into one skin, and ready motions for two or four legs move it at once.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For a pet, monster or boss that nobody has. Write its one idea in a sentence first, then the big shapes, then layers, then small things. Render it, change the pieces, delete the old one and call it again.\nReturns: The mesh, its skeleton, and the clips with their marks in seconds.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "description": "Builds a creature from pieces that you describe: shapes on a grid (rounded unless look is 'blocks'), tubes with leaves, feathers or scales, horns, crystals, eyes. Every piece gets a bone at its joint, one side can be mirrored, shapes can melt into one skin, and ready motions for two or four legs move it at once.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For a pet, monster or boss that nobody has. Write its one idea in a sentence first, then the big shapes, then layers, then small things. Render it, change the pieces, delete the old one and call it again.\nReturns: The mesh, its skeleton, and the clips with their marks in seconds.\nUnits: metres, Z-up (Blender); angles in degrees.",
     "input_schema": {
       "$defs": {
         "CreaturePiece": {
@@ -1904,6 +1904,16 @@
           "title": "Location",
           "type": "array"
         },
+        "look": {
+          "default": "smooth",
+          "description": "smooth: rounded bodies, the default. blocks: the look of little cubes (voxels, toy bricks, studs), only when the user asks for it.",
+          "enum": [
+            "smooth",
+            "blocks"
+          ],
+          "title": "Look",
+          "type": "string"
+        },
         "motion": {
           "default": "none",
           "description": "Ready clips. quadruped: Idle, Walk, Happy, Strike, and Fly with wings. biped: Idle, Walk, Slam, Roar, Hurt, Defeat.",
@@ -2031,15 +2041,22 @@
               "type": "array"
             },
             "bevel": {
-              "default": 0.0,
-              "description": "Width of the cut along hard edges. It catches the light.",
-              "maximum": 10,
-              "minimum": 0,
-              "title": "Bevel",
-              "type": "number"
+              "anyOf": [
+                {
+                  "maximum": 10,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Width of the rounding along hard edges. Leave it out: the edges are then rounded to suit the part. 0 keeps sharp corners, only for a cube-like look on purpose.",
+              "title": "Bevel"
             },
             "bevel_steps": {
-              "default": 1,
+              "default": 3,
               "description": "1 is a flat cut, 3 is round.",
               "maximum": 4,
               "minimum": 1,
@@ -2055,7 +2072,7 @@
               "type": "string"
             },
             "detail": {
-              "default": 2,
+              "default": 3,
               "description": "ball: 1 is a rough gem, 3 is round.",
               "maximum": 4,
               "minimum": 1,
@@ -2194,7 +2211,7 @@
               "type": "string"
             },
             "sides": {
-              "default": 12,
+              "default": 20,
               "description": "lathe and tube: corners around; 4 is square.",
               "maximum": 64,
               "minimum": 3,
@@ -2221,7 +2238,7 @@
               "title": "Size"
             },
             "smooth": {
-              "default": false,
+              "default": true,
               "description": "Soft shading; edges that bend sharply stay hard.",
               "title": "Smooth",
               "type": "boolean"
@@ -3189,7 +3206,7 @@
       "read_only_hint": false,
       "title": "Create a block prop"
     },
-    "description": "Builds one of 107 map props made of studded blocks: trees, light versions of them for the far view, cacti, flowers, houses, a windmill, fences, gates, clouds, and floors, banks, peaks and rivers of six biomes. All blocks have one size, so everything fits together.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For Roblox maps in the look of toy bricks. For smooth low-poly props use forge_create_prop; do not mix the two in one map.\nReturns: The object with its size, triangles and materials.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "description": "Only for who wants a toy-brick or voxel world. Builds one of 107 map props made of studded blocks: trees, light versions of them for the far view, cacti, flowers, houses, a windmill, fences, gates, clouds, and floors, banks, peaks and rivers of six biomes. All blocks have one size, so everything fits together.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For Roblox maps in the look of toy bricks. For smooth low-poly props use forge_create_prop; do not mix the two in one map.\nReturns: The object with its size, triangles and materials.\nUnits: metres, Z-up (Blender); angles in degrees.",
     "input_schema": {
       "additionalProperties": false,
       "properties": {
@@ -3972,7 +3989,7 @@
       "read_only_hint": false,
       "title": "Create a creature"
     },
-    "description": "Builds one of 17 finished creatures in studs for Roblox: guardians, bosses, block pets, a hero and an R6 outfit. Each is one coloured mesh on a skeleton with its own clips (Idle, Walk, attacks, roars) and marks such as Windup and Hit.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For a boss, a guardian or a pet with a finished look, or to see how a good one is built before you make your own with forge_build_creature. Another hue is the same creature in another colour, not a new one.\nReturns: The mesh, its skeleton, and the clips with their marks in seconds.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "description": "Builds one of 17 finished creatures in studs for Roblox: guardians, bosses, pets, a hero and an R6 outfit, rounded unless look is 'blocks'. Each is one coloured mesh on a skeleton with its own clips (Idle, Walk, attacks, roars) and marks such as Windup and Hit.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: For a boss, a guardian or a pet with a finished look, or to see how a good one is built before you make your own with forge_build_creature. Another hue is the same creature in another colour, not a new one.\nReturns: The mesh, its skeleton, and the clips with their marks in seconds.\nUnits: metres, Z-up (Blender); angles in degrees.",
     "input_schema": {
       "additionalProperties": false,
       "properties": {
@@ -4040,6 +4057,16 @@
           "minItems": 3,
           "title": "Location",
           "type": "array"
+        },
+        "look": {
+          "default": "smooth",
+          "description": "smooth: rounded bodies, the default. blocks: the look of little cubes (voxels, toy bricks, studs), only when the user asks for it.",
+          "enum": [
+            "smooth",
+            "blocks"
+          ],
+          "title": "Look",
+          "type": "string"
         },
         "name": {
           "default": "Creature",
@@ -5051,6 +5078,16 @@
           "minItems": 3,
           "title": "Location",
           "type": "array"
+        },
+        "look": {
+          "default": "smooth",
+          "description": "smooth: rounded corners and soft shading, the default. faceted: hard low-poly faces, only when the user asks for that style.",
+          "enum": [
+            "smooth",
+            "faceted"
+          ],
+          "title": "Look",
+          "type": "string"
         },
         "name": {
           "anyOf": [

@@ -44,7 +44,17 @@ class Tint(ToolInput):
     brightness: float = Field(1.0, ge=0.3, le=2, description="1 leaves it as it is.")
 
 
+Look = Annotated[
+    Literal["smooth", "blocks"],
+    Field(
+        description="smooth: rounded bodies, the default. blocks: the look of little cubes (voxels, "
+        "toy bricks, studs), only when the user asks for it."
+    ),
+]
+
+
 class CreateCreatureInput(Tint):
+    look: Look = "smooth"
     kind: ReadyCreature = Field(
         description="teju_jagua: lizard with seven dog heads. boi_bumba: festival bull. "
         "root_beast: stump on eight roots. eclipse_jaguar: gold guardian on two legs. mapinguari: "
@@ -162,6 +172,7 @@ class CreaturePiece(ToolInput):
 
 
 class BuildCreatureInput(ToolInput):
+    look: Look = "smooth"
     name: str = Field(min_length=1, max_length=50, description="Name of the mesh.")
     pieces: Annotated[list[CreaturePiece], Field(min_length=1, max_length=60)] = Field(
         description="Rigid pieces on joints, all placed where they are at rest, feet at Z = 0."

@@ -17,7 +17,13 @@ Weights = dict[str, float]
 
 
 class Builder:
-    """Collects parts in one mesh. Every colour becomes one material slot."""
+    """Collects parts in one mesh. Every colour becomes one material slot.
+
+    ``soft`` rounds the corners of boxes and shades everything softly, for things that should not
+    look like stacked cubes.
+    """
+
+    soft = False
 
     def __init__(self) -> None:
         self.bm = bmesh.new()
@@ -56,6 +62,7 @@ class Builder:
         taper: float = 1.0, weights: Weights | None = None, **look: Any,
     ) -> list[bmesh.types.BMVert]:  # fmt: skip
         """``taper`` scales the upper side."""
+        before = set(self.bm.verts) if self.soft else set()
         made = bmesh.ops.create_cube(self.bm, size=1.0)["verts"]
         place = Matrix.Translation(Vector(center)) @ (turn.to_4x4() if turn else Matrix())
         for vert in made:
@@ -64,7 +71,14 @@ class Builder:
                 (vert.co.x * size[0] * wide, vert.co.y * size[1] * wide, vert.co.z * size[2])
             )
             self.weigh(vert, weights)
-        self.paint({f for v in made for f in v.link_faces}, color, False, **look)
+        if self.soft:
+            edges = list({e for v in made for e in v.link_edges})
+            bmesh.ops.bevel(
+                self.bm, geom=edges, offset=0.18 * min(size), offset_type="OFFSET", segments=2,
+                profile=0.5, affect="EDGES", clamp_overlap=True,
+            )  # fmt: skip
+            made = [v for v in self.bm.verts if v not in before]
+        self.paint({f for v in made for f in v.link_faces}, color, self.soft, **look)
         return made
 
     def ball(
@@ -72,6 +86,8 @@ class Builder:
         seed: int = 0, smooth: bool = True, weights: Weights | None = None, **look: Any,
     ) -> list[bmesh.types.BMVert]:  # fmt: skip
         """``rough`` moves the surface with noise, for rocks and leaves."""
+        if self.soft:
+            detail, rough, smooth = max(detail + 1, 3) if detail > 1 else 2, rough * 0.6, True
         made = bmesh.ops.create_icosphere(self.bm, subdivisions=detail, radius=1.0)["verts"]
         shift = Vector((seed * 7.31, seed * 3.17, seed * 1.93))
         for vert in made:
@@ -92,6 +108,8 @@ class Builder:
 
         ``turn`` moves the corners around, in radians: 4 sides and pi / 4 make a square bar.
         """
+        if self.soft:
+            sides, smooth = max(sides, min(2 * sides, 16)), True
         centers = [Vector(r[0]) for r in rings]
         made: list[list[bmesh.types.BMVert]] = []
         for index, (_, wide, deep, weights) in enumerate(rings):
@@ -135,6 +153,9 @@ class Builder:
 
     def finish(self, name: str, collection: bpy.types.Collection) -> bpy.types.Object:
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
+        if self.soft:  # what bends sharply keeps its edge, the rest is shaded as one surface
+            for edge in self.bm.edges:
+                edge.smooth = not edge.is_manifold or edge.calc_face_angle(0.0) < math.radians(40)
         mesh = bpy.data.meshes.new(name)
         self.bm.to_mesh(mesh)
         self.bm.free()

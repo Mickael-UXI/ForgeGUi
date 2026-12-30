@@ -373,11 +373,16 @@ KINDS: dict[str, tuple[Maker, Color]] = {
 }  # fmt: skip
 
 
+FACETED = ("rock", "crystal")  # these are angular in life
+
+
 def make(
-    kind: str, name: str, seed: int, collection: bpy.types.Collection, color: Color | None = None
-) -> bpy.types.Object:
+    kind: str, name: str, seed: int, collection: bpy.types.Collection, color: Color | None = None,
+    soft: bool = True,
+) -> bpy.types.Object:  # fmt: skip
     maker, usual = KINDS[kind]
     builder = Builder()
+    builder.soft = soft and kind not in FACETED
     maker(builder, random.Random(seed), tuple(color) if color else usual)
     return builder.finish(name, collection)
 
@@ -393,6 +398,7 @@ def make(
         "location": S.vec(3, default=[0.0, 0.0, 0.0]),
         "rotation_deg": S.num(default=0.0, minimum=-360, maximum=360),
         "max_tris": S.int(default=None, minimum=1),
+        "look": S.str(default="smooth", choices=("smooth", "faceted")),
     },
     mutating=True,
 )  # fmt: skip
@@ -400,8 +406,9 @@ def create(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
     before = scene_tris()
     name = params["name"] or params["kind"].capitalize()
     obj = make(
-        params["kind"], name, params["seed"], get_or_create_collection(None), params["color"]
-    )
+        params["kind"], name, params["seed"], get_or_create_collection(None), params["color"],
+        soft=params["look"] == "smooth",
+    )  # fmt: skip
     try:
         check_tri_limit(scene_tris(), before, params["max_tris"], "This prop")
     except CommandError:

@@ -3,7 +3,7 @@ name: forge-low-poly-style
 description: Gives models a consistent low-poly look with few triangles, flat faces and a small palette. Use when someone says low poly, stylised, simple, cartoon, faceted, cosy, or wants assets that match in a small or mobile game. Do not use for realistic assets or for reducing the triangles of a finished detailed model; the LOD skill does that.
 license: MIT
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   area: models
 ---
 
@@ -14,7 +14,7 @@ Low poly is a style and not a lack. Few faces only look good when every one of t
 ## Procedure
 
 1. Choose the palette first: four to six colours. One dark, one light, one accent. Write them down as hex values and use nothing else.
-2. Look whether `forge_create_prop` has it; those 22 already share this style.
+2. Look whether `forge_create_prop` has it; call it with `look: "faceted"` for this style.
 3. Else use `forge_build_model` with few corners: `sides: 6` to `10` for round things, `detail: 1` for balls, `smooth: false`. With single
    primitives it is `segments` and `subdivisions: 1`.
 4. Break the regularity: move a few points with `forge_edit_mesh`, turn copies, make one side larger. Nature is never even.
@@ -71,5 +71,6 @@ These calls run in this order in a new project. Change names and numbers, keep t
 
 ## Changes
 
+- 1.2.0: ready props are soft unless `look: "faceted"` is asked for.
 - 1.1.0: points to building from parts.
 - 1.0.0: first version.

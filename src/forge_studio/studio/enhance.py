@@ -37,7 +37,9 @@ Rewrite it so that an agent makes exactly what the user has in mind at the first
   part that means nothing for this wish.
   1. Goal: one or two sentences on what it is, for whom and where it will be seen.
   2. What one sees: every part with size, shape, material and colour; what is seen first.
-  3. Style: what it looks like and what it must not look like.
+  3. Style: what it looks like and what it must not look like. For anything modelled, ask for
+     rounded, organic shapes with a clear silhouette and not stacked cubes or a voxel look, unless
+     the user wants blocks.
   4. Behaviour: what moves, sounds, can be clicked or happens after what; with times.
   5. Technical: target program or engine, triangles, textures, names, files that come out. For code:
      who may do it, what is checked, what happens when it fails.

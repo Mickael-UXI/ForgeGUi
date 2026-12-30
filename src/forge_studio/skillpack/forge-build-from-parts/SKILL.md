@@ -3,7 +3,7 @@ name: forge-build-from-parts
 description: Builds a finished stylised model in one call out of shaped parts, with bevels, colours and mirrored sides, and reads the findings. Use when someone wants a weapon, furniture, vehicle, machine, egg, trophy, toy or building that is not a ready-made prop, or says that a model looks like stacked cubes. Do not use for people and animals, or for one body that needs cuts.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   area: models
 ---
 
@@ -31,7 +31,7 @@ outline, a wheel a profile, a horn a path. `forge_build_model` takes all of them
 | Wheel, bottle, handle, column, egg | `lathe` | Radius 0 at an end closes it to a point |
 | Tyre, ring, crown band | `lathe` | First and last pair equal |
 | Horn, cable, hoop, bent handle | `tube` | `smooth_steps` 4 to 6, `widths` from thick to `[0, 0]` |
-| Board, block, body of a machine | `box` | Always a bevel; `taper` 0.8 to 0.95 takes the stiffness away |
+| Board, block, body of a machine | `box` | Rounded on its own; `taper` 0.8 to 0.95 takes the stiffness away |
 | Jewel | `ball` with `detail: 1`, or `lathe` with 5 to 8 sides | `smooth: false`, roughness 0.1 |
 | Turned wheel on a cart | `lathe` with `turn: [90, 0, 0]` | `repeat` 2 with a `step` across |
 
@@ -90,4 +90,5 @@ again. More detail would not have helped.
 
 ## Changes
 
+- 1.1.0: corners are rounded and shading is soft without being asked; `bevel: 0` gives hard corners.
 - 1.0.0: first version.

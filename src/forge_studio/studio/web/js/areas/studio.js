@@ -30,6 +30,7 @@ const GAMES = {
   tycoon: ["Tycoon", "Everybody builds a factory with droppers, a belt and pads to buy at.", "Plots", "Things to buy on each plot"],
   obby: ["Obby", "Stages of jumps over the sky, each with another obstacle and a checkpoint.", "Stages", "Jumps in each stage"],
   arena: ["Arena", "Two castles, three lanes and zones to capture, the same for both teams.", "Zones to capture", "Hiding places of each team"],
+  lane: ["Speed run", "A long run through one land after another, between cliffs, with flags and studs.", "Zones", "Spots in each zone"],
 };
 const view = (game) => h("img", { src: `/static/maps/${game}.webp`, alt: "", width: "560", height: "350", loading: "lazy", draggable: "false" });
 const SELF_PLACED = new Set(["forge_create_game_map", "forge_create_map", "forge_create_terrain"]);
@@ -232,9 +233,9 @@ export class Area {
     if (name === "forge_create_character") only = only.filter((f) => (value === "humanoid" ? f !== "horns" : f !== "hair"));
     if (name === "forge_create_3d_object") only = only.filter((f) => (f !== "text" || value === "text"));
     const game = name === "forge_create_game_map";
-    if (game && value !== "simulator") only = only.filter((f) => f !== "zones");
+    if (game && !["simulator", "lane"].includes(value)) only = only.filter((f) => f !== "zones");
     const form = formFor(schema, { only, objects: [], titles: game ? { zones: t("Land of each zone"), places: t(GAMES[value][2]), slots: t(GAMES[value][3]), seed: t("Variation"), replace: t("Replace the map of this name") } : {},
-      start: { [kind]: value, ...(value === "text" ? { text: "Forge" } : {}), ...(game ? { language, replace: true } : {}) } });
+      start: { [kind]: value, ...(value === "text" ? { text: "Forge" } : {}), ...(game ? { language, replace: true } : {}), ...(value === "lane" ? { theme: "meadow" } : {}) } });
     const out = h("div", { class: "answer", role: "status" });
     return [h("button", { class: "quiet back", onclick: () => { this.making = null; this.drawSide(); } }, icon("undo"), t("All things")),
       h("form", { class: "make", onsubmit: (e) => {

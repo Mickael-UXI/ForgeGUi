@@ -416,3 +416,96 @@ def test_the_signs_of_an_arena_can_be_read() -> None:
     plan = plan_map(Wish(game="arena", places=4, language="pt", title="Batalha dos Dragões"))
     texts = {p.text for _, p in standing(plan) if p.text}
     assert {"BATALHA DOS DRAGÕES", "LOJA", "VERMELHO", "AZUL", "A", "B", "C", "D"} <= texts
+
+
+# --- lane -----------------------------------------------------------------------------------------
+
+# The lands of the user's pictures: meadow, blossom, desert, jade, canyon and neon night.
+LANDS = ("meadow", "blossom", "desert", "jade", "canyon", "neon")
+
+
+def zones(plan: Plan) -> list[Place]:
+    return [p for p in plan.places if p.kind == "zone"]
+
+
+def land(plan: Plan, x: float, z: float) -> set[str]:
+    return {t for t in THEMES if ground(plan, x, z) in {p.color for p in LOOKS[t].ground}}
+
+
+def test_a_lane_runs_through_one_land_after_another() -> None:
+    plan = made("lane", "meadow")
+    assert [z.name for z in zones(plan)] == [f"Zone{i}" for i in range(1, 7)]
+    assert [land(plan, 0, z.at[2]) for z in zones(plan)] == [{t} for t in LANDS]
+    ways = [p.at[2] for p in (plan.place("Spawn"), *zones(plan), plan.place("Finish"))]
+    assert ways == sorted(ways, reverse=True), "one runs from the front to the back"
+    assert not Walk(plan, 1.5).lost(plan, 4)
+
+
+def test_the_lands_of_a_lane_can_be_chosen_and_counted() -> None:
+    plan = plan_map(Wish(game="lane", theme="neon", zones=("desert", "snow")))
+    assert [land(plan, 0, z.at[2]) for z in zones(plan)] == [{"desert"}, {"snow"}]
+    three = plan_map(Wish(game="lane", theme="desert", places=3))
+    assert [land(three, 0, z.at[2]) for z in zones(three)] == [{"desert"}, {"meadow"}, {"blossom"}]
+
+
+def test_a_lane_is_a_checkered_way_between_two_steps_of_cliffs() -> None:
+    plan = made("lane", "meadow")
+    walk = Walk(plan, 0, floors=("Cliffs",))
+    for zone in zones(plan):
+        z = zone.at[2]
+        # A land with a river has water on the left, up to -17.
+        tones = {ground(plan, x, z + dz) for x in range(-15, 25, 3) for dz in range(0, 24, 3)}
+        assert len(tones) >= 2, "two tones side by side"
+        for side in (-1, 1):
+            step, higher = walk.height(side * 42, z), walk.height(side * 66, z)
+            assert 14 <= step <= 22 and 24 <= higher <= 38, (zone.name, side, step, higher)
+
+
+def test_nothing_blocks_the_run_of_a_lane() -> None:
+    plan = made("lane", "meadow")
+    half = 24.0
+    end, start = plan.place("Finish").at[2], plan.place("Zone1").at[2]
+    blocking = [
+        (t.name, p.name) for t, p in standing(plan)
+        if not p.ghost and t.folder != "Ground" and end + 4 < p.at[2] < start and abs(p.at[0]) < half
+        and p.low < 5 and p.high > 2
+    ]  # fmt: skip
+    assert not blocking, blocking[:8]
+
+
+def test_a_lane_has_its_bunting_posts_lines_clouds_and_mountains() -> None:
+    plan = made("lane", "meadow")
+    names = Counter(t.name for t in plan.walk())
+    assert names["Bunting"] == len(zones(plan)) + 1, "before every land and at the end"
+    assert names["Post"] >= 2 * len(zones(plan)) and names["Line"] >= len(zones(plan))
+    assert names["Cloud"] >= 6 and names["Peak"] >= 2 * len(zones(plan))
+    assert all(t.backdrop for t in plan.walk() if t.name in ("Cloud", "Peak"))
+
+
+def test_a_lane_has_a_lobby_to_buy_and_sell_in_and_places_along_the_way() -> None:
+    plan = made("lane", "meadow", slots=5)
+    names = {t.name for t in plan.walk()}
+    assert {"Spawn", "Shop", "Sell", "Farm", "Title", "Trophy"} <= names
+    slots = [p for p in plan.places if p.kind == "slot"]
+    assert len(slots) == 5 * len(zones(plan)) and {"Zone1Slot1", "Zone6Slot5"} <= {
+        p.name for p in slots
+    }
+    assert {p.name for p in plan.places if p.kind == "gate"} == {f"Gate{i}" for i in range(1, 7)}
+    checkpoints = [t for t in plan.walk() if "Checkpoint" in t.tags]
+    assert [t.attributes["Zone"] for t in checkpoints] == list(range(1, 7))
+    assert [t for t in plan.walk() if "Finish" in t.tags]
+
+
+def test_every_land_of_a_lane_has_something_to_remember_it_by() -> None:
+    plan = made("lane", "meadow")
+    marks = [t for t in plan.walk() if t.folder == "Landmarks" and "Zone" in t.attributes]
+    assert sorted(t.attributes["Zone"] for t in marks) == list(range(1, 7))
+    shapes = {tuple(p.shape + str(p.size) for p in m.parts) for m in marks}
+    assert len(shapes) == 6
+
+
+def test_the_studs_of_toy_bricks_are_on_a_lane_and_only_when_wished_elsewhere() -> None:
+    assert made("lane", "meadow").studs
+    assert not made("steal", "dragon").studs
+    assert plan_map(Wish(game="steal", studs=True)).studs
+    assert not plan_map(Wish(game="lane", studs=False)).studs

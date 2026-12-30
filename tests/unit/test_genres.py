@@ -14,6 +14,8 @@ from forge_studio.studio.kits import plain
     ("um SIMULADOR de pets", "simulator"), ("tycoon de pizza", "tycoon"),
     ("um jogo de fábrica de doces", "tycoon"), ("obby de lava com 12 fases", "obby"),
     ("mapa de batalha para dois times", "arena"), ("a pvp arena", "arena"),
+    ("um jogo de speed run no roblox", "lane"), ("+1 speed map para roblox", "lane"),
+    ("mapa de escape do dragão no roblox", "lane"), ("mapa de corrida pro meu jogo", "lane"),
 ])  # fmt: skip
 def test_the_map_builder_is_named_with_the_kind_that_fits(wish: str, kind: str) -> None:
     facts = facts_for(wish)
@@ -37,6 +39,18 @@ def test_games_that_no_builder_makes_have_facts_too(wish: str, has: str) -> None
 ])  # fmt: skip
 def test_what_is_no_game_gets_no_facts(wish: str) -> None:
     assert facts_for(wish) == ""
+
+
+@pytest.mark.parametrize("wish", [
+    "jogo de corrida de kart", "jogo de corrida de carro no roblox", "mapa de terror para fugir do monstro",
+    "um escape room no roblox",
+])  # fmt: skip
+def test_a_run_of_lands_is_not_offered_for_other_games(wish: str) -> None:
+    assert "kind `lane`" not in facts_for(wish)
+
+
+def test_a_wish_for_a_slop_map_hears_about_the_studs() -> None:
+    assert "`studs` true" in facts_for("mapa slop para roube um dragão")
 
 
 def test_a_game_of_no_known_kind_is_asked_about() -> None:

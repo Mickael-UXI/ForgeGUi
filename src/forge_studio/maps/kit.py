@@ -30,7 +30,8 @@ class Wish:
     seed: int = 1
     language: str = "en"
     title: str = ""
-    zones: tuple[str, ...] = ()  # the theme of each zone of a simulator; none: all in turn
+    zones: tuple[str, ...] = ()  # the theme of each zone or land; none: all in turn
+    studs: bool | None = None  # None: as the game usually has them
 
 
 class Kit:
@@ -164,8 +165,10 @@ class Kit:
                 return
 
     def plan(self, floor: Rect) -> Plan:
+        studs = self.wish.game == "lane" if self.wish.studs is None else self.wish.studs
         plan = Plan(
-            self.wish.game, self.wish.theme, self.main.light, self.things, self.places, floor
-        )
+            self.wish.game, self.wish.theme, self.main.light, self.things, self.places, floor,
+            studs=studs,
+        )  # fmt: skip
         settle(plan.walk())
         return plan

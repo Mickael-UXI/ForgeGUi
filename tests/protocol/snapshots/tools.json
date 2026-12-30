@@ -4109,7 +4109,7 @@
       "read_only_hint": false,
       "title": "Create a map for a game"
     },
-    "description": "Builds the whole map of a Roblox game in one step, in the scale of a player: 'Steal a ...' games with a belt and bases, simulators with zones behind gates, tycoons with plots, obbies with stages of jumps, and arenas for two teams. Each has a start, a shop, boards, landmarks, cliffs and the plants of its theme, and ways that were measured with the walk and the jump of a player. It is built in Blender and written as a model and as a place for Roblox Studio. Scripts find things by tags: LockPad and BaseGate (steal), ZoneGate, EggStand and Breakable (simulator), Plot, BuyPad and Machine (tycoon), Checkpoint, Stage, Kill, Mover, Spinner, Vanish and Fake (obby), Castle, Flag, TeamSpawn, TeamDoor, CaptureZone and Boost (arena), and Shop, Spawn and Leaderboard everywhere; attributes such as PlotId, Slot, Zone, Stage and Team tell which one it is.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: First choice for a map that people will play on, such as 'Steal a Dragon'. Do not build such a map from single shapes. Call it again with replace to try another theme, size or seed. For a landscape without a game use forge_create_map.\nReturns: Where everything belongs (starts, shops, bases and pedestals, zones, pads, checkpoints, teams), what it costs, and the two files for Roblox.\nUnits: metres, Z-up (Blender); angles in degrees.",
+    "description": "Builds the whole map of a Roblox game in one step, in the scale of a player: 'Steal a ...' games with a belt and bases, simulators with zones behind gates, tycoons with plots, obbies with stages of jumps, arenas for two teams, and stud-block lanes for speed, race and escape games. Each has a start, a shop, boards, landmarks, cliffs and the plants of its theme, and ways that were measured with the walk and the jump of a player. It is built in Blender and written as a model and as a place for Roblox Studio. Scripts find things by tags: LockPad and BaseGate (steal), ZoneGate, EggStand and Breakable (simulator), Plot, BuyPad and Machine (tycoon), Checkpoint, Stage, Kill, Mover, Spinner, Vanish and Fake (obby), Castle, Flag, TeamSpawn, TeamDoor, CaptureZone and Boost (arena), Checkpoint and Finish (lane), and Shop, Spawn and Leaderboard everywhere; attributes such as PlotId, Slot, Zone, Stage and Team tell which one it is.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: First choice for a map that people will play on, such as 'Steal a Dragon' or '+1 Speed'. Do not build such a map from single shapes. Call it again with replace to try another theme, size or seed. For a landscape without a game use forge_create_map.\nReturns: Where everything belongs (starts, shops, bases and pedestals, zones, pads, checkpoints, teams), what it costs, and the two files for Roblox.\nUnits: metres, Z-up (Blender); angles in degrees.",
     "input_schema": {
       "additionalProperties": false,
       "properties": {
@@ -4122,13 +4122,14 @@
           "type": "number"
         },
         "game": {
-          "description": "steal: creatures come along a belt, everybody has a base with pedestals, and others break in ('Steal a ...'). simulator: a start with shops, and zones behind gates that open one after the other, each with eggs and things to break. tycoon: everybody builds a factory with droppers, a belt and pads to buy at, around a square. obby: stages of jumps over the sky, each with another kind of obstacle and a checkpoint before it, from a start up to the finish. arena: two castles, three lanes with cover and zones to capture between them, stands with a crowd, and a lobby behind glass for those who wait.",
+          "description": "steal: creatures come along a belt, everybody has a base with pedestals, and others break in ('Steal a ...'). simulator: a start with shops, and zones behind gates that open one after the other, each with eggs and things to break. tycoon: everybody builds a factory with droppers, a belt and pads to buy at, around a square. obby: stages of jumps over the sky, each with another kind of obstacle and a checkpoint before it, from a start up to the finish. arena: two castles, three lanes with cover and zones to capture between them, stands with a crowd, and a lobby behind glass for those who wait. lane: a long stud-block corridor through one land after another, between two steps of cliffs, with a lobby of shops in front and a trophy at the end, as speed, race, escape and '+1 per step' games have.",
           "enum": [
             "steal",
             "simulator",
             "tycoon",
             "obby",
-            "arena"
+            "arena",
+            "lane"
           ],
           "title": "Game",
           "type": "string"
@@ -4163,7 +4164,7 @@
             }
           ],
           "default": null,
-          "description": "steal: bases for players (8). simulator: zones (5). tycoon: plots (6). obby: stages (10). arena: zones to capture (3).",
+          "description": "steal: bases for players (8). simulator: zones (5). tycoon: plots (6). obby: stages (10). arena: zones to capture (3). lane: lands along the way (6).",
           "title": "Places"
         },
         "replace": {
@@ -4193,7 +4194,7 @@
         },
         "slots": {
           "default": 8,
-          "description": "steal: pedestals in each base. simulator: things to break in each zone. tycoon: things to buy on each plot. obby: jumps in each stage. arena: things to hide behind, for each team.",
+          "description": "steal: pedestals in each base. simulator: things to break in each zone. tycoon: things to buy on each plot. obby: jumps in each stage. arena: things to hide behind, for each team. lane: places along each land.",
           "maximum": 12,
           "minimum": 4,
           "title": "Slots",
@@ -4205,6 +4206,19 @@
           "title": "Snapshot",
           "type": "boolean"
         },
+        "studs": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The bumps of toy bricks on every block, as speed and escape games have them. Empty: only a lane has them.",
+          "title": "Studs"
+        },
         "theme": {
           "description": "Decides the colours, the plants, the landmarks and the light.",
           "enum": [
@@ -4215,7 +4229,10 @@
             "snow",
             "desert",
             "haunted",
-            "neon"
+            "neon",
+            "blossom",
+            "jade",
+            "canyon"
           ],
           "title": "Theme",
           "type": "string"
@@ -4228,7 +4245,7 @@
           "type": "string"
         },
         "zones": {
-          "description": "simulator: the theme of each zone in order. Empty: all other themes in turn.",
+          "description": "simulator and lane: the theme of each zone or land in order. Empty: the others in turn.",
           "items": {
             "enum": [
               "dragon",
@@ -4238,7 +4255,10 @@
               "snow",
               "desert",
               "haunted",
-              "neon"
+              "neon",
+              "blossom",
+              "jade",
+              "canyon"
             ],
             "type": "string"
           },

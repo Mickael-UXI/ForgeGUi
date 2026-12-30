@@ -135,3 +135,18 @@ async def test_a_map_that_is_too_large_leaves_nothing_behind(app: AppContext) ->
     project = app.projects.active
     assert project is not None
     assert not list(app.projects_manager.directory(project).glob("exports/maps/*"))
+
+
+async def test_toy_bricks_show_their_studs_in_the_picture_too(app: AppContext) -> None:
+    lane: dict[str, Any] = {"game": "lane", "places": 2, "slots": 4, "theme": "meadow"}
+    made = await build(app, **lane)
+    assert made.ok, made.summary
+    seen = (await call(app, "forge_inspect_material", objects=["Candies_Floor"])).data
+    pictures = [t for m in seen.materials for t in m.textures]
+    assert pictures and all(t.packed and "Base Color" in t.linked_to for t in pictures)
+    assert all(o.uv_maps for o in seen.objects)
+
+    plain = await build(app, **lane, studs=False, replace=True)
+    assert plain.ok, plain.summary
+    seen = (await call(app, "forge_inspect_material", objects=["Candies_Floor"])).data
+    assert not [t for m in seen.materials for t in m.textures]

@@ -10,18 +10,24 @@ from forge_studio.models.common import ToolInput
 from forge_studio.models.creation import SEED
 from forge_studio.models.modeling import SnapshotFlag
 
-MapTheme = Literal["dragon", "meadow", "jungle", "candy", "snow", "desert", "haunted", "neon"]
+MapTheme = Literal[
+    "dragon", "meadow", "jungle", "candy", "snow", "desert", "haunted", "neon", "blossom", "jade",
+    "canyon",
+]  # fmt: skip
 
 
 class CreateGameMapInput(ToolInput):
-    game: Literal["steal", "simulator", "tycoon", "obby", "arena"] = Field(
+    game: Literal["steal", "simulator", "tycoon", "obby", "arena", "lane"] = Field(
         description="steal: creatures come along a belt, everybody has a base with pedestals, and "
         "others break in ('Steal a ...'). simulator: a start with shops, and zones behind gates "
         "that open one after the other, each with eggs and things to break. tycoon: everybody "
         "builds a factory with droppers, a belt and pads to buy at, around a square. obby: stages "
         "of jumps over the sky, each with another kind of obstacle and a checkpoint before it, "
         "from a start up to the finish. arena: two castles, three lanes with cover and zones to "
-        "capture between them, stands with a crowd, and a lobby behind glass for those who wait."
+        "capture between them, stands with a crowd, and a lobby behind glass for those who wait. "
+        "lane: a long stud-block corridor through one land after another, between two steps of "
+        "cliffs, with a lobby of shops in front and a trophy at the end, as speed, race, escape and "
+        "'+1 per step' games have."
     )
     theme: MapTheme = Field(description="Decides the colours, the plants, the landmarks and the light.")  # fmt: skip
     title: str = Field(
@@ -32,17 +38,23 @@ class CreateGameMapInput(ToolInput):
     places: int | None = Field(
         None, ge=2, le=12,
         description="steal: bases for players (8). simulator: zones (5). tycoon: plots (6). "
-        "obby: stages (10). arena: zones to capture (3).",
+        "obby: stages (10). arena: zones to capture (3). lane: lands along the way (6).",
+    )  # fmt: skip
+    studs: bool | None = Field(
+        None,
+        description="The bumps of toy bricks on every block, as speed and escape games have them. "
+        "Empty: only a lane has them.",
     )  # fmt: skip
     zones: list[MapTheme] = Field(
         default_factory=list, max_length=12,
-        description="simulator: the theme of each zone in order. Empty: all other themes in turn.",
+        description="simulator and lane: the theme of each zone or land in order. Empty: the others "
+        "in turn.",
     )  # fmt: skip
     slots: int = Field(
         8, ge=4, le=12,
         description="steal: pedestals in each base. simulator: things to break in each zone. "
         "tycoon: things to buy on each plot. obby: jumps in each stage. "
-        "arena: things to hide behind, for each team.",
+        "arena: things to hide behind, for each team. lane: places along each land.",
     )  # fmt: skip
     size: Literal["compact", "normal", "large"] = Field(
         "normal", description="How much room is between the things."

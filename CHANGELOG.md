@@ -70,11 +70,16 @@ while the version is 0.x the tool contract may still change (breaking changes ar
   simulators (a square and terraces, each of them another land behind a gate), tycoons (a plot for each player with droppers, upgraders and
   a pad for everything one buys), obbies (up to twelve stages over the sky, each with another kind of obstacle, where every jump can be
   done and none can be left out) and arenas (two castles, three lanes with cover and zones to capture, the same for both teams, a crowd that
-  watches, and a lobby behind glass). Eight themes, each with its own ground, plants, gates and landmark. Every way is wide enough and leads
+  watches, and a lobby behind glass). Eleven themes, each with its own ground, plants, gates and landmark. Every way is wide enough and leads
   somewhere, no place is bare, and parts carry names, tags and attributes for scripts. It comes as a scene, as a model and as a place that
   Roblox Studio opens, and the Roblox page puts it into the game that is open. The 3D studio offers them by hand too, under Create.
+- **Slop maps.** A sixth kind of game, a run (`lane`): one long way through a land after another (meadow, blossom, desert, jade, canyon,
+  neon) with a checkered floor, cliffs with grass hanging over, flags, striped posts, stepped mountains and a lobby with shops, all of
+  studded blocks. `studs` gives the other kinds the same look. Roblox gets plastic parts with studs, and pictures in the app show them.
+  Three new themes: blossom, jade and canyon. Skills `forge-slop-lane-maps` and `forge-slop-stud-maps`, and the 3D studio offers the run
+  under Create.
 - The prompt improver knows kinds of Roblox games: what "steal a ...", simulator, tycoon, obby, arena, RPG, tower defense, horror, town,
-  racing and farm games live from, what the app builds in one step, and what is worth asking. It no longer invents huge maps.
+  racing, speed run and farm games live from, what the app builds in one step, and what is worth asking. It no longer invents huge maps.
 - Skill `forge-game-maps`: from the wish to the map with creatures standing in their places.
 - Creatures and characters can be turned when they are made (`rotation_deg`), so that they look at the way in front of them.
 - **ForgeInfinity.** An area where the services that you connected take turns: when one reaches its limit or does not answer, the next one

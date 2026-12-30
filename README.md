@@ -30,13 +30,13 @@ measured: triangle counts, quality findings, file hashes, a re-import check of e
 | **A team of agents.** One plans, one builds, one reviews. Watch them in the workshop. | **One message box.** Choose who answers, how they work and how hard they think. |
 
 **Into Roblox.** Maps, scripts, screens and models go into the game that is open in Roblox Studio through a free plugin, and uploads to your
-own account give you the ids ([how](docs/roblox.md)). Playable maps for five kinds of games come with parts that scripts can find by name.
+own account give you the ids ([how](docs/roblox.md)). Playable maps for six kinds of games, "slop" runs with studs among them, come with parts that scripts can find by name.
 
 Apps that are built for a community also have a [marketplace](docs/market.md), where people share what they made, and a panel for
 moderators.
 
 There are also whole maps (island, forest, village, mountains, canyon), 22 props, models of your own built from up to 200 shaped parts, videos with nine camera moves, a code editor,
-and 53 skills that teach the agents how to do a job well, nine of them about making the whole game: plan, code, saving, shop, economy, enemies. The tools make all of it by rules on your
+and 55 skills that teach the agents how to do a job well, nine of them about making the whole game: plan, code, saving, shop, economy, enemies. The tools make all of it by rules on your
 computer, not with an AI model; only **Draw with AI** in the covers area asks OpenAI for a picture, with your own API key.
 
 ## Install

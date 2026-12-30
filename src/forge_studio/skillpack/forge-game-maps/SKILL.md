@@ -1,9 +1,9 @@
 ---
 name: forge-game-maps
-description: Makes the map of a Roblox game that people play on, from the wish to the files, with creatures standing where they belong. Use when someone wants a map, lobby or world for a "Steal a ..." or brainrot game, a pet or clicker simulator, a tycoon, an obby or parkour, or an arena for two teams, or when a game map looks empty, cheap or made of single shapes. Do not use for a landscape to look at, for a picture, or for the scripts of the game.
+description: Makes the map of a Roblox game that people play on, from the wish to the files, with creatures standing where they belong. Use when someone wants a map, lobby or world for a "Steal a ..." or brainrot game, a pet or clicker simulator, a tycoon, an obby or parkour, or an arena for two teams, or when a game map looks empty, cheap or made of single shapes. Do not use for the block look with studs or a run with lands (forge-slop-stud-maps, forge-slop-lane-maps), for a landscape to look at, for a picture, or for scripts.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   area: scenes
 ---
 
@@ -36,8 +36,9 @@ third: the creatures, the names, and the one thing that only this game has.
 | tycoon, factory, farm | `tycoon` | plots, 6 | things to buy, 8 | the goods that the droppers make |
 | obby, parkour, tower of jumps | `obby` | stages, 10 | jumps in each, 8 | a mascot beside `Spawn`, a prize at the finish |
 | arena, battle, two teams | `arena` | zones to capture, 3 | hiding places per team, 8 | the weapons, a champion for the stage |
+| speed, race, escape, corrida | `lane` | lands along the way, 6 | places along each land, 8 | follow `forge-slop-lane-maps` |
 
-An RPG, a racing track, tower defense or a town has no kind of its own yet. Say so. Take `forge_create_map` or `forge_create_terrain` for the ground, make
+An RPG, tower defense or a town has no kind of its own yet. Say so. Take `forge_create_map` or `forge_create_terrain` for the ground, make
 one place complete, show it, and only then the next one.
 
 ## Sizes
@@ -99,4 +100,5 @@ with fifty rocks by hand.
 
 ## Changes
 
+- 1.1.0: runs with lands have a kind of their own, and the block look has its own skills.
 - 1.0.0: first version.

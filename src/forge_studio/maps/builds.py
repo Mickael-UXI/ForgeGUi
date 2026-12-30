@@ -188,12 +188,12 @@ def stall(look: Look, awning: Paint, words: str, goods: list[Part]) -> list[Part
     return parts + goods
 
 
-def shop(look: Look, words: str) -> list[Part]:
+def shop(look: Look, words: str, awning: Paint = TEAMS[1]) -> list[Part]:
     goods = [ball(2, x, 5, -2.6, p) for x, p in ((-4.4, look.bloom[2]), (-1.5, look.glow[1]))]
     goods += [ball(1.4, x, 6.5, -2.6, p) for x, p in ((-4.4, look.bloom[2]), (-1.5, look.glow[1]))]
     goods += [block(1.4, 2, 1.4, x, 7.1, 2.6, p) for x, p in ((-4, look.bloom[0]), (-1, look.leaf[0]), (2, look.trim), (4.6, look.bloom[2]))]  # fmt: skip
     goods += [block(2.2, 1.6, 2, 2.6, 5, -2.5, look.trim), block(2.5, 0.7, 2.3, 2.6, 6.6, -2.5, look.wood[1])]  # fmt: skip
-    return stall(look, TEAMS[1], words, goods)
+    return stall(look, awning, words, goods)
 
 
 def sell(look: Look, words: str) -> list[Part]:

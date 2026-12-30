@@ -72,7 +72,8 @@ KITS: dict[str, Kit] = {
             "rua ruas street* estrada* road roads deserto* desert* praia* beach* oceano* ocean* "
             "mar sea rio rios river* lago* lake* caverna* cave caves dungeon* masmorra* castelo* "
             "castle* lobby lobbies spawn arena* obby obbies parkour tycoon* simulador* simulator* "
-            "brainrot* roube roubar steal fase fases level levels nivel niveis pista* track* "
+            "brainrot* roube roubar steal fase fases level levels nivel niveis pista* track* slop "
+            "speedrun* speed_run* corrida* escape* "
             "campo* fazenda* farm* jardim jardins garden* parque* park parks praca* paisage* "
             "landscape* ambiente* environment* bioma* biome* zona* zone* regiao regioes region*",
         ),

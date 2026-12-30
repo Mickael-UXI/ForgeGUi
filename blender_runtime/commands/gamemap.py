@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import os
+from collections.abc import Callable
 from typing import Any
 
 import bmesh
@@ -36,6 +37,7 @@ MAP = "forge_map"  # on every object of a map: its name
 BLOCK, WEDGE, TUBE, BALL = range(4)
 BLENDER = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float)  # its axes, from those of the planner
 Template = tuple[np.ndarray, list[tuple[int, ...]]]
+STUD_PIXELS = 32  # of the picture of one stud
 
 
 # --- shapes ---------------------------------------------------------------------------------------
@@ -138,21 +140,24 @@ def _turns(angles: np.ndarray) -> np.ndarray:
 
 
 class Mesh:
-    """Collects corners and faces, and which paint each face has."""
+    """Collects corners and faces, which paint each face has, and where its studs lie."""
 
-    def __init__(self) -> None:
+    def __init__(self, studded: frozenset[int] = frozenset()) -> None:
+        self._studded = studded  # the paints whose blocks and wedges get studs
         self._points: list[np.ndarray] = []
         self._faces: list[tuple[int, ...]] = []
-        self._paints: list[int] = []
+        self._paints: list[tuple[int, bool]] = []
         self._smooth: list[bool] = []
+        self._uvs: list[np.ndarray] = []
         self._count = 0
 
-    def add(self, points: np.ndarray, faces: list[tuple[int, ...]], paint: int, smooth: bool) -> None:  # fmt: skip
+    def add(self, points: np.ndarray, faces: list[tuple[int, ...]], paint: int, smooth: bool, uvs: list[np.ndarray] | None = None) -> None:  # fmt: skip
         n = self._count
         self._points.append(points)
         self._faces += [tuple(i + n for i in face) for face in faces]
-        self._paints += [paint] * len(faces)
+        self._paints += [(paint, uvs is not None)] * len(faces)
         self._smooth += [smooth and len(face) < 5 for face in faces]
+        self._uvs += uvs if uvs is not None else [np.zeros((len(face), 2)) for face in faces]
         self._count += len(points)
 
     def parts(self, rows: list[list[float]]) -> None:
@@ -176,9 +181,11 @@ class Mesh:
             else:
                 unit, faces = _ball(2 if size[0] < 5 else 3)
                 points = unit * size
-            self.add(points @ turn.T + at, faces, paint, shape in (TUBE, BALL))
+            studs = shape in (BLOCK, WEDGE) and paint in self._studded
+            uvs = _stud_uvs(points, faces, size) if studs else None
+            self.add(points @ turn.T + at, faces, paint, shape in (TUBE, BALL), uvs)
 
-    def write(self, name: str, materials: list[bpy.types.Material]) -> bpy.types.Mesh:
+    def write(self, name: str, material: Callable[[int, bool], bpy.types.Material]) -> bpy.types.Mesh:  # fmt: skip
         mesh = bpy.data.meshes.new(name)
         points = np.concatenate(self._points) @ BLENDER.T * STUD
         sizes = np.array([len(f) for f in self._faces])
@@ -191,12 +198,27 @@ class Mesh:
         mesh.polygons.add(len(sizes))
         mesh.polygons.foreach_set("loop_start", np.concatenate([[0], np.cumsum(sizes)[:-1]]))
         for paint in used:
-            mesh.materials.append(materials[paint])
+            mesh.materials.append(material(*paint))
         mesh.polygons.foreach_set("material_index", np.array([slots[p] for p in self._paints]))
         mesh.polygons.foreach_set("use_smooth", np.array(self._smooth))
         mesh.update(calc_edges=True)
+        if any(studs for _, studs in used):
+            layer = mesh.uv_layers.new(name="UVMap")
+            layer.uv.foreach_set("vector", np.concatenate(self._uvs).astype(np.float32).ravel())
         mesh.validate()
         return mesh
+
+
+def _stud_uvs(points: np.ndarray, faces: list[tuple[int, ...]], size: np.ndarray) -> list[np.ndarray]:  # fmt: skip
+    """For each corner of each face of a part a place on the picture of a stud: one picture for each
+    stud, counted from the part's own corner, as Roblox lays them."""
+    made = []
+    for face in faces:
+        corners = points[list(face)]
+        normal = np.cross(corners[1] - corners[0], corners[2] - corners[1])
+        u, v = ((2, 1), (0, 2), (0, 1))[int(np.argmax(np.abs(normal)))]
+        made.append(corners[:, [u, v]] + size[[u, v]] / 2)
+    return made
 
 
 def _writing(mesh: Mesh, texts: list[list[Any]], font: bpy.types.VectorFont | None) -> None:
@@ -230,8 +252,44 @@ def _writing(mesh: Mesh, texts: list[list[Any]], font: bpy.types.VectorFont | No
 # --- the command ----------------------------------------------------------------------------------
 
 
+def _rgb(color: str) -> list[float]:
+    return [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+
+
+def _stud_picture(color: str) -> bpy.types.Image:
+    """One stud of this colour: a round knob that the light meets from the upper left."""
+    name = "Forge_%s_studs" % color[1:].upper()
+    image = bpy.data.images.get(name)
+    if image is None:
+        y, x = (np.mgrid[0:STUD_PIXELS, 0:STUD_PIXELS] + 0.5) / STUD_PIXELS - 0.5
+        far = np.hypot(x, y)
+        light = (y - x) / np.maximum(far, 1e-6) / math.sqrt(2)  # the first row is the lowest
+        shade = np.where(far < 0.27, 1.07, 1.0)
+        shade = np.where((far >= 0.27) & (far < 0.36), 1.0 + 0.24 * light, shade)
+        rgba = np.ones((STUD_PIXELS, STUD_PIXELS, 4), np.float32)
+        rgba[..., :3] = np.clip(np.array(_rgb(color)) * shade[..., None], 0.0, 1.0)
+        image = bpy.data.images.new(name, STUD_PIXELS, STUD_PIXELS, alpha=True)
+        image.pixels.foreach_set(rgba.ravel())
+        image.pack()
+    return image
+
+
+def _brick(color: str) -> bpy.types.Material:
+    """Plastic with studs, as a part of Roblox with its surfaces set to Studs."""
+    name = "Forge_%s_studs" % color[1:].upper()
+    known = name in bpy.data.materials
+    mat = get_or_create_simple_material([*_rgb(color), 1.0], 0.55, 0.0, name)
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    if not known and bsdf is not None:
+        picture = mat.node_tree.nodes.new("ShaderNodeTexImage")
+        picture.image = _stud_picture(color)
+        picture.location = (bsdf.location.x - 320, bsdf.location.y)
+        mat.node_tree.links.new(picture.outputs["Color"], bsdf.inputs["Base Color"])
+    return mat
+
+
 def _material(color: str, finish: str) -> bpy.types.Material:
-    rgb = [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    rgb = _rgb(color)
     if finish == "matt":
         return get_or_create_simple_material([*rgb, 1.0], 0.62, 0.0)
     name = "Forge_%s_%s" % (color[1:].upper(), finish)
@@ -255,6 +313,7 @@ def _material(color: str, finish: str) -> bpy.types.Material:
         "meshes": S.list_of(S.dict(), required=True, max_items=4000),
         "things": S.list_of(S.dict(), required=True, max_items=6000),
         "font": S.str(default=None, max_len=1024),
+        "studs": S.bool(default=False),
         "replace": S.bool(default=False),
         "max_objects": S.int(default=None, minimum=1),
         "max_tris": S.int(default=None, minimum=1),
@@ -276,7 +335,16 @@ def world_parts(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
         if not (params["font"].lower().endswith(".ttf") and os.path.isfile(params["font"])):
             raise InvalidParams("the font is not a .ttf file")
         font = bpy.data.fonts.load(params["font"])
-    materials = [_material(*paint) for paint in params["paints"]]
+    paints = params["paints"]
+    studded = frozenset(i for i, (_, finish) in enumerate(paints) if params["studs"] and finish == "matt")  # fmt: skip
+    materials: dict[tuple[int, bool], bpy.types.Material] = {}
+
+    def material(paint: int, studs: bool) -> bpy.types.Material:
+        if (paint, studs) not in materials:
+            color, finish = paints[paint]
+            materials[paint, studs] = _brick(color) if studs else _material(color, finish)
+        return materials[paint, studs]
+
     meshes: list[bpy.types.Mesh] = []
     users = [0] * len(params["meshes"])
     for thing in things:
@@ -287,10 +355,10 @@ def world_parts(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
             if index % 40 == 0:
                 ctx.check_cancelled()
                 ctx.progress(0.05 + 0.7 * index / len(params["meshes"]), "shaping parts")
-            mesh = Mesh()
+            mesh = Mesh(studded)
             mesh.parts(one["parts"])
             _writing(mesh, one["texts"], font)
-            meshes.append(mesh.write("%s_%d" % (name, index), materials))
+            meshes.append(mesh.write("%s_%d" % (name, index), material))
             tris += users[index] * sum(len(p.vertices) - 2 for p in meshes[-1].polygons)
             check_tri_limit(before + tris, before, params["max_tris"], "This map")
     except BaseException:
@@ -320,5 +388,5 @@ def world_parts(ctx: CommandContext, params: dict[str, Any]) -> dict[str, Any]:
     size = [max(b[1][i] for b in bounds) - min(b[0][i] for b in bounds) for i in range(3)]
     return {
         "collection": collection.name, "objects": len(made), "tris": tris,
-        "materials": len(materials), "size_m": [round(v, 2) for v in size],
+        "materials": len({m.name for m in materials.values()}), "size_m": [round(v, 2) for v in size],
     }  # fmt: skip

@@ -64,3 +64,5 @@ def test_every_agent_is_told_not_to_build_cubes() -> None:
     for role in (None, "planner", "builder", "reviewer"):
         said = crew.instructions("chatgpt", role, None)
         assert "cube" in said and "voxel" in said, role
+        # ... except for the maps of slop games, which the skills for them make of blocks.
+        assert "forge-slop-lane-maps" in said and "forge-slop-stud-maps" in said, role

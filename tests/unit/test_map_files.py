@@ -131,7 +131,28 @@ def test_the_file_has_the_whole_plan(game: str) -> None:
     assert len(nodes) == plan.count()
     assert all(n.props["Anchored"] is True for n in made.walk() if n.kind in PARTS)
     surfaces = {n.props.get("TopSurface") for n in nodes if n.kind == "Part"}
-    assert surfaces == {Value("Enum", ("SurfaceType", "Smooth"))}
+    kinds = {"Smooth", "Studs"} if plan.studs else {"Smooth"}
+    assert surfaces == {Value("Enum", ("SurfaceType", kind)) for kind in kinds}
+
+
+def test_toy_bricks_have_their_studs_on_every_face() -> None:
+    plan = plan_map(Wish(game="lane", theme="neon", places=2, density=0.4))
+    faces = [f"{side}Surface" for side in ("Top", "Bottom", "Front", "Back", "Left", "Right")]
+    seen = Counter()
+    for node in model(plan, "Map").walk():
+        if node.kind not in PARTS or "Kind" in node.attributes or "Color" not in node.props:
+            continue  # places and walls are not seen
+        material = numbers(node, "Material")[1]
+        flat = node.kind == "WedgePart" or ("Shape" not in node.props and not node.children)
+        studs = {node.props.get(face) == Value("Enum", ("SurfaceType", "Studs")) for face in faces}
+        seen[material, flat, studs == {True}] += 1
+        if material == "Plastic":
+            assert studs == {True}, node.name
+        else:
+            assert True not in studs, (node.name, material)
+    assert seen["Plastic", True, True] > 500 and seen["Neon", True, False] > 0
+    smooth = plan_map(Wish(game="lane", places=2, density=0.4, studs=False))
+    assert {"Plastic"} & {numbers(n, "Material")[1] for n in model(smooth, "Map").walk() if "Material" in n.props} == set()  # fmt: skip
 
 
 @pytest.mark.parametrize("game", GAMES)
@@ -321,7 +342,7 @@ def test_the_tool_names_the_tags_that_scripts_find() -> None:
     """What an agent reads there it writes into its scripts."""
     what = next(t.description for t in all_tools() if t.name == "forge_create_game_map")
     told = {game: set(re.findall(r"[A-Z]\w+", names)) for names, game in re.findall(r"((?:[A-Z]\w+(?:, | and |))+) \((\w+)\)", what)}  # fmt: skip
-    everywhere = set(re.findall(r"[A-Z]\w+", what.split("(arena), and ")[1].split(" everywhere")[0]))  # fmt: skip
+    everywhere = set(re.findall(r"[A-Z]\w+", what.split("(lane), and ")[1].split(" everywhere")[0]))  # fmt: skip
     assert tuple(told) == GAMES and len(everywhere) == 3
     for game in GAMES:
         plan = plan_map(Wish(game=game, theme="meadow", places=12 if game == "obby" else 4))

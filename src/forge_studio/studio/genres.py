@@ -25,8 +25,9 @@ The map comes from the game map builder: one call makes the whole map in the sca
 ground, cliffs, plants, landmarks, start, shop, boards and every place that the game needs. Say so
 under the technical part, as settings: {{kind}}, a theme, the title on the sign, places (2 to 12),
 slots (4 to 12), size (compact, normal or large). Themes: {", ".join(THEMES)}.
-The builder decides studs, colours and the number of plants, so write none of them for the map, and
-never ask for a map of single shapes. What the user wants besides, such as creatures, a building or a
+The builder decides colours and the number of plants, so write none of them for the map, and never
+ask for a map of single shapes. Write `studs` true when the user asks for a slop map or one with
+studs; a lane has them anyway. What the user wants besides, such as creatures, a building or a
 landmark, is a list of its own, made after the map and put where it belongs in it.
 """
 UNKNOWN = f"""\
@@ -41,6 +42,7 @@ class Genre:
     weak: str  # that only count beside a word for a game or a map
     facts: str
     kind: str = ""  # of the map builder
+    unless: str = ""  # words that say that another kind of game is meant
 
 
 GENRES = (
@@ -78,6 +80,14 @@ builder has twelve obstacles: rocks, crates, mushrooms, beams, lava, pillars, ho
 vanish, gates, moving floors, glass that breaks, and spinning bars.
 Say how hard it begins and ends, and what one wins at the finish.
 Ask for whom it is (small children, everybody, experts), and how many stages it has.""", "obby"),
+    Genre(
+        "speedrun* speed_run* 1_speed", "corrida* escape* fuga fugir fuja speed velocidade", """\
+Speed run or escape run: everybody runs from a lobby down one long lane, through one land after
+another, to the finish, and gets faster or stronger on the way. Places are the lands (6, up to 12);
+slots are the places along each (8). The lane, the cliffs, the flags and the studs are the builder's.
+Name the lands in order and what is collected in them.
+Ask what one collects, what makes one faster, and what waits at the finish.""", "lane",
+        unless="kart* carro* car cars moto* terror horror room sala salas"),
     Genre(
         "arena*", "batalha* battle* pvp times teams capturar capture captura", """\
 Arena for two teams: two castles, three lanes with cover, zones to capture in between, a crowd, and a
@@ -118,7 +128,7 @@ others from the same parts in other colours and roofs.
 Say which jobs and vehicles there are, and which house has a secret.
 Ask which town it is like (beach, farm, city, medieval), and what one does there."""),
     Genre(
-        "", "corrida* race races racing kart karts pista*", """\
+        "kart karts kartodromo*", "corrida* race races racing pista* carro* car cars", """\
 Racing: a closed track at least forty studs wide with a start for eight, five to eight bends that
 differ, two jumps, a short cut with a risk, and a landmark at each bend, so that one knows where one
 is at full speed. No builder makes it whole: the course of the track comes first, seen from above,
@@ -143,8 +153,9 @@ def facts_for(wish: str) -> str:
         genre: len(set(pattern(genre.words).findall(text))) * 2
         + (len(set(pattern(genre.weak).findall(text))) if game else 0)
         for genre in GENRES
+        if not pattern(genre.unless).search(text)
     }
-    found = sorted((g for g in GENRES if hits[g]), key=lambda g: -hits[g])[:MOST_GENRES]
+    found = sorted((g for g in hits if hits[g]), key=lambda g: -hits[g])[:MOST_GENRES]
     if not found and not (game and pattern(_PLACE).search(text) and "roblox" in text):
         return ""
     kinds = " or ".join(dict.fromkeys(f"kind `{g.kind}`" for g in found if g.kind))

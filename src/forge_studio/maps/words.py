@@ -11,6 +11,7 @@ WORDS = {
         "arena": "BATTLE ARENA", "red": "RED", "blue": "BLUE", "fighters": "BEST FIGHTERS",
         "dragon": "DRAGON LAND", "meadow": "MEADOW", "jungle": "JUNGLE", "candy": "CANDY LAND",
         "snow": "ICE LAND", "desert": "DESERT", "haunted": "HAUNTED WOOD", "neon": "NEON CITY",
+        "lane": "SPEED RUN", "blossom": "BLOSSOM", "jade": "JADE", "canyon": "CANYON",
     },
     "pt": {
         "shop": "LOJA", "sell": "VENDER", "rebirth": "RENASCER", "richest": "MAIS RICOS", "rarest": "MAIS RAROS",
@@ -20,6 +21,7 @@ WORDS = {
         "arena": "ARENA DE BATALHA", "red": "VERMELHO", "blue": "AZUL", "fighters": "OS MAIS FORTES",
         "dragon": "DRAGÕES", "meadow": "CAMPINA", "jungle": "SELVA", "candy": "TERRA DOS DOCES",
         "snow": "TERRA DO GELO", "desert": "DESERTO", "haunted": "BOSQUE SOMBRIO", "neon": "CIDADE NEON",
+        "lane": "CORRIDA", "blossom": "FLORADA", "jade": "JADE", "canyon": "CÂNION",
     },
 }  # fmt: skip
 

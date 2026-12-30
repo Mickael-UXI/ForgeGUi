@@ -95,7 +95,8 @@ def _cells(kit: Kit, wide: float, deep: float) -> tuple[list[Cell], list[Cell], 
     """The start and the zones on their way around, and a wood when one place is left over."""
     wish = kit.wish
     count = wish.places or len(wish.zones) or 5
-    others = [t for t in (*ORDER[ORDER.index(wish.theme) :], *ORDER) if t != wish.theme]
+    start = ORDER.index(wish.theme) if wish.theme in ORDER else 0
+    others = [t for t in (*ORDER[start:], *ORDER) if t != wish.theme]
     lands = wish.zones or tuple(dict.fromkeys(others))
     columns = math.ceil((count + 1) / 2)
     home = (columns - 1) // 2

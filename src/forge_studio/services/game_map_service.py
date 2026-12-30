@@ -35,6 +35,7 @@ def wish_of(params: CreateGameMapInput) -> Wish:
         game=params.game, theme=params.theme, places=params.places, slots=params.slots,
         roomy=ROOMY[params.size], density=params.density, seed=params.seed,
         language=params.language, title=params.title, zones=tuple(params.zones),
+        studs=params.studs,
     )  # fmt: skip
 
 
@@ -68,8 +69,9 @@ class GameMapService:
             roblox_model=art[0].path, roblox_place=art[1].path, roblox_parts=plan.count(),
             snapshot_id=snapshot_id,
         )  # fmt: skip
-        if params.zones and params.game != "simulator":
-            warnings = [*warnings, "Only a simulator has zones, so 'zones' changed nothing."]
+        if params.zones and params.game not in ("simulator", "lane"):
+            said = "Only a simulator and a lane have zones, so 'zones' changed nothing."
+            warnings = [*warnings, said]
         return data, art, [*warnings, *kept]
 
     def names(self) -> list[str]:

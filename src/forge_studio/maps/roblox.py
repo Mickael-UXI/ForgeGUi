@@ -40,6 +40,8 @@ PITCH = math.radians(35)  # how steeply the camera looks down at a map
 HALF = math.tan(math.radians(70 / 2))  # what a camera of Roblox shows from the middle to the top
 WIDER = 1.3  # and to the side, in a window that is a little wider than high
 SMOOTH = enum("SurfaceType", "Smooth")
+STUDS = enum("SurfaceType", "Studs")
+FACES = ("Top", "Bottom", "Front", "Back", "Left", "Right")
 UNTOUCHED: dict[str, Property] = {"CanCollide": False, "CanTouch": False, "CanQuery": False}
 UNSEEN: dict[str, Property] = {"Transparency": 1.0, "CastShadow": False}
 
@@ -77,7 +79,7 @@ def model(plan: Plan, name: str) -> Node:
     for thing in plan.things:
         folders.setdefault(thing.folder, []).append(thing)
     for folder, things in folders.items():
-        root.at(folder).add(*(_thing(thing, name) for name, thing in _named(things)))
+        root.at(folder).add(*(_thing(thing, name, plan.studs) for name, thing in _named(things)))
     root.at("Places").add(*map(_mark, plan.places))
     root.at("Bounds").add(*_walls(plan))
     if plan.abyss is not None:
@@ -151,20 +153,20 @@ def _named(things: Sequence[Thing]) -> Iterator[tuple[str, Thing]]:
         yield name, thing
 
 
-def _thing(thing: Thing, name: str) -> Node:
+def _thing(thing: Thing, name: str, studs: bool) -> Node:
     node = Node("Model", name, attributes=dict(thing.attributes), tags=list(thing.tags))
     flat = thing.backdrop and thing.folder != "Landmarks"  # the sea and the clouds
     for part in thing.placed():
-        made = _part(part)
+        made = _part(part, studs)
         if thing.backdrop:
             made.props.update(UNTOUCHED)
         if flat:
             made.props["CastShadow"] = False
         node.add(made)
-    return node.add(*(_thing(child, name) for name, child in _named(thing.children)))
+    return node.add(*(_thing(child, name, studs) for name, child in _named(thing.children)))
 
 
-def _part(part: Part) -> Node:
+def _part(part: Part, studs: bool) -> Node:
     size, rows, kind = part.size, _rows(part.turn), "Part"
     more: dict[str, Property] = {}
     children = []
@@ -187,10 +189,16 @@ def _part(part: Part) -> Node:
         more["Transparency"] = CLEAR
     if part.text:
         children.append(_sign(part))
+    material = MATERIALS[part.paint.finish]
+    surfaces: dict[str, Property] = {"TopSurface": SMOOTH, "BottomSurface": SMOOTH}
+    # Toy bricks: only plastic shows its studs well, and only flat faces can carry them.
+    if studs and part.paint.finish == "matt" and part.shape in ("block", "wedge"):
+        material = "Plastic"
+        surfaces = {f"{face}Surface": STUDS for face in FACES}
     return Node(kind, part.name, {
         "Anchored": True, "Size": vector3(*size), "CFrame": cframe(part.at, rows),
-        "Color": hex_color(part.paint.color), "Material": enum("Material", MATERIALS[part.paint.finish]),
-        "TopSurface": SMOOTH, "BottomSurface": SMOOTH, **more,
+        "Color": hex_color(part.paint.color), "Material": enum("Material", material),
+        **surfaces, **more,
     }, children)  # fmt: skip
 
 

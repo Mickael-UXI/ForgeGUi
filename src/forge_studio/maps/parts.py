@@ -152,6 +152,7 @@ class Plan:
     places: list[Place]
     floor: tuple[float, float, float, float]  # x0, z0, x1, z1 of where one plays
     abyss: float | None = None  # who falls lower than this begins again
+    studs: bool = False  # the bumps of toy bricks on every matt block and wedge
 
     @property
     def width(self) -> float:
@@ -216,6 +217,7 @@ class Plan:
             "paints": [[p.color, p.finish] for p in paints],
             "meshes": meshes,
             "things": things,
+            "studs": self.studs,
         }
 
 

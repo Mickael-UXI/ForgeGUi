@@ -164,9 +164,17 @@ async def test_a_map_for_a_game_is_made_by_hand(window: Window, page: Any) -> No
     await page.get_by_role("button", name="Create something").click()
     maps = page.locator(".studio-side section", has_text="Maps for games")
     cards = maps.locator("button")
-    await expect(cards).to_have_text(["Steal a …", "Simulator", "Tycoon", "Obby", "Arena"])
+    await expect(cards).to_have_text(
+        ["Steal a …", "Simulator", "Tycoon", "Obby", "Arena", "Speed run"]
+    )
     for card in await cards.all():  # each shows what such a map looks like
         await expect(card.locator("img")).to_have_js_property("naturalWidth", 560)
+    first, last = await cards.first.bounding_box(), await cards.last.bounding_box()
+    assert last["width"] == pytest.approx(first["width"], abs=1)  # none is alone in half a row
+    await maps.get_by_role("button", name="Speed run").click()
+    await expect(page.get_by_label("Theme")).to_have_value("meadow")  # where such a run begins
+    await expect(page.get_by_text("Land of each zone")).to_be_visible()
+    await page.get_by_role("button", name="All things").click()
     await maps.get_by_role("button", name="Simulator").click()
     await expect(page.get_by_text("Land of each zone")).to_be_visible()
     await page.get_by_role("button", name="All things").click()

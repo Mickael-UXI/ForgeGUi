@@ -1,6 +1,6 @@
 // The message box: who answers, with which model, what to mention, and the improver.
 
-import { VENDORS, answersNow, isReady, members, nameOf, readyOnes, teamInWords, tint } from "./agents.js";
+import { MOST_RIVALS, VENDORS, answersNow, isReady, members, nameOf, readyOnes, rivals, teamInWords, tint } from "./agents.js";
 import { get, post } from "./api.js";
 import { Better } from "./better.js";
 import { byId, fill, h, icon, menuIn, toggleMenu } from "./dom.js";
@@ -49,8 +49,13 @@ export class Composer {
 
   choose(to) {
     this.chosen = to;
+    if (to === "duel") this.duelBetween(rivals(this.app.state));
     this.draw();
     byId("write").focus();
+  }
+
+  duelBetween(agents) {
+    if (String(agents) !== String(this.app.state.preferences.duel.rivals)) this.app.prefer({ duel: { rivals: agents } });
   }
 
   get text() {
@@ -124,8 +129,9 @@ export class Composer {
   }
 
   whoButton() {
-    const names = { team: t("Team"), both: t("Both") };
+    const names = { team: t("Team"), both: t("Both"), duel: t("Duel") };
     const { accounts, preferences } = this.app.state;
+    const two = rivals(this.app.state).length > 1;
     const open = (e) => {
       const line = (id, about) => h("button", { "aria-current": this.to === id && "true", onclick: () => this.choose(id) },
         h("i", { class: `dot ${tint(id)}` }), h("span", {}, names[id] ?? nameOf(id), about && h("small", {}, about)));
@@ -133,7 +139,9 @@ export class Composer {
       const others = accounts.providers.filter((p) => p.ready);
       toggleMenu(e.currentTarget, [
         line("infinity", t("Goes on with the next service when one runs out.")), h("hr"),
-        line("team", teamInWords(preferences.team)), line("both", t("Claude answers first, then ChatGPT.")), h("hr"),
+        line("team", teamInWords(preferences.team)), line("both", t("Claude answers first, then ChatGPT.")),
+        two ? line("duel", t("Each does the same alone. You take the best one."))
+          : h("button", { onclick: () => this.app.openAccounts() }, h("i", { class: "dot off" }), h("span", {}, t("Duel"), h("small", {}, t("Connect a second AI for it.")))), h("hr"),
         Object.keys(VENDORS).filter((a) => accounts[a].ready).map((a) => line(a)), others.map((p) => line(p.id)),
         missing.map((a) => h("button", { onclick: () => this.app.openAccounts() }, h("i", { class: "dot off" }), h("span", {}, nameOf(a)), h("span", { class: "last" }, t("Connect")))),
         h("hr"), h("button", { onclick: () => this.app.openAccounts("team") }, icon("team"), h("span", {}, t("Change the team"))),
@@ -146,6 +154,7 @@ export class Composer {
 
   modelButton() {
     if (this.to === "team" || this.to === "both") return null;
+    if (this.to === "duel") return this.rivalsButton();
     if (this.to === "infinity") {
       const now = answersNow(this.app.state.infinity);
       return h("button", { class: "pick yields", title: t("Who comes after whom"), onclick: () => this.app.go("infinity") }, h("span", {}, now ? t("{name} answers", { name: nameOf(now) }) : t("Nobody is ready")), icon("right"));
@@ -166,7 +175,28 @@ export class Composer {
     } }, h("span", {}, now ? this.nameOfModel(now) : t("Default model")), icon("down")));
   }
 
+  rivalsButton() {
+    const now = rivals(this.app.state);
+    const names = (agents) => agents.map(nameOf).join(" × ");
+    const words = h("span", {}, names(now));
+    const open = (e) => {
+      const boxes = readyOnes(this.app.state.accounts).map((a) => h("label", {}, h("input", { type: "checkbox", value: a, checked: now.includes(a), onchange: () => follow(true) }), h("i", { class: `dot ${tint(a)}` }), h("span", {}, nameOf(a))));
+      const follow = (changed) => {
+        const all = boxes.map((b) => b.firstChild);
+        const chosen = all.filter((b) => b.checked).map((b) => b.value);
+        for (const box of all) box.disabled = box.checked ? chosen.length < 3 : chosen.length >= MOST_RIVALS;
+        if (!changed) return;
+        words.textContent = names(chosen);
+        this.duelBetween(chosen);
+      };
+      follow(false);
+      toggleMenu(e.currentTarget, h("fieldset", { class: "rivals" }, h("legend", {}, t("Who fights the duel? Two to four.")), boxes), { up: this.app.area !== "home" || this.app.chat.messages.length > 0 });
+    };
+    return h("div", { class: "menu-holder yields" }, h("button", { class: "pick", id: "rivals", "aria-label": t("Rivals: {names}", { names: names(now) }), "aria-haspopup": "true", "aria-expanded": "false", onclick: open }, words, icon("down")));
+  }
+
   modeButton() {
+    if (this.to === "duel") return null; // it has its own way of working
     const { run, preferences } = this.app.state;
     const now = MODES[this.mode];
     const open = (e) => toggleMenu(e.currentTarget, [
@@ -218,7 +248,7 @@ export class Composer {
     fill(this.under, ...[
       this.to === "team" && this.mode === "talk" ? h("span", {}, teamInWords(preferences.team)) : alone
         ? h("span", {}, stage.project ? stage.project.name : t("No project is open yet"))
-        : this.to === "both" ? h("span", {}, t("Claude answers first, then ChatGPT.")) : h("span"),
+        : this.to === "duel" ? h("span", {}, t("Each does the same alone. You take the best one.")) : this.to === "both" ? h("span", {}, t("Claude answers first, then ChatGPT.")) : h("span"),
       plan ? h("span", {}, t("Using ChatGPT plan"), " ", h("a", { href: "https://chatgpt.com/settings/usage", target: "_blank", rel: "noreferrer noopener" }, t("Manage usage")))
         : alone && place && h("span", {}, place),
     ].filter(Boolean));
@@ -312,7 +342,8 @@ export class Composer {
     const text = this.text.trim();
     const files = this.files.take();
     if (!text && !files.length) return;
-    const [here, to, mode, answers] = [app.chat.id, this.to, this.mode, app.chat.goal.asks];
+    const [here, to, answers] = [app.chat.id, this.to, app.chat.goal.asks];
+    const mode = to === "duel" ? "talk" : this.mode;
     byId("write").value = ""; // while files are on their way, the next message can be written
     this.grow();
     const go = app.state.run ? this.later : this.root.querySelector(".go"); // it waits in line, or it goes
@@ -350,7 +381,7 @@ export class Composer {
     const before = this.text.trim();
     if (!before) return byId("write").focus();
     const { accounts, preferences, infinity } = this.app.state;
-    const agent = [this.to === "infinity" ? answersNow(infinity) : this.to === "team" ? preferences.team.planner ?? preferences.team.builder : this.to, ...readyOnes(accounts)].find((a) => a && isReady(accounts, a));
+    const agent = [this.to === "infinity" ? answersNow(infinity) : this.to === "team" ? preferences.team.planner ?? preferences.team.builder : this.to === "duel" ? rivals(this.app.state)[0] : this.to, ...readyOnes(accounts)].find((a) => a && isReady(accounts, a));
     if (!agent) return this.app.openAccounts();
     this.improving = true;
     this.draw();

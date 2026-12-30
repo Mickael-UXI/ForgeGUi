@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, get_args
 
 import uvicorn
-from pydantic import Field, RootModel
+from pydantic import Field, RootModel, ValidationError
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import (
@@ -56,7 +56,7 @@ from forge_studio.services.media_service import draw_effect, effect_facts
 from forge_studio.studio import goals
 from forge_studio.studio.accounts.chatgpt import CALLBACK_PATH
 from forge_studio.studio.accounts.keys import ApiKey
-from forge_studio.studio.answers import Body, Handler, answering, read, read_bytes
+from forge_studio.studio.answers import NOT_LIKE_THIS, Body, Handler, answering, read, read_bytes
 from forge_studio.studio.app import Studio
 from forge_studio.studio.attachments import OPENABLE
 from forge_studio.studio.cloud import CALLBACK_PATH as DISCORD_CALLBACK
@@ -64,13 +64,11 @@ from forge_studio.studio.conversations import AGENT_NAMES, Agent, Conversation, 
 from forge_studio.studio.door import DOOR_PATH
 from forge_studio.studio.enhance import Wish
 from forge_studio.studio.folders import places
-from forge_studio.studio.infinity import INFINITY
 from forge_studio.studio.market_routes import add_market
 from forge_studio.studio.painting import PaintInput
-from forge_studio.studio.preferences import Preferences
 from forge_studio.studio.returned import BACK_TO_THE_APP, WEB, returned
 from forge_studio.studio.roblox_routes import add_roblox
-from forge_studio.studio.runs import Mode, To
+from forge_studio.studio.runs import Mode, To, is_known
 from forge_studio.studio.skills import MAX_PACK_BYTES
 from forge_studio.studio.support import report
 from forge_studio.studio.toolbox import Decision
@@ -272,6 +270,10 @@ class MediaBody(Body):
 
 class SkillBody(Body):
     text: str = Field(max_length=100_000)
+
+
+class SomePreferences(RootModel[dict[str, Any]]):
+    """The settings that change, in the shape of all of them."""
 
 
 # --- the guard ----------------------------------------------------------------------------------
@@ -540,6 +542,10 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
     async def use_version(request: Request) -> None:
         await studio.versions.use(conversation_of(request), request.path_params["message"])
 
+    @route("/api/conversations/{id}/duel/{message}", "POST")
+    async def decide_duel(request: Request) -> None:
+        await studio.decide(request.path_params["id"], request.path_params["message"])
+
     @route("/api/conversations/{id}/versions/{message}/scene.glb")
     async def version_model(request: Request) -> Response:
         path = studio.versions.model(conversation_of(request), request.path_params["message"])
@@ -684,9 +690,14 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
 
     # accounts
 
-    @route("/api/preferences", "PUT")
+    @route("/api/preferences", "PATCH")
     async def prefer(request: Request) -> None:
-        studio.choose(await read(request, Preferences))
+        part = (await read(request, SomePreferences)).root
+        try:
+            value = studio.preferences.value.with_part(part)
+        except ValidationError as exc:
+            raise StudioError(NOT_LIKE_THIS, code="BAD_REQUEST") from exc
+        studio.choose(value)
 
     @route("/api/accounts/{agent}/check", "POST")
     async def check(request: Request) -> dict[str, Any]:
@@ -749,7 +760,7 @@ def build_routes(studio: Studio) -> list[Route | Mount]:
     @route("/api/thinking/{to}")
     async def thinking(request: Request) -> dict[str, Any]:
         to = str(request.path_params["to"])
-        if to not in AGENT_NAMES and to not in ("both", "team", INFINITY):
+        if not is_known(to):
             raise NotFound("There is no such account.")
         return {"agents": await studio.thinking(studio.who_answers(to))}
 

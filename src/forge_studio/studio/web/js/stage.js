@@ -112,6 +112,16 @@ export class StageView {
     this.renderer.forceContextLoss(); // a browser has only a few of them
   }
 
+  /** So that the biggest of their models fits: the views show the same place. */
+  static together(views) {
+    const all = views.reduce((box, { bounds }) => (bounds ? box.union(bounds) : box), new THREE.Box3());
+    if (all.isEmpty()) return;
+    for (const view of views) {
+      view.bounds = all.clone();
+      view.frame();
+    }
+  }
+
   standLike({ camera, controls }) {
     if (this.camera.position.equals(camera.position) && this.controls.target.equals(controls.target)) return;
     this.flight = null;

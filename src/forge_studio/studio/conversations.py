@@ -129,6 +129,8 @@ class Message(BaseModel):
     level: Level | None = None  # how hard it thought, when the model could be told
     fix_of: str | None = None  # the user's message whose result this one wants corrected
     reason: FixReason | None = None  # what was wrong with it
+    duel_of: str | None = None  # the user's message that another agent answers here too
+    winner: str | None = None  # of a duel: the agent whose result the user took
     ask_first: bool = False  # the user wants questions and a plan before anything is built
     small_talk: bool = False  # the user only greets or thanks
     task: str | None = None  # title of the task that this turn does
@@ -192,6 +194,7 @@ class Conversation(BaseModel):
     updated_at: str = Field(default_factory=now_iso)
     messages: list[Message] = Field(default_factory=list)
     goal: Goal | None = None
+    project: str | None = None  # the slug of the project that the last work was done in
     # Of a request with several versions of its result: the one that counts. Both are ids of the
     # user's messages, of the request and of the correction that made the version.
     chosen: dict[str, str] = Field(default_factory=dict)
@@ -279,8 +282,8 @@ def _settle(conversation: Conversation) -> Conversation:
 
 
 def find_root(conversation: Conversation, id_: str) -> str:
-    """The first request behind a correction of a correction."""
-    before = {m.id: m.fix_of for m in conversation.messages if m.author == "you"}
+    """The first request behind a correction of a correction, or behind a part of a duel."""
+    before = {m.id: m.fix_of or m.duel_of for m in conversation.messages if m.author == "you"}
     seen = {id_}
     while (parent := before.get(id_)) and parent not in seen:
         id_ = parent
@@ -291,9 +294,10 @@ def find_root(conversation: Conversation, id_: str) -> str:
 def visible(conversation: Conversation) -> list[Message]:
     """The conversation as it counts: of several versions the chosen one and what led to it."""
     before = {m.id: m.fix_of for m in conversation.messages if m.author == "you"}
+    rivals = {m.id for m in conversation.messages if m.duel_of}  # reached only by a choice
     shown: set[str] = set()
     for id_, parent in before.items():
-        if parent is None:
+        if parent is None and id_ not in rivals:
             at: str | None = conversation.chosen.get(id_, id_)
             while at and at not in shown:
                 shown.add(at)

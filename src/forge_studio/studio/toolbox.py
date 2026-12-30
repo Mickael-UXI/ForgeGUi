@@ -136,6 +136,10 @@ class Toolbox:
 
     # --- a call of an agent ---------------------------------------------------------------
 
+    def project(self) -> str | None:
+        active = self.app.projects.active
+        return active.slug if active is not None else None
+
     async def call(self, turn: Turn, name: str, arguments: dict[str, Any]) -> ToolOutcome:
         try:
             tool_name, values = _unwrap(name, arguments)

@@ -39,6 +39,13 @@ const AREAS = {
 
 const PUSHES = matchMedia("(min-width: 1100px)"); // the open side bar moves the page; in a smaller window it lies over it
 
+const isGroup = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+
+/** The parts of `now` that are not like that in `before`. */
+const news = (before, now) => Object.fromEntries(Object.entries(now)
+  .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before?.[key]))
+  .map(([key, value]) => [key, isGroup(value) && isGroup(before?.[key]) ? news(before[key], value) : value]));
+
 class App {
   constructor() {
     this.area = "home";
@@ -239,8 +246,9 @@ class App {
     return this.go("settings", part);
   }
 
+  /** Only what is new is sent: until the news of one change is back, this page knows the old settings. */
   prefer(change) {
-    return this.attempt(() => call("PUT", "/api/preferences", { ...this.state.preferences, ...change }));
+    return this.attempt(() => call("PATCH", "/api/preferences", news(this.state.preferences, change)));
   }
 
   // --- conversations ---

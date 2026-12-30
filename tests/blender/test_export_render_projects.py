@@ -323,6 +323,52 @@ async def test_switching_projects_backs_up_unsaved_work(app: AppContext) -> None
     assert fresh.data.totals.objects == 0, "a new project starts with an empty scene"
 
 
+async def names(app: AppContext) -> list[str]:
+    return sorted(o.name for o in (await call(app, "forge_inspect_scene")).data.objects)
+
+
+async def test_unsaved_work_is_there_again_when_its_project_is_opened(app: AppContext) -> None:
+    await call(app, "forge_create_project", name="A")
+    await call(app, "forge_create_3d_object", primitive="cube", name="Saved")
+    await call(app, "forge_save_project")
+    await call(app, "forge_create_3d_object", primitive="cube", name="Later")
+    await call(app, "forge_create_project", name="B")
+    back = await call(app, "forge_open_project", project="A")
+    assert await names(app) == ["Later", "Saved"]
+    assert "not saved" in (back.data.note or "")
+    again = await call(app, "forge_open_project", project="A")  # it is open already
+    assert await names(app) == ["Later", "Saved"]
+    assert "not saved" in (again.data.note or "")
+    await call(app, "forge_save_project")
+    assert (await call(app, "forge_open_project", project="A")).data.note is None
+
+
+async def test_unsaved_work_survives_the_end_of_the_app(forge_home: Path, launcher: str) -> None:
+    first = AppContext(make_settings(forge_home, launcher))
+    try:
+        await call(first, "forge_create_project", name="A")
+        for name in ("One", "Two"):  # the second one comes too soon for the autosave
+            await call(first, "forge_create_3d_object", primitive="cube", name=name)
+    finally:
+        await first.aclose()
+    second = AppContext(make_settings(forge_home, launcher))
+    try:
+        await call(second, "forge_open_project", project="A")
+        assert await names(second) == ["One", "Two"]
+    finally:
+        await second.aclose()
+
+
+async def test_after_a_crash_the_newest_file_counts(app: AppContext) -> None:
+    await call(app, "forge_create_project", name="A")
+    for name in ("One", "Two"):
+        await call(app, "forge_create_3d_object", primitive="cube", name=name)
+    await call(app, "forge_save_project")  # newer than the last autosave
+    app.backend.kill_for_test()  # type: ignore[attr-defined]
+    await asyncio.sleep(0.5)
+    assert await names(app) == ["One", "Two"]
+
+
 async def test_modelling_without_a_project_creates_a_scratch_project(app: AppContext) -> None:
     result = await call(app, "forge_create_3d_object", primitive="cube")
     assert result.ok and result.data.project == "scratch"

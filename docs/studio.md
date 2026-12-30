@@ -78,6 +78,10 @@ in `~/.claude/settings.json` under `env`, then in the variables of the computer 
 - **Team**: one plans, one builds, one reviews. The reviewer looks at renders and either approves or asks for changes; then
   the builder has another round, up to the number you set. **Change the team** decides who does what. If only one account
   is connected, it can have all three roles.
+- **Duel**: two to four of your accounts do the same request, one after the other, each from the same start and without seeing what
+  the others make. Look at each result, choose **Compare** to see two side by side in 3D, and say who wins: the conversation goes on
+  with that result, and the others stay for another look. Journey keeps the score. A duel uses as many answers as it has rivals, and
+  each of them gets an equal part of your token limit.
 
 The strip between the scene and the conversation shows the turns: straw for Claude, blue for ChatGPT, violet while it waits
 for you.

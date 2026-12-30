@@ -10204,7 +10204,7 @@
       "read_only_hint": false,
       "title": "Open project"
     },
-    "description": "Makes an existing project active and loads its latest saved .blend into the Blender session. Unsaved work in the previously active project is backed up first.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: To continue earlier work. Use forge_list_projects to find the id or slug.\nReturns: The project record and the number of objects loaded.",
+    "description": "Makes an existing project active and loads its newest scene into the Blender session, also work that was never saved. Unsaved work in the previously active project is kept for the next time and backed up.\nEngine: No 3D generation happens (bookkeeping/inspection only).\nWhen to use: To continue earlier work. Use forge_list_projects to find the id or slug.\nReturns: The project record, the number of objects loaded, and a note when the newest work is not saved yet.",
     "input_schema": {
       "additionalProperties": false,
       "properties": {

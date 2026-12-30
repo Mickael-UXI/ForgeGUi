@@ -95,5 +95,6 @@ class AppContext:
     async def aclose(self) -> None:
         """Stop jobs, then the Blender worker, then the database (reverse of startup)."""
         await self.jobs.shutdown()
+        await self.projects.keep_unsaved()
         await self.backend.stop()
         self.db.close()

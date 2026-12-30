@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import shutil
 import time
 from pathlib import Path
 
@@ -15,6 +17,7 @@ from forge_studio.projects.manager import ProjectManager
 from forge_studio.security.paths import PathPolicy, sha256_file
 
 log = get_logger("services.project")
+CLOSING_S = 30.0  # a scene that takes longer than this to write does not hold up the end
 SCRATCH_NAME = "scratch"
 SCRATCH_ABOUT = "Automatically created because no project was active."
 
@@ -40,22 +43,16 @@ class ProjectService:
     # --- state recovery ---------------------------------------------------------------------
 
     async def _on_worker_ready(self, restarted: bool) -> None:
-        """A fresh worker starts with Blender's default cube scene; make it match our state.
-
-        Recovery order after a crash: autosave (newest work) -> last saved blend -> empty scene.
-        A project that was opened before Blender ran gets its scene here too.
+        """A fresh worker starts with Blender's default cube scene; make it match our state: the
+        newest work of the project, or an empty scene. A project that was opened before Blender
+        ran gets its scene here too.
         """
         execute = getattr(self.backend, "execute_locked", None)
         if execute is None:  # a backend without a restart-safe path cannot be restored
             return
         source: Path | None = None
         if self.active is not None:
-            autosave = self.manager.autosave_path(self.active)
-            source = (
-                autosave
-                if restarted and autosave.is_file()
-                else self.manager.current_blend(self.active)
-            )
+            source, self._dirty = self.manager.newest_scene(self.active)
         if source is not None:
             log.warning("loading the project's scene into a new worker from %s", source.name)
             await execute("scene.open_blend", {"path": str(source)}, during_start=True)
@@ -96,9 +93,22 @@ class ProjectService:
         return self.active, existing is None
 
     async def _leave_active(self) -> None:
-        """Never lose unsaved work when switching projects: back it up first."""
+        """Never lose unsaved work when switching projects: back it up first, and leave it where
+        :meth:`open` finds it."""
         if self.active is not None and self._dirty:
-            await self.backup_live_scene("unsaved-on-switch")
+            backup = Path(await self.backup_live_scene("unsaved-on-switch"))
+            await asyncio.to_thread(shutil.copyfile, backup, self._unsaved(self.active))
+            self._autosave_pending = False
+
+    def _unsaved(self, project: ProjectRecord) -> Path:
+        path = self.manager.autosave_path(project)
+        path.parent.mkdir(exist_ok=True)
+        return path
+
+    async def keep_unsaved(self) -> None:
+        """The app ends: what was not saved is there again when the project is opened."""
+        if self._dirty and self.active is not None and self.backend.info().running:
+            await self.autosave(force=True, timeout_s=CLOSING_S)
 
     async def create(self, name: str, description: str = "", activate: bool = True) -> ProjectData:
         record = self.manager.create(name, description)
@@ -114,7 +124,7 @@ class ProjectService:
         await (
             self._leave_active()
         )  # also when re-opening the active project: unsaved edits are backed up
-        blend = self.manager.current_blend(record)
+        blend, unsaved = self.manager.newest_scene(record)
         if blend is not None:
             result = await self.backend.execute("scene.open_blend", {"path": str(blend)})
             objects = int(result.data.get("objects", 0))
@@ -122,8 +132,19 @@ class ProjectService:
             await self.backend.execute("scene.reset", {})
             objects = 0
         self.active = record
+        self._dirty = unsaved
+        return self._summary(
+            record, active=True, objects=objects, blend=blend,
+            note="The newest work in this project is not saved yet." if unsaved else None,
+        )  # fmt: skip
+
+    async def close(self) -> None:
+        """No project is open any more, and the scene is empty."""
+        await self._leave_active()
+        self.active = None
         self._dirty = False
-        return self._summary(record, active=True, objects=objects, blend=blend)
+        if self.backend.info().running:
+            await self.backend.execute("scene.reset", {})
 
     async def save(self, name: str | None, overwrite: bool) -> ProjectData:
         record = self.require_active()
@@ -144,7 +165,8 @@ class ProjectService:
         self.manager.record_blend(record, resolved)
         self.active = self.manager.get(record.id)
         self.manager.prune_backups(record)
-        self._dirty = False
+        self._dirty = self._autosave_pending = False
+        self.manager.autosave_path(record).unlink(missing_ok=True)  # the saved file is newer
         return self._summary(
             self.active,
             active=True,
@@ -166,7 +188,7 @@ class ProjectService:
     def mark_dirty(self) -> None:
         self._dirty = True
 
-    async def autosave(self, *, force: bool = False) -> None:
+    async def autosave(self, *, force: bool = False, timeout_s: float | None = None) -> None:
         """Snapshot the live scene so a worker crash loses little work.
 
         Saves are throttled (``worker.autosave_min_interval_s``) so bursts of edits do not rewrite
@@ -179,9 +201,9 @@ class ProjectService:
         if not force and time.monotonic() - self._last_autosave < interval:
             self._autosave_pending = True
             return
-        path = self.manager.autosave_path(self.active)
+        path = self._unsaved(self.active)
         try:
-            await self.backend.execute("scene.save_blend", {"path": str(path)})
+            await self.backend.execute("scene.save_blend", {"path": str(path)}, timeout_s=timeout_s)
             self._last_autosave = time.monotonic()
             self._autosave_pending = False
         except ForgeError as exc:  # autosave must never fail the user's real operation

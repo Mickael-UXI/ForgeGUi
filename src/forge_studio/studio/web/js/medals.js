@@ -11,6 +11,7 @@ export function achievementName({ of, target }) {
   if (of === "answers") return target === 1 ? t("First answer") : t("{n} answers", { n });
   if (of === "tokens") return t("{n} tokens", { n: short(target) });
   if (of === "goals") return target === 1 ? t("First goal reached in persistent mode") : t("{n} goals reached in persistent mode", { n });
+  if (of === "duels") return target === 1 ? t("First duel decided") : t("{n} duels decided", { n });
   if (of === "ultra") return t("First Ultra Code to the end");
   return target === 1 ? t("First export") : t("{n} exports", { n });
 }
@@ -23,6 +24,7 @@ const SIGNS = {
   answers: ["ssssss", "ssssss", "ssssss", "ssssss", ".ss...", ".s...."],
   tokens: ["..ss..", ".s..s.", "s.ss.s", "s.ss.s", ".s..s.", "..ss.."],
   goals: ["sssss.", "ssssss", "sssss.", "s.....", "s.....", "s....."],
+  duels: ["s....s", ".s..s.", "..ss..", "..ss..", "ss..ss", "s....s"],
   ultra: ["ss..ss", "ss..ss", "..ss..", "..ss..", "ss..ss", "ss..ss"],
   exports: ["..ss..", ".ssss.", "ssssss", "..ss..", "..ss..", "..ss.."],
 };

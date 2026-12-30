@@ -1,8 +1,11 @@
-"""Results that did not turn out as expected: another version, a comparison, and the way back.
+"""Several results of one request: corrections, duels, a comparison, and the way back.
 
 A version is a run of its own that corrects an earlier one. When the user leaves a version, what
 they see at that moment is kept: the scene, and every file that an agent changed since the first
 version. So going back loses nothing, not even what the user changed by hand in between.
+
+In a duel each agent makes such a version, all from the same start and without a word of the
+others. They work one after the other, because there is one scene.
 """
 
 from __future__ import annotations
@@ -16,7 +19,13 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, Field
 
-from forge_studio.errors import ForgeError, NotFound, StudioError
+from forge_studio.errors import (
+    BlenderNotFound,
+    ForgeError,
+    NotFound,
+    ProjectNotFound,
+    StudioError,
+)
 from forge_studio.gateway.files import read_private_json, write_private_json
 from forge_studio.logging_setup import get_logger
 from forge_studio.studio.conversations import (
@@ -30,13 +39,20 @@ from forge_studio.studio.folders import Folder
 
 if TYPE_CHECKING:
     from forge_studio.context import AppContext
-    from forge_studio.studio.runs import Runs, To
+    from forge_studio.studio.runs import Run, Runs, To
     from forge_studio.studio.stage import Stage
 
 log = get_logger("studio.versions")
 Which = Literal["vault", "code"]
 MAX_DIFF_LINES = 600
 MAX_WORDS = 20_000
+START = "start"  # the name of what a duel begins with; every other version has the id of a message
+DUEL_ORDER = """\
+This is a duel: other AI models get the same request, each from the same start. You see nothing of
+their work and they see nothing of yours. The user compares the results and takes one. Carry out
+the whole request yourself, as well as you can, and look at the result before you end. When you
+make a new project, give it a name of your own; when a name is taken, choose another one and leave
+that project alone."""
 
 
 class State(BaseModel):
@@ -68,6 +84,7 @@ class Versions:
         self._live: Path | None = None  # the versions that agents work on in this moment
         self._kept: Kept | None = None
         self._busy = asyncio.Lock()
+        runs.duel = self.duel
 
     # --- what is on the disk --------------------------------------------------------------
 
@@ -109,21 +126,39 @@ class Versions:
 
     # --- keeping and bringing back --------------------------------------------------------
 
+    async def _reopen(self, conversation: Conversation) -> None:
+        """After a new start of the app no project is open, but a version needs its scene."""
+        projects = self._app.projects
+        if projects.active is None and conversation.project is not None:
+            try:
+                await projects.open(conversation.project)
+            except (ProjectNotFound, BlenderNotFound) as exc:
+                log.info("the scene of this conversation is not there: %s", exc.message)
+
     async def _keep(self, place: Path, version: str) -> None:
         kept = self._open(place)
         state = State(files={key: self._read(key) for key in kept.first})
         project = self._app.projects.active
-        if project is not None and self._app.backend.info().running:
-            await self._app.backend.execute(
-                "scene.save_blend", {"path": str(place / f"{version}.blend")}
-            )
-            state.project = project.slug
+        state.project = project.slug if project is not None else None
+        if project is not None and await self._save_scene(place / f"{version}.blend"):
             await self._stage.refresh()
             if self._stage.state["has_model"]:
                 shutil.copyfile(self._stage.path, place / f"{version}.glb")
                 state.model = True
         kept.states[version] = state
         self._save()
+
+    async def _save_scene(self, path: Path) -> bool:
+        """False: this project has no scene yet."""
+        projects, backend = self._app.projects, self._app.backend
+        scene, _ = projects.manager.newest_scene(projects.require_active())
+        if scene is None and not backend.info().running:
+            return False
+        try:
+            await backend.execute("scene.save_blend", {"path": str(path)})
+        except BlenderNotFound:  # then nobody can change the scene either
+            return False
+        return True
 
     async def _bring_back(self, place: Path, version: str) -> None:
         kept = self._open(place)
@@ -136,16 +171,30 @@ class Versions:
                 raise StudioError(
                     "This version belongs to a folder that is not open.", hint=f"Open {root}."
                 )
-        projects, blend = self._app.projects, place / f"{version}.blend"
-        if state.project is not None and blend.is_file():
-            if projects.active is None or projects.active.slug != state.project:
-                await projects.open(state.project)
-            await self._app.backend.execute("scene.open_blend", {"path": str(blend)})
-            projects.mark_dirty()
-            await projects.autosave(force=True)
-            self._stage.changed()
+        blend = place / f"{version}.blend"
+        await self._bring_scene_back(state.project, blend if blend.is_file() else None)
         for key, before in kept.first.items():
             self._write(key, state.files.get(key, before))
+
+    async def _bring_scene_back(self, project: str | None, blend: Path | None) -> None:
+        projects, backend = self._app.projects, self._app.backend
+        active = projects.active.slug if projects.active is not None else None
+        if project is None:
+            if active is not None:
+                await projects.close()
+                self._stage.changed()
+            return
+        if active != project:
+            await projects.open(project)
+        if blend is not None:
+            await backend.execute("scene.open_blend", {"path": str(blend)})
+        elif backend.info().running:
+            await backend.execute("scene.reset", {})
+        else:
+            return
+        projects.mark_dirty()
+        await projects.autosave(force=True)
+        self._stage.changed()
 
     def _split(self, key: str) -> tuple[Folder | None, str]:
         which, _, name = key.partition("/")
@@ -197,6 +246,7 @@ class Versions:
         async with self._busy:
             run = await self._runs.begin(conversation, to, "talk")
             try:
+                await self._reopen(conversation)
                 await self._keep(self._of(conversation, root), now)
             except BaseException:
                 self._runs.current = None
@@ -223,6 +273,41 @@ class Versions:
         conversation.chosen[root] = message
         self._runs.save(conversation)
         self._runs.tell_versions(conversation)
+
+    async def duel(self, run: Run, request: Message) -> None:
+        """Let each agent carry out the request, and bring back the start before the next one."""
+        conversation, place = run.conversation, self._of(run.conversation, request.id)
+        share = run.scope.max_tokens // len(run.engines)  # nobody can use up what the others need
+        await self._reopen(conversation)
+        await self._keep(place, START)
+        now = request
+        for number, agent in enumerate(run.engines):
+            if number:
+                await self._keep(place, now.id)
+                await self._bring_back(place, START)
+                now = Message(author="you", to=agent, duel_of=request.id, parts=request.parts)
+                conversation.messages.append(now)
+                conversation.chosen[request.id] = now.id
+                self._runs.save(conversation)
+                self._runs.publish(run, now)
+                self._runs.tell_versions(conversation)
+            run.scope.max_tokens = run.scope.used + share
+            await self._runs.turn(run, agent, order=DUEL_ORDER)
+
+    async def decide(self, conversation: Conversation, message: str) -> None:
+        """The user takes one result of a duel."""
+        root = self._check(conversation, message)
+        request = next(m for m in conversation.messages if m.id == root)
+        at = next(i for i, m in enumerate(conversation.messages) if m.id == message)
+        answer = next((m for m in conversation.messages[at + 1 :] if m.author != "you"), None)
+        if request.to != "duel" or answer is None:
+            raise NotFound("There is no such message.")
+        await self.use(conversation, message)
+        if request.winner != answer.author:
+            self._runs.won(answer.author, request.winner)
+            request.winner = answer.author
+            self._runs.save(conversation)
+        self._runs.tell_versions(conversation, request)
 
     def model(self, conversation: Conversation, message: str) -> Path:
         root = find_root(conversation, message)

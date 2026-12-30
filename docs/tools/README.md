@@ -31,7 +31,7 @@
 | [`forge_list_assets`](forge_list_assets.md) | Lists assets registered in a project. An asset is created when you export objects with forge_export_asset. | none | yes |
 | [`forge_list_projects`](forge_list_projects.md) | Lists projects stored under FORGE_HOME, most recently updated first. | none | yes |
 | [`forge_list_snapshots`](forge_list_snapshots.md) | Lists the active project's snapshots, newest first: the named ones you made and the automatic pre-edit ones that tools take before rewriting geometry. | none | yes |
-| [`forge_open_project`](forge_open_project.md) | Makes an existing project active and loads its latest saved .blend into the Blender session. Unsaved work in the previously active project is backed up first. | none | no |
+| [`forge_open_project`](forge_open_project.md) | Makes an existing project active and loads its newest scene into the Blender session, also work that was never saved. Unsaved work in the previously active project is kept for the next time and backed up. | none | no |
 | [`forge_restore_snapshot`](forge_restore_snapshot.md) | Replaces the live scene with a stored snapshot. By default the current scene is snapshotted first, so the restore can itself be reverted (restore that bookmark to redo). | none | no |
 | [`forge_save_project`](forge_save_project.md) | Saves the live Blender scene into the active project's blend/ folder. Never overwrites by default: an existing name gets a new _v002 version. | none | no |
 | [`forge_snapshot`](forge_snapshot.md) | Stores a named copy of the whole live scene inside the active project (unsaved work included). It does not change the scene and does not replace forge_save_project. | none | no |

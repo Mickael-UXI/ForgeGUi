@@ -409,6 +409,10 @@ textarea.code { font: 13px/1.5 var(--mono); }
 .use > figure, .use > p { grid-column: 1 / -1; margin: 0; }
 .use .bars { max-width: 760px; }
 
+.duels ol { display: grid; gap: var(--s2); max-width: 620px; margin-top: var(--s3); padding: 0; list-style: none; }
+.duels li { display: grid; grid-template-columns: auto minmax(90px, 150px) minmax(0, 1fr) auto; gap: var(--s3); align-items: center; min-height: 44px; }
+.duels b { font-weight: 580; } .duels meter { height: 8px; }
+
 .medals { display: grid; grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)); gap: var(--s4) var(--s5); margin-top: var(--s4); }
 .medals li { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: var(--s3); align-items: center; min-height: 58px; }
 .medals canvas { image-rendering: pixelated; }

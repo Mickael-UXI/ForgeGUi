@@ -161,7 +161,7 @@ export class Chat {
       if (old) old.el.replaceWith(view.el);
       else this.box.insertBefore(view.el, this.fix.el);
       this.views.set(message.id, view);
-      if (known) message.parts.forEach((part, i) => { // what came since the last drawing is new here too
+      if (known?.heat) message.parts.forEach((part, i) => { // what came since the last drawing is new here too
         view.heat[i] = known.heat[i] ?? view.heat[i];
         this.enliven({ heat: view.heat, states: known.states }, part, i, view.parts[i], i >= known.parts.length);
       });
@@ -250,7 +250,8 @@ export class Chat {
     if (message.author === "you") {
       const words = message.parts.filter((p) => p.kind === "text").map((p) => p.text).join("\n");
       const files = tiles(this.app, this.id, message.parts.filter((p) => p.kind === "file"));
-      return { el: h("article", { class: "message you", "aria-label": t("You") }, message.fix_of && h("b", { class: "wrong" }, icon("pen"), reasonInWords(message.reason)), words && h("span", {}, words), files), parts: [] };
+      return { el: h("article", { class: "message you", "aria-label": t("You") }, message.fix_of && h("b", { class: "wrong" }, icon("pen"), reasonInWords(message.reason)),
+        (message.to === "duel" || message.duel_of) && !message.small_talk && h("b", { class: "duel" }, icon("swords"), t("Duel")), words && h("span", {}, words), files), parts: [] };
     }
     const parts = message.parts.map((part) => this.part(part, message.author));
     const kept = { states: message.parts.map((p) => p.state), heat: parts.map((el) => ({ long: el.textContent.length, pieces: [] })), status: message.status };
@@ -397,7 +398,8 @@ export class Chat {
   problem(message) {
     const { problem, author, role } = message;
     if (problem.next) return h("p", { class: "handover" }, icon("infinity"), h("span", {}, closed(t(problem.message)), " ", t("{name} goes on.", { name: nameOf(problem.next) })));
-    const endless = this.messages.findLast((m) => m.author === "you")?.to === "infinity";
+    const asked = this.messages.findLast((m) => m.author === "you");
+    const endless = asked?.to === "infinity";
     const buttons = [];
     const alone = !role && message === this.messages.at(-1); // the team's turns follow each other
     const goesOn = alone && problem.code === "LIMIT_REACHED"; // a limit of the user's own: what was built stays
@@ -411,7 +413,7 @@ export class Chat {
     if (problem.action) buttons.push(h("button", { class: "button", onclick: () => this.app.openAccounts() }, t("Open accounts")));
     const { accounts } = this.app.state;
     // Another account is only ever offered: it can cost money, so the user decides.
-    const other = !endless && readyOnes(accounts).find((a) => a !== author && (accounts[a] ?? accounts.providers.find((p) => p.id === a)).reach?.ok !== false);
+    const other = !endless && asked?.to !== "duel" && !asked?.duel_of && readyOnes(accounts).find((a) => a !== author && (accounts[a] ?? accounts.providers.find((p) => p.id === a)).reach?.ok !== false);
     if (other) {
       const paid = billed(accounts, other);
       buttons.push(h("button", { class: "button", title: paid ? t("Billed by use, with your API key.") : undefined,

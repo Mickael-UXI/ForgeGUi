@@ -156,3 +156,20 @@ async def test_an_idle_connection_stays_open(window: Window) -> None:
         await reader.readexactly(int(length[1]))
         await asyncio.sleep(idle)
     writer.close()
+
+
+async def test_a_change_of_the_settings_leaves_the_others_alone(window: Window) -> None:
+    where = "PATCH", "/api/preferences"
+    await window.prefer(limits={"steps": 40}, infinity={"use": {"groq": True}})
+    await window.send(*where, limits={"day_tokens": 5000})
+    chain = {"use": {"own": False}, "order": ["own", "claude"]}
+    await window.send(*where, infinity=chain, level="high")
+    await window.send(*where, limits={"steps": None}, providers={"groq": {"model": "fast"}})
+    value = window.studio.preferences.value
+    assert (value.limits.steps, value.limits.day_tokens, value.level) == (None, 5000, "high")
+    assert value.infinity.use == {"groq": True, "own": False}
+    assert value.infinity.order == ["own", "claude"]
+    assert value.providers["groq"].model == "fast"
+    refused = await window.send(*where, limits={"day_tokens": 5}, level="low")
+    assert refused.json()["error"]["code"] == "BAD_REQUEST"
+    assert window.studio.preferences.value == value, "all of it or nothing"

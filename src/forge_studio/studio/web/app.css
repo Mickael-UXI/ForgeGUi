@@ -369,6 +369,10 @@ kbd { padding: 1px 5px; border: 1px solid var(--edge-up); border-radius: 4px; fo
 .goal-limits { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
 .goal-limits .wide { grid-column: 1 / -1; }
 .pick.on { color: var(--chalk); background: var(--lift-up); } .pick.on > .icon:first-child { color: var(--accent); }
+.rivals { display: grid; margin: 0; padding: 6px 0; border: 0; min-width: 0; }
+.rivals legend { padding: 4px 10px 6px; font-size: 13px; color: var(--ash); }
+.rivals label { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+.rivals label:hover { background: var(--lift-up); } .rivals label:has(:disabled) { color: var(--ash); cursor: default; }
 .parallel { display: flex; align-items: center; gap: 4px; margin: 0; padding: 6px 10px; border: 0; }
 .parallel legend { float: left; margin-right: auto; padding: 0; font-size: 13px; color: var(--ash); }
 .parallel label { position: relative; }
@@ -455,6 +459,7 @@ div.box.asking::before { background: var(--violet); animation: none; }
 .dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--other); }
 .dot.claude { background: var(--straw); } .dot.chatgpt { background: var(--blue); }
 .dot.team, .dot.both { background: linear-gradient(90deg, var(--straw) 50%, var(--blue) 50%); }
+.dot.duel { border-radius: 0; background: linear-gradient(135deg, var(--straw) 50%, var(--blue) 50%); }
 .dot.infinity { background: linear-gradient(120deg, var(--straw), var(--violet) 50%, var(--blue)); }
 .dot.off { background: none; box-shadow: inset 0 0 0 1.5px var(--ash); }
 .go { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 9px; background: var(--accent); color: var(--ink); }
@@ -494,6 +499,10 @@ div.box.asking::before { background: var(--violet); animation: none; }
 .fix { margin-top: var(--s4); display: grid; gap: var(--s3); }
 .fix .row { flex-wrap: wrap; }
 .fix .version { display: flex; align-items: center; gap: 2px; font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--ash); }
+.fix .sides { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--edge-up); border-radius: 11px; background: var(--box); }
+.fix .sides button { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--ash); font-size: 14px; }
+.fix .sides button:hover:enabled { color: var(--chalk); } .fix .sides [aria-pressed=true] { background: var(--lift-up); color: var(--chalk); font-weight: 580; }
+.fix .sides .icon { width: 14px; height: 14px; color: var(--hot); }
 .fix form { display: grid; gap: var(--s4); padding: var(--s4); border: 1px solid var(--edge-up); border-radius: 14px; background: var(--box); }
 .fix textarea { padding: 9px 11px; resize: vertical; }
 .fix form .row { justify-content: space-between; } .fix form .row p { flex: 1 1 240px; font-size: 13.5px; }
@@ -505,14 +514,15 @@ div.box.asking::before { background: var(--violet); animation: none; }
 .reasons label:hover span { color: var(--chalk); }
 .reasons input:checked + span { border-color: var(--hot); color: var(--chalk); background: color-mix(in srgb, var(--hot) 14%, transparent); }
 .reasons input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-.message.you .wrong { display: flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--hot); }
+.message.you :is(.wrong, .duel) { display: flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--hot); }
+.message.you .duel { color: var(--ash); }
 .compare { display: grid; gap: var(--s5); padding: 0 var(--s4) var(--s4); overflow-y: auto; }
 .compare .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); }
 .compare article { display: grid; align-content: start; gap: var(--s3); min-width: 0; padding: var(--s3); border: 1px solid var(--edge); border-radius: 12px; }
 .compare article.now { border-color: var(--edge-hi); }
 .compare article header { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 34px; }
-.compare .scene { height: min(38vh, 380px); display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: var(--void); }
-.compare .scene canvas { width: 100%; height: 100%; display: block; }
+.compare .view { height: min(38vh, 380px); display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: var(--void); }
+.compare .view canvas { width: 100%; height: 100%; display: block; }
 .compare h3 { font-size: 15px; margin-bottom: var(--s2); }
 .compare details { border-top: 1px solid var(--edge); } .compare summary { padding: 8px 0; cursor: pointer; font: 13px var(--mono); }
 .diff { margin: 0 0 var(--s3); padding: 8px 0; border-radius: 8px; background: var(--box); font: 12.5px/1.6 var(--mono); overflow-x: auto; max-height: 340px; }

@@ -15,6 +15,7 @@ from forge_studio.logging_setup import get_logger
 
 log = get_logger("studio.server")
 
+NOT_LIKE_THIS = "The app sent something it should not."
 DISK = {errno.ENOSPC, errno.EROFS, errno.EIO}
 INTERNAL = {"code": "INTERNAL_ERROR", "hint": "The log has the details.",
             "message": "Something went wrong inside Forge Studio.", "action": None}  # fmt: skip
@@ -33,7 +34,7 @@ async def read(request: Request, model: type[BodyT]) -> BodyT:
     try:
         return model.model_validate(await request.json())
     except (ValueError, ValidationError) as exc:
-        raise StudioError("The app sent something it should not.", code="BAD_REQUEST") from exc
+        raise StudioError(NOT_LIKE_THIS, code="BAD_REQUEST") from exc
 
 
 async def read_bytes(request: Request, most: int) -> bytes:

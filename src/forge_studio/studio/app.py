@@ -87,7 +87,7 @@ from forge_studio.studio.turn import Turn
 from forge_studio.studio.uploads import Uploads, shown
 from forge_studio.studio.vault import Vault, known_vaults
 from forge_studio.studio.versions import Versions, Which
-from forge_studio.studio.waiting import Line, Waiting
+from forge_studio.studio.waiting import YOUR_TURN, Line, Waiting
 from forge_studio.tools.registry import ToolDefinition
 
 if TYPE_CHECKING:
@@ -308,6 +308,12 @@ class Studio:
         conversation = self.conversations.get(one.conversation)
         await self.runs.start(conversation, one.text, one.to, cast("Mode", one.mode), one.files)
         self.versions.forget(one.conversation)
+
+    async def decide(self, id_: str, message: str) -> None:
+        """The user takes one result of a duel. What waited for that goes on."""
+        await self.versions.decide(self.conversations.get(id_), message)
+        if self.line.why == YOUR_TURN:
+            await self.line.go()
 
     def _run_ended(self, why: str | None) -> None:
         if self._closing:

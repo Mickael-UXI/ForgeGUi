@@ -29,6 +29,7 @@ SESSION_GAP = 30 * 60  # after so long without use a new session begins
 SAVE_EVERY = 60
 WORTH_A_DAY = 30 * 60  # a limit that is back sooner, such as one per minute, freezes nothing
 MOST_FROZEN = 31
+WON = "won:"  # before the name of an agent, in what is counted
 DayState = Literal["active", "frozen", "missed", "open"]
 
 
@@ -70,7 +71,7 @@ ACHIEVEMENTS = tuple(
     for of, targets in (
         ("seconds", (3600, 10 * 3600, 50 * 3600)), ("streak", (3, 7, 30, 100)),
         ("answers", (1, 100, 1000)), ("tokens", (1_000_000, 10_000_000)),
-        ("goals", (1, 10)), ("ultra", (1,)), ("exports", (1, 25)),
+        ("goals", (1, 10)), ("ultra", (1,)), ("duels", (1, 10)), ("exports", (1, 25)),
     )
     for target in targets
 )  # fmt: skip
@@ -142,6 +143,18 @@ class Journey:
         self.save()
         self._hub.publish("journey")
 
+    def won(self, agent: str, instead_of: str | None) -> None:
+        """An agent won a duel, perhaps because the user changed their mind."""
+        counts = self._file.counts
+        if instead_of is not None:
+            counts[WON + instead_of] = max(0, counts.get(WON + instead_of, 0) - 1)
+        counts[WON + agent] = counts.get(WON + agent, 0) + 1
+        if instead_of is None:
+            self.count("duels")
+        else:
+            self.save()
+            self._hub.publish("journey")
+
     def limit_over(self, until: float | None = None) -> None:
         """A limit ended. Until it is back, days without work do not break the streak."""
         now = self._clock()
@@ -204,7 +217,7 @@ class Journey:
         return {
             "seconds": self._seconds(), "streak": self.streaks()[1],
             "tokens": sum(d.tokens for d in self._file.days.values()),
-            **{what: counts.get(what, 0) for what in ("answers", "goals", "ultra", "exports")},
+            **{of: counts.get(of, 0) for of in ("answers", "goals", "ultra", "duels", "exports")},
         }  # fmt: skip
 
     def state(self) -> dict[str, Any]:
@@ -229,6 +242,10 @@ class Journey:
             "week": sum(
                 self._state((monday + timedelta(days=i)).isoformat()) == "active" for i in range(7)
             ),
+            "duels": {
+                what.removeprefix(WON): n
+                for what, n in self._file.counts.items() if what.startswith(WON) and n
+            },
             "achievements": [
                 {"id": a.id, "of": a.of, "target": a.target, "value": min(values[a.of], a.target),
                  "reached": self._file.reached.get(a.id)}

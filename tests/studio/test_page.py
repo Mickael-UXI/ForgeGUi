@@ -7,6 +7,7 @@ installed; otherwise Playwright's own is used (``playwright install chromium``).
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import os
 import re
@@ -27,6 +28,7 @@ from forge_studio.studio.accounts.reach import Set, Way
 from tests.protocol.test_transports import free_port
 from tests.studio.conftest import Window, shot
 from tests.studio.standins import ClaudeProgram, Say, Vendor
+from tests.studio.test_duel import both_ready
 from tests.studio.test_infinity import LIMIT
 
 playwright = pytest.importorskip("playwright.async_api", reason="playwright is not installed")
@@ -499,6 +501,25 @@ async def test_the_reasoning_meter_and_the_themes(window: Window, page: Any) -> 
     await expect(page.locator("#theme-color")).to_be_visible()
 
 
+async def test_two_quick_changes_of_the_settings_both_stay(window: Window, page: Any) -> None:
+    """The page hears of a change a moment later, and until then it knows the old settings."""
+    await page.get_by_role("button", name="Settings", exact=True).click()
+    await page.locator("#area-settings nav").get_by_role("button", name="Limits").click()
+    await page.locator("#limit-steps").wait_for()
+    await page.evaluate("""() => {
+      for (const [name, value] of [["steps", "70"], ["run_tokens", "90000"], ["day_tokens", "800000"]]) {
+        const field = document.getElementById(`limit-${name}`);
+        field.value = value;
+        field.dispatchEvent(new Event("change"));
+      }
+    }""")
+    await page.wait_for_function(
+        "() => document.getElementById('limit-day_tokens')?.getAttribute('value') === '800000'"
+    )
+    limits = window.studio.preferences.value.limits
+    assert (limits.steps, limits.run_tokens, limits.day_tokens) == (70, 90_000, 800_000)
+
+
 async def test_ultra_code_and_a_goal(window: Window, vendor: Vendor, page: Any) -> None:
     expect = playwright.expect
     await window.prefer(claude={"via": "key"}, chatgpt={"via": "key", "model": "gpt-9"})
@@ -579,6 +600,110 @@ async def test_a_result_is_corrected_and_marked_code_is_asked_about(
     await expect(page.get_by_label("Message")).to_have_value(
         re.compile(r"main\.lua[\s\S]*coins = 1")
     )
+
+
+async def test_a_duel_is_fought_looked_at_and_decided(
+    window: Window, vendor: Vendor, page: Any
+) -> None:
+    expect = playwright.expect
+    await page.locator("#who").click()
+    await expect(page.locator(".menu button", has_text="Duel")).to_contain_text("second AI")
+    await page.keyboard.press("Escape")
+    await both_ready(window)
+    vendor.brain = lambda i, r, _n: Say(
+        "Better."
+        if "corrected" in r
+        else "Hut of Claude."
+        if "You are Claude" in i
+        else "Hut of GPT."
+    )
+    await page.locator("#who").click()
+    await page.locator(".menu button", has_text="Duel").click()
+    await expect(page.locator("#rivals")).to_have_text("Claude × ChatGPT")  # noqa: RUF001
+    await expect(page.locator("#mode")).to_have_count(0)
+    await page.locator("#rivals").click()
+    boxes = page.locator(".rivals input")
+    await expect(boxes).to_have_count(2)
+    await expect(boxes.first).to_be_disabled()  # one alone fights nobody
+    await page.keyboard.press("Escape")
+    await page.get_by_label("Message").fill("A hut")
+    await page.keyboard.press("Enter")
+
+    sides = page.locator(".sides button")
+    await expect(sides).to_have_text(["Claude", "ChatGPT"])
+    await expect(page.locator(".message.you .duel")).to_have_text("Duel")
+    await expect(page.get_by_text("Hut of GPT.")).to_be_visible()
+    await expect(page.get_by_text("Hut of Claude.")).to_have_count(0)
+    await page.get_by_role("button", name="Compare").click()
+    dialog = page.get_by_role("dialog")
+    await expect(dialog.locator("article").first).to_contain_text("Hut of Claude.")
+    await expect(dialog.locator("select").first).to_contain_text("Claude")
+    await dialog.get_by_role("button", name="Claude wins").click()
+    await expect(sides.first).to_have_attribute("aria-pressed", "true")
+    await expect(page.get_by_text("Hut of Claude.")).to_be_visible()
+    await expect(page.locator(".fix")).to_contain_text("Claude won.")
+    await expect(page.locator("#toasts")).to_contain_text("First duel decided")
+
+    await sides.nth(1).click()  # another look at the other one, and another opinion
+    await expect(page.get_by_text("Hut of GPT.")).to_be_visible()
+    await page.get_by_role("button", name="ChatGPT wins").click()
+    await expect(page.locator(".fix")).to_contain_text("ChatGPT won.")
+    await sides.first.click()
+    await page.get_by_role("button", name="Claude wins").click()
+    await expect(page.locator(".fix")).to_contain_text("Claude won.")
+
+    await page.get_by_role("button", name="Fix this").click()
+    await page.get_by_label("What should be different?").first.fill("The door")
+    await expect(page.locator(".fix form")).to_contain_text("Claude makes the new one")
+    await page.get_by_role("button", name="Make a new version").click()
+    await expect(sides).to_have_text(["Claude", "ChatGPT", "Claude, corrected"])
+    await expect(page.get_by_text("Better.")).to_be_visible()
+    await page.reload()
+    await expect(page.locator(".sides button")).to_have_count(3)
+    await page.get_by_role("button", name="Journey", exact=True).click()
+    await expect(page.locator(".duels li")).to_have_text(["Claude1"])
+
+
+async def test_the_views_of_a_comparison_fill_their_places(
+    window: Window, vendor: Vendor, page: Any
+) -> None:
+    await both_ready(window)
+    await window.post("/api/tools/forge_create_project", arguments={"name": "Yard"})
+    window.studio.toolbox._must_ask = lambda *_: False  # type: ignore[method-assign]
+
+    def brain(instructions: str, _request: str, done: int) -> Say:
+        high = 0.2 if "You are Claude" in instructions else 3
+        thing = {**BOX, "dimensions": [0.2, 0.2, high], "color": "#ff0000"}
+        return Say("Built.") if done else Say("", [("forge_create_3d_object", thing)])
+
+    vendor.brain = brain
+    await window.talk("A box", "duel")
+    await page.reload()
+    await page.get_by_role("button", name="Compare").click()
+    views = page.locator(".compare canvas")
+    await playwright.expect(views).to_have_count(2)
+    await at_rest(page)
+    assert await views.evaluate_all(
+        """(all) => all.map((c) => c.parentElement.clientHeight - c.clientHeight)"""
+    ) == [0, 0]
+
+    async def red(at: int) -> list[int]:
+        """In which rows of a view the box is."""
+        picture = Image.open(io.BytesIO(await views.nth(at).screenshot())).convert("RGB")
+        wide, high = picture.size
+        spots = ((x, y, *picture.getpixel((x, y))) for y in range(high) for x in range(0, wide, 2))
+        return sorted({y for _, y, r, g, b in spots if r > 90 and r > 3 * max(g, b)})
+
+    async def both_fit() -> bool:
+        small, tall = await red(0), await red(1)
+        high = (await views.first.bounding_box())["height"]
+        return bool(small and tall) and tall[0] > 2 and tall[-1] < high - 3 and len(small) < 40
+
+    for _ in range(40):
+        if await both_fit():
+            break
+        await page.wait_for_timeout(100)
+    assert await both_fit(), (await red(0), await red(1))
 
 
 async def test_the_journey_shows_days_time_and_goals(
@@ -909,6 +1034,27 @@ async def test_everybody_sees_forge_infinity(page: Any) -> None:
     await expect(page.locator(".menu")).to_contain_text("ForgeInfinity")
 
 
+async def test_news_does_not_take_a_row_out_of_the_hand(chain: Window, page: Any) -> None:
+    expect = playwright.expect
+    await page.locator(".rail").get_by_role("button", name="ForgeInfinity").click()
+    rows = page.locator(".links > li")
+    await expect(rows).to_have_count(3)
+    await rows.nth(2).hover()  # it waits until the page has glided to its place
+    row, first = await rows.nth(2).bounding_box(), await rows.nth(0).bounding_box()
+    x = row["x"] + 200
+    await page.mouse.move(x, row["y"] + row["height"] / 2)
+    await page.mouse.down()
+    # As often as somebody answers:
+    chain.studio.hub.publish("limits", limits=chain.studio.book.state())
+    await rows.nth(1).evaluate("() => new Promise((done) => setTimeout(done, 400))")
+    for part in (0.2, 0.6, 1):
+        await page.mouse.move(x, row["y"] + (first["y"] + 4 - row["y"]) * part, steps=4)
+    await page.mouse.up()
+    await expect(rows.first).to_contain_text("Claude")
+    chain.studio.hub.publish("limits", limits=chain.studio.book.state())
+    await expect(rows.first).to_contain_text("Claude")
+
+
 async def test_the_order_is_changed_and_the_next_one_goes_on(
     chain: Window, vendor: Vendor, page: Any
 ) -> None:
@@ -924,7 +1070,9 @@ async def test_the_order_is_changed_and_the_next_one_goes_on(
     await expect(rows.first).to_contain_text("ChatGPT")
     await expect(page.get_by_role("button", name="Later: Another server")).to_be_focused()
     assert chain.studio.preferences.value.infinity.order[:3] == ["chatgpt", "own", "claude"]
-    # With the mouse: the last one to the first place.
+    # With the mouse: the last one to the first place, once the rows have glided to theirs. (Playwright
+    # scrolls when another row still covers the goal, and a page that scrolls ends the drag.)
+    await rows.nth(0).hover()
     await rows.nth(2).drag_to(rows.nth(0), target_position={"x": 200, "y": 4})
     await expect(rows.first).to_contain_text("Claude")
     await expect(page.locator(".loop li.now")).to_contain_text("Claude")

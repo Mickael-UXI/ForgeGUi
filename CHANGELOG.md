@@ -18,6 +18,11 @@ while the version is 0.x the tool contract may still change (breaking changes ar
   system asks for less movement.
 
 ### Fixed
+- **Work that was not saved came back incomplete.** After another project was opened, after the app was closed, or after Blender crashed,
+  a project showed its last saved file, and once even an older one. It opens with everything that was made in it now, and says that the
+  newest work is not saved yet.
+- "Fix this" after a new start of the app forgot the scene of the version before. It is there again when you go back.
+- The two 3D views of **Compare** showed only a strip, and cut off what was higher than the other result.
 - A greeting such as "oi" started questions, criteria or a plan. It gets one short answer now, and "Ask first" counts for one wish instead of
   staying on.
 - Settings, Limits did not open: its chart was never loaded.
@@ -27,6 +32,8 @@ while the version is 0.x the tool contract may still change (breaking changes ar
   the text stays in the box, and an answer is shown even when it could not be saved.
 - What you wrote while a message was still on its way (with a large file, for example) was thrown away, and Enter did nothing.
 - Two quick clicks opened an area twice.
+- **Settings got lost.** Each change sent all settings back as the page knew them, so of two quick changes, such as two limits one after the
+  other, only the last one stayed. Only what is new is sent now.
 - **Clicks got lost.** When news of the agents or the accounts drew the page anew between pressing a button and letting go, nothing
   happened, for example at the side bar while the app was starting. The button that stands there under the same name gets the click now.
 - **Work goes on when the connection breaks off** in the middle of an answer, or when the service is overloaded for a moment. Before, the
@@ -50,6 +57,8 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 - **Requests in line.** Write on while the agents work: what you send waits above the message box and begins when they are done, also for
   another conversation. Take one out with a click. When you stop the agents, when one fails or when the app was closed, the line waits
   for your **Go on**, because the next request often builds on the one before.
+- **Duel.** Two to four AIs do the same request, each alone and from the same start. Compare the results side by side in 3D and say who
+  wins; the conversation goes on with that one. The score is in Journey, with two new medals.
 - **The area Roblox.** A free plugin of our own puts maps, scripts, screens and models into the game that is open in Roblox Studio, and
   models, pictures and sounds go to your Roblox account with a key of your own or a sign-in ([how](docs/roblox.md)).
 - **Whole maps for Roblox games in one call.** `forge_create_game_map` plans a map for "steal a ..." games (a belt between bases with pedestals),

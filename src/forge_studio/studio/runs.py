@@ -46,16 +46,21 @@ from forge_studio.studio.waiting import STOPPED, YOUR_TURN
 log = get_logger("studio.runs")
 MAX_MESSAGE_CHARS = 20_000
 AGAIN_AFTER_S = (2, 5, 15)  # after a connection that broke during the work, one after the other
+DUEL = "duel"
 OLDER_WORDS = 4  # messages of the user that still say what the work is about
 
 
+def is_known(to: str) -> bool:
+    return to in AGENT_NAMES or to in ("both", "team", DUEL, INFINITY)
+
+
 def _known(to: str) -> str:
-    if to not in AGENT_NAMES and to not in ("both", "team", INFINITY):
+    if not is_known(to):
         raise ValueError("there is nobody with this name")
     return to
 
 
-To = Annotated[str, AfterValidator(_known)]  # an agent, both, team or infinity
+To = Annotated[str, AfterValidator(_known)]  # an agent, both, team, duel or infinity
 Mode = Literal["talk", "ask", "ultra", "goal"]
 
 
@@ -82,6 +87,8 @@ def members(to: To, preferences: Preferences) -> list[Agent]:
     if to == "team":
         team = preferences.team
         return list(dict.fromkeys(a for a in (team.planner, team.builder, team.reviewer) if a))
+    if to == DUEL:
+        return list(dict.fromkeys(preferences.duel.rivals))
     return [to]
 
 
@@ -131,6 +138,7 @@ class Runs:
         self._max_steps = max_steps
         self._max_tokens = max_tokens
         self.current: Run | None = None
+        self.duel: Callable[[Run, Message], Coroutine[Any, Any, None]]  # of :class:`Versions`
 
     def status(self) -> dict[str, Any] | None:
         run = self.current
@@ -151,6 +159,9 @@ class Runs:
         chat = not files and small_talk(
             text, first=all(m.author == "you" for m in conversation.messages)
         )
+        if to == DUEL and mode != "talk" and not chat:
+            raise StudioError("A duel has its own way of working.",
+                              hint="Choose Direct, or somebody else to answer.")  # fmt: skip
         run = await self.begin(conversation, to, "talk" if chat else mode)
         run.small_talk = chat
         message = Message(
@@ -163,6 +174,8 @@ class Runs:
         self._hub.publish("conversation", **conversation.head())
         if chat:
             work = self._chat(run)
+        elif to == DUEL:
+            work = self.duel(run, message)
         elif mode == "ultra":
             work = ultra.work(self, run)
         elif mode == "goal":
@@ -219,6 +232,9 @@ class Runs:
             allowed = min(allowed, left)
         if most is not None:  # a goal has its own limit
             allowed = most if not preferences.limits.day_tokens else min(most, allowed)
+        if to == DUEL and len(members(to, preferences)) < 2:
+            raise StudioError("A duel needs two agents or more.",
+                              hint="Choose them below the message.")  # fmt: skip
         run = Run(new_ulid(), conversation, to, RunScope(allowed), preferences, mode)
         self.current = run
         try:
@@ -274,6 +290,9 @@ class Runs:
             why = self._unfinished(run)
         except asyncio.CancelledError:
             why = STOPPED  # every message already says so
+        except ForgeError as exc:  # between the turns, such as the scene of a duel
+            why = exc.message
+            self._hub.publish("trouble", message=exc.message, hint=exc.hint)
         except Exception:
             log.exception("a run ended unexpectedly")
             why = "Something went wrong inside Forge Studio."
@@ -286,6 +305,8 @@ class Runs:
     def _unfinished(run: Run) -> str | None:
         """Why the next request should not begin by itself: this one failed, or needs the user."""
         last, goal = run.conversation.messages[-1], run.conversation.goal
+        if run.to == DUEL and not run.small_talk:
+            return YOUR_TURN  # what comes next builds on the result that they choose
         if last.status == "failed":
             return last.problem.message if last.problem else "It failed."
         if run.mode == "goal" and goal is not None and goal.status not in ("met", "approved"):
@@ -402,9 +423,10 @@ class Runs:
         await run.scope.going.wait()
         if run.scope.spent:
             return None, None
-        together = [] if run.to == INFINITY else [a for a in run.engines if a != agent]
+        apart = run.to in (INFINITY, DUEL)
+        together = [] if apart else [a for a in run.engines if a != agent]
         others = together or [
-            m.author for m in run.conversation.messages if m.author not in ("you", agent)
+            m.author for m in visible(run.conversation) if m.author not in ("you", agent)
         ]
         other = next((a for a in AGENT_NAMES if a in others), None)
         chat = run.small_talk
@@ -468,6 +490,7 @@ class Runs:
                 hint="Try again. The log has the details.", agent=agent,
             )  # fmt: skip
         finally:
+            run.conversation.project = self._toolbox.project() or run.conversation.project
             self.save(run.conversation)
             plan = agent in VENDORS and run.preferences.of(agent).via == "account"
             ended = message.problem is not None and message.problem.code == "USAGE_LIMIT"
@@ -531,6 +554,9 @@ class Runs:
         """For the achievements."""
         self._book.journey.count(what)
 
+    def won(self, agent: Agent, instead_of: Agent | None) -> None:
+        self._book.journey.won(agent, instead_of)
+
     def save(self, conversation: Conversation) -> None:
         """Keep what was done. A full disk must not take the answer away from the page, or stop
         the agents: the user is told, and the next time everything is written."""
@@ -540,7 +566,10 @@ class Runs:
             log.warning("%s %s", exc.message, exc.hint)
             self._hub.publish("trouble", message=exc.message, hint=exc.hint)
 
-    def tell_versions(self, conversation: Conversation) -> None:
+    def tell_versions(self, conversation: Conversation, request: Message | None = None) -> None:
+        """``request`` when it is a duel that is decided."""
+        if request is not None:
+            self._hub.publish("message", conversation=conversation.id, message=request.model_dump())
         self._hub.publish("versions", conversation=conversation.id, chosen=conversation.chosen)
         self._hub.publish("files")
 

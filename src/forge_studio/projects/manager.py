@@ -128,6 +128,15 @@ class ProjectManager:
     def autosave_path(self, project: ProjectRecord) -> Path:
         return self.directory(project) / "tmp" / "autosave.blend"
 
+    def newest_scene(self, project: ProjectRecord) -> tuple[Path | None, bool]:
+        """The file with the newest work, and whether that work was never saved."""
+        saved, unsaved = self.current_blend(project), self.autosave_path(project)
+        if unsaved.is_file() and (
+            saved is None or unsaved.stat().st_mtime_ns > saved.stat().st_mtime_ns
+        ):
+            return unsaved, True
+        return saved, False
+
     # --- backups --------------------------------------------------------------------------
 
     def new_backup_dir(self, project: ProjectRecord, reason: str) -> Path:

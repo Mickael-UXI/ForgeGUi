@@ -5,10 +5,10 @@
 **Open project** · group: project
 
 ```text
-Makes an existing project active and loads its latest saved .blend into the Blender session. Unsaved work in the previously active project is backed up first.
+Makes an existing project active and loads its newest scene into the Blender session, also work that was never saved. Unsaved work in the previously active project is kept for the next time and backed up.
 Engine: No 3D generation happens (bookkeeping/inspection only).
 When to use: To continue earlier work. Use forge_list_projects to find the id or slug.
-Returns: The project record and the number of objects loaded.
+Returns: The project record, the number of objects loaded, and a note when the newest work is not saved yet.
 ```
 
 - Annotations: read-only: **no**, destructive: **no**, idempotent: **yes**, open-world (network): **no**

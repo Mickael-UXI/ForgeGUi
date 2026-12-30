@@ -26,7 +26,7 @@ async def test_nothing_works_before_the_sign_in(locked: Window) -> None:
     assert state["cloud"]["required"] and not state["cloud"]["inside"]
     for method, path in (("POST", "/api/conversations"), ("GET", "/api/journey"),
                          ("POST", "/api/tools/forge_create_project"),
-                         ("PUT", "/api/preferences")):  # fmt: skip
+                         ("PATCH", "/api/preferences")):  # fmt: skip
         answer = await locked.send(method, path)
         assert answer.status_code == 403, path
         assert answer.json()["error"]["code"] == "SIGN_IN_FIRST"

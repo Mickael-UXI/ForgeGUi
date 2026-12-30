@@ -50,7 +50,7 @@ def _unpack(archive: Path, into: Path) -> None:
             tar.extractall(into, filter="data")
 
 
-def _move(source: Path, target: Path) -> None:
+def move_folder(source: Path, target: Path) -> None:
     """A virus scanner may hold a new folder for a moment."""
     for wait in (0.5, 1, 2, 4):
         with contextlib.suppress(PermissionError):
@@ -176,5 +176,5 @@ class BlenderSetup:
                               "years. Its own page says more.")  # fmt: skip
         target = self._folder / VERSION
         shutil.rmtree(target, ignore_errors=True)
-        _move(top, target)
+        move_folder(top, target)
         return target / program

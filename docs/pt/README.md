@@ -72,6 +72,11 @@ plano chega ao limite, ele para e avisa.
 começa quando o anterior termina, em qualquer conversa. O X tira um da fila. Quando você para os agentes, quando um falha ou quando o app
 foi fechado, a fila espera você escolher **Continuar**: o próximo pedido quase sempre depende do anterior.
 
+**Duelo.** Em quem responde, escolha **Duelo** e marque de duas a quatro IAs. Todas fazem o mesmo pedido, uma depois da outra, cada
+uma começando do mesmo ponto e sem ver o que as outras fizeram. Veja cada resultado, use **Comparar** para ver dois lado a lado em 3D e diga
+quem venceu: a conversa segue com esse, e os outros continuam guardados. O placar fica na Jornada. Um duelo gasta uma resposta de cada
+IA, e cada uma recebe uma parte igual do seu limite de tokens.
+
 **A varinha**, ao lado do botão de enviar, melhora o seu prompt antes de alguém trabalhar nele. Você recebe um texto maior, dividido em
 partes, o que foi acrescentado, e perguntas. Edite, responda, escolha **Mais detalhes** ou escreva o que deve mudar, quantas vezes
 quiser. Nada vai para a conversa até você escolher **Usar este** e enviar. Cada tentativa é uma pergunta ao serviço escolhido, e conta lá.

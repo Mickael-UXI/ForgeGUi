@@ -134,3 +134,27 @@ async def test_a_corrected_scene_can_be_brought_back(window: Window, vendor: Ven
     assert await objects(window) == {"Old"}
     assert window.studio.app.projects.active is not None
     assert window.studio.app.projects.active.name == "Hut"
+
+
+@pytest.mark.blender
+async def test_a_scene_is_kept_also_after_the_app_was_closed(
+    window: Window, vendor: Vendor
+) -> None:
+    await window.prefer(chatgpt={"via": "key", "model": "gpt-9"})
+    await window.send("PUT", "/api/accounts/chatgpt/key", key="sk-good")
+    vendor.brain = lambda _i, _r, n: (
+        Say("One.") if n else Say("", [("forge_create_project", {"name": "Hut"}), box("Old")])
+    )
+    first = await window.talk("A hut", "chatgpt")
+    path, a = f"/api/conversations/{first['id']}", first["messages"][0]["id"]
+    projects = window.studio.app.projects
+    await projects.close()  # as after a new start: no project is open
+
+    vendor.brain = lambda _i, _r, n: (
+        Say("Two.") if n else Say("", [("forge_open_project", {"project": "hut"}), box("New")])
+    )
+    await window.post(f"{path}/fix", message=a, reason="looks", to="chatgpt")
+    await finished(window, first["id"])
+    assert await objects(window) == {"Old", "New"}
+    await window.post(f"{path}/versions/{a}")
+    assert await objects(window) == {"Old"}

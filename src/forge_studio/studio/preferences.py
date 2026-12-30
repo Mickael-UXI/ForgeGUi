@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -78,6 +78,10 @@ class UltraPreferences(_Section):
     parallel: int = Field(2, ge=1, le=4)  # how many agents work at the same time
 
 
+class DuelPreferences(_Section):
+    rivals: list[Agent] = Field(default_factory=lambda: ["claude", "chatgpt"], max_length=4)
+
+
 class InfinityPreferences(_Section):
     """The chain of :mod:`forge_studio.studio.infinity`: who comes after whom, and who may take
     part. Without a choice those take part that cannot cost money."""
@@ -92,12 +96,21 @@ class JourneyPreferences(_Section):
     days: int = Field(4, ge=1, le=7)  # and of a week
 
 
+def _joined(old: dict[str, Any], part: dict[str, Any]) -> dict[str, Any]:
+    new = dict(old)
+    for key, value in part.items():
+        was = old.get(key)
+        new[key] = _joined(was, value) if isinstance(was, dict) and isinstance(value, dict) else value  # fmt: skip
+    return new
+
+
 class Preferences(_Section):
     claude: AgentPreferences = Field(default_factory=AgentPreferences)
     chatgpt: AgentPreferences = Field(default_factory=AgentPreferences)
     providers: dict[str, ProviderPreferences] = Field(default_factory=dict)
     team: TeamPreferences = Field(default_factory=TeamPreferences)
     ultra: UltraPreferences = Field(default_factory=UltraPreferences)
+    duel: DuelPreferences = Field(default_factory=DuelPreferences)
     infinity: InfinityPreferences = Field(default_factory=InfinityPreferences)
     limits: LimitPreferences = Field(default_factory=LimitPreferences)
     look: LookPreferences = Field(default_factory=LookPreferences)
@@ -111,6 +124,10 @@ class Preferences(_Section):
     updates: bool = True  # ask GitHub at each start whether there is a newer version
     toured: bool = False  # the tour was finished or skipped
     tabs: list[str] = Field(default_factory=list, max_length=40)  # the open conversations
+
+    def with_part(self, part: dict[str, Any]) -> Preferences:
+        """These, with some of them changed. What ``part`` does not name stays as it is now."""
+        return Preferences.model_validate(_joined(self.model_dump(), part))
 
     def of(self, agent: Agent) -> AgentPreferences:
         """The connection of Claude or ChatGPT; every other agent only knows a key."""

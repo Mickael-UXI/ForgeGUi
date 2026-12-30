@@ -1,12 +1,13 @@
 // The journey: the streak and its fire, the calendar, time, tokens, goals and achievements.
 
+import { nameOf } from "../agents.js";
 import { get } from "../api.js";
 import { dayAfter, sayDay, tokenBars } from "../charts.js";
 import { fill, h } from "../dom.js";
 import { number, short, t } from "../i18n.js";
 import { achievementName, medal } from "../medals.js";
 import { BLOW, count, deal, move } from "../motion.js";
-import { still } from "../sprites.js";
+import { portrait, still } from "../sprites.js";
 
 const TILE = 8;
 const ROWS = 15;
@@ -105,6 +106,7 @@ export class Area {
         h("section", { class: "hearth", "aria-labelledby": "streak" }, this.fire.canvas, this.streak = h("div", { class: "streak" }), this.goals = h("div", { class: "goals" })),
         this.calendar = h("section", { class: "calendar", "aria-label": t("Active days") }),
         this.use = h("section", { class: "use" }),
+        this.duels = h("section", { class: "duels", "aria-labelledby": "duels", hidden: true }),
         this.medals = h("section", {}),
         this.own = h("section", {})));
     new ResizeObserver(() => this.found && this.fits() !== this.weeks && this.drawCalendar()).observe(this.calendar);
@@ -161,6 +163,7 @@ export class Area {
     this.drawStreak(now);
     this.drawCalendar();
     this.drawUse();
+    this.drawDuels();
     this.drawMedals();
     this.drawOwn();
   }
@@ -244,6 +247,16 @@ export class Area {
     const says = day.state === "frozen" ? t("Frozen: a limit had ended.") : day.state === "active" ? null : name === this.found.today ? t("Not counted yet.") : t("No activity.");
     const parts = day.seconds >= 60 || day.answers ? [duration(day.seconds), day.answers === 1 ? t("1 answer") : t("{n} answers", { n: number(day.answers) }), t("{n} tokens", { n: short(day.tokens) })].join(", ") : null;
     fill(this.about, h("b", {}, sayDay(name)), " ", [says, parts].filter(Boolean).join(" "));
+  }
+
+  // --- the duels ---
+
+  drawDuels() {
+    const all = Object.entries(this.found.duels).sort(([, a], [, b]) => b - a);
+    this.duels.hidden = !all.length;
+    const most = all[0]?.[1];
+    fill(this.duels, h("h2", { id: "duels" }, t("Duels won")), h("ol", {}, all.map(([agent, wins]) => h("li", {}, portrait(agent), h("b", {}, nameOf(agent)),
+      h("meter", { min: 0, max: most, value: wins, "aria-label": nameOf(agent) }), h("span", { class: "size" }, number(wins))))));
   }
 
   // --- time and tokens ---

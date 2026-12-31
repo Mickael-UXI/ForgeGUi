@@ -162,7 +162,7 @@ export class Chat {
       else this.box.insertBefore(view.el, this.fix.el);
       this.views.set(message.id, view);
       if (known?.heat) message.parts.forEach((part, i) => { // what came since the last drawing is new here too
-        view.heat[i] = known.heat[i] ?? view.heat[i];
+        view.heat[i] = known.heat[i] ?? { long: 0, pieces: [] }; // a part that was not drawn yet is new as a whole
         this.enliven({ heat: view.heat, states: known.states }, part, i, view.parts[i], i >= known.parts.length);
       });
     });

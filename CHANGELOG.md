@@ -32,6 +32,7 @@ while the version is 0.x the tool contract may still change (breaking changes ar
   newest work is not saved yet.
 - "Fix this" after a new start of the app forgot the scene of the version before. It is there again when you go back.
 - The two 3D views of **Compare** showed only a strip, and cut off what was higher than the other result.
+- On a busy computer the words of an answer could arrive without glowing.
 - A greeting such as "oi" started questions, criteria or a plan. It gets one short answer now, and "Ask first" counts for one wish instead of
   staying on.
 - Settings, Limits did not open: its chart was never loaded.

@@ -119,6 +119,25 @@ async def test_streamed_words_come_out_hot_and_stay_the_same_text(
     await playwright.expect(watched.locator(".body .fresh")).to_have_count(0)
 
 
+async def test_words_glow_also_when_the_whole_answer_comes_before_the_next_drawing(
+    window: Window, vendor: Vendor, watched: Any
+) -> None:
+    await connected(window, vendor, Say("One two three."))
+    # A busy computer draws late: the pieces and the end of the answer arrive in the same frame.
+    await watched.evaluate("""() => {
+      window.requestAnimationFrame = (draw) => setTimeout(() => draw(performance.now()), 700);
+      window.fresh = new Set();
+      new MutationObserver(() => { for (const el of document.querySelectorAll(".body .fresh")) fresh.add(el.textContent); })
+        .observe(document, { childList: true, subtree: true });
+    }""")
+    await watched.get_by_label("Message").fill("Count")
+    await watched.keyboard.press("Enter")
+    await playwright.expect(watched.locator(".message.chatgpt .body")).to_have_text(
+        "One two three."
+    )
+    assert await watched.evaluate("fresh.size") > 0
+
+
 async def test_who_works_hammers_and_rests_afterwards(
     window: Window, vendor: Vendor, watched: Any
 ) -> None:

@@ -38,6 +38,14 @@ export class Area {
     this.app = app;
     root.className = "infinity";
     root.append(this.page = h("div", { class: "infinity-in" }));
+    // Drawn after the click that this release makes: drawn at once, it would replace the button under it.
+    const letGo = () => {
+      if (!this.pressed) return;
+      this.pressed = false;
+      if (this.late) setTimeout(() => this.draw());
+    };
+    addEventListener("pointerup", letGo);
+    addEventListener("pointercancel", letGo);
   }
 
   show() {
@@ -47,18 +55,22 @@ export class Area {
 
   hide() {
     this.shown = false;
+    this.pressed = false;
     clearTimeout(this.timer);
   }
 
   take(event) {
-    if (this.shown && !this.dragged && ["infinity", "accounts", "preferences", "run", "limits"].includes(event.kind)) this.draw();
+    if (this.shown && ["infinity", "accounts", "preferences", "run", "limits"].includes(event.kind)) this.draw();
   }
 
   get links() {
     return this.app.state.infinity.links;
   }
 
+  /** Never under the hand: a list that is built again drops the row that is pressed or dragged. */
   draw() {
+    this.late = Boolean(this.pressed || this.dragged);
+    if (this.late) return;
     const { infinity } = this.app.state;
     const { links } = this;
     const held = this.page.contains(document.activeElement) ? document.activeElement : null;
@@ -149,6 +161,7 @@ export class Area {
       const step = (way, name, picture, title) => h("button", { class: "quiet small-square", "data-go": name, title, "aria-label": `${title}: ${nameOf(agent)}`, disabled: !this.links[i + way],
         onclick: () => this.move(agent, i + way) }, icon(picture));
       const row = h("li", { draggable: "true", "data-link": agent, class: agent === now ? "now" : resting(link) || !link.on ? "cold" : "",
+        onpointerdown: (e) => { if (e.button === 0) this.pressed = true; },
         ondragstart: (e) => { this.dragged = agent; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", nameOf(agent)); row.classList.add("held"); },
         ondragover: (e) => { if (!this.dragged) return; e.preventDefault(); this.pass(row, e.clientY); },
         ondrop: (e) => e.preventDefault(),

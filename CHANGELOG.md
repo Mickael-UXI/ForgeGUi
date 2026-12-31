@@ -26,6 +26,7 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 - **Stopping the server could lose unsaved work, and could hang.** Ctrl+C, a stop signal or a client that went away cut the
   cleanup short: what was made after the last save was gone, and with newer versions of the libraries underneath the process never
   ended. A cancelled render or other long job could also go on in the background. The server finishes its cleanup now before it ends.
+- Dragging a service in ForgeInfinity was lost when a resting one came back during the drag. The list waits until you let go.
 - **Work that was not saved came back incomplete.** After another project was opened, after the app was closed, or after Blender crashed,
   a project showed its last saved file, and once even an older one. It opens with everything that was made in it now, and says that the
   newest work is not saved yet.

@@ -1052,14 +1052,58 @@ async def test_news_does_not_take_a_row_out_of_the_hand(chain: Window, page: Any
     x = row["x"] + 200
     await page.mouse.move(x, row["y"] + row["height"] / 2)
     await page.mouse.down()
+    pressed = await rows.nth(2).element_handle()
     # As often as somebody answers:
     chain.studio.hub.publish("limits", limits=chain.studio.book.state())
     await rows.nth(1).evaluate("() => new Promise((done) => setTimeout(done, 400))")
+    assert await pressed.evaluate("(row) => row.isConnected")  # the list waits for the hand
     for part in (0.2, 0.6, 1):
         await page.mouse.move(x, row["y"] + (first["y"] + 4 - row["y"]) * part, steps=4)
     await page.mouse.up()
     await expect(rows.first).to_contain_text("Claude")
     chain.studio.hub.publish("limits", limits=chain.studio.book.state())
+    await expect(rows.first).to_contain_text("Claude")
+
+
+async def test_news_waits_while_something_in_the_list_is_pressed(chain: Window, page: Any) -> None:
+    expect = playwright.expect
+    await page.locator(".rail").get_by_role("button", name="ForgeInfinity").click()
+    rows = page.locator(".links > li")
+    await expect(rows).to_have_count(3)
+    await page.get_by_role("button", name="Later: Another server").hover()
+    await page.mouse.down()
+    chain.studio.chain.ran_out("own", AccountError("That server is busy."))
+    await rows.nth(1).evaluate("() => new Promise((done) => setTimeout(done, 400))")
+    await expect(rows.first).not_to_contain_text("It is tried again")
+    await page.mouse.up()
+    # The click counts, and then the news is shown.
+    await expect(rows.first).to_contain_text("ChatGPT")
+    await expect(rows.nth(1)).to_contain_text("It is tried again")
+
+
+async def test_a_rest_that_ends_does_not_take_a_row_out_of_the_hand(
+    chain: Window, page: Any
+) -> None:
+    expect = playwright.expect
+    await page.locator(".rail").get_by_role("button", name="ForgeInfinity").click()
+    rows = page.locator(".links > li")
+    await expect(rows).to_have_count(3)
+    # The page draws the list again by itself when the rest is over, without any news.
+    chain.studio.chain.ran_out(
+        "own",
+        AccountError("The limit is used up.", code="USAGE_LIMIT", back_at=time.time() + 1.5),
+    )
+    await expect(rows.first).to_contain_text("It is tried again")
+    await rows.nth(2).hover()
+    row, first = await rows.nth(2).bounding_box(), await rows.nth(0).bounding_box()
+    x = row["x"] + 200
+    await page.mouse.move(x, row["y"] + row["height"] / 2)
+    await page.mouse.down()
+    await page.mouse.move(x, row["y"], steps=4)  # the drag has begun
+    await rows.nth(1).evaluate("() => new Promise((done) => setTimeout(done, 2500))")
+    for part in (0.6, 1):
+        await page.mouse.move(x, row["y"] + (first["y"] + 4 - row["y"]) * part, steps=4)
+    await page.mouse.up()
     await expect(rows.first).to_contain_text("Claude")
 
 
@@ -1188,6 +1232,8 @@ async def test_a_message_during_the_work_waits_in_line(
     await window.prefer(chatgpt={"via": "key", "model": "gpt-9"})
     await window.send("PUT", "/api/accounts/chatgpt/key", key="sk-good")
     box, waiting = page.locator("#write"), page.locator(".queue li")
+    # The page learns that ChatGPT is connected a moment later. Before that, Claude answers alone.
+    await expect(page.get_by_role("button", name="Who answers: Team")).to_be_visible()
     await box.fill("A box")
     await page.keyboard.press("Enter")
     await expect(page.locator(".part.ask")).to_be_visible()

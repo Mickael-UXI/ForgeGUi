@@ -3,7 +3,7 @@ name: forge-getting-started
 description: First steps with Forge Studio. Use when someone starts a new project, asks what Forge can do, or asks for "a simple 3D model" with no engine, style or budget named, or when Forge tools answer that there is no project or no Blender. Do not use for a job that names a specific stage such as UV, rigging or an engine export; the skill for that stage fits better.
 license: MIT
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
   area: start
 ---
 
@@ -40,6 +40,7 @@ what exists instead of assuming it.
 | Object, weapon, furniture | `forge_create_prop`, `forge_build_model` |
 | Person, animal | `forge_create_character`, then `forge_animate_character` |
 | Map of a game (steal, simulator, tycoon, obby, arena) | `forge_create_game_map` |
+| A whole tycoon to build on, ready to play | `forge_create_game_starter` |
 | Landscape | `forge_create_map` |
 | Sound, music, air of a place | `forge_create_sound`, `forge_create_music`, `forge_create_ambience` |
 | Interface | `forge_create_ui_kit`, then `forge_create_ui_screen` |
@@ -83,6 +84,7 @@ it or to use another name. Do not switch on `overwrite` yourself.
 
 ## Changes
 
+- 1.3.0: a tycoon to start from.
 - 1.2.0: maps for games.
 - 1.1.0: all that Forge makes, and who to ask for what.
 - 1.0.0: first version.

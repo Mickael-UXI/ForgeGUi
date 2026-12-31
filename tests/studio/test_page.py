@@ -158,6 +158,27 @@ async def test_a_reload_brings_the_conversation_back(
     await playwright.expect(page.locator(".message.you")).to_have_text("Hello")
 
 
+async def test_a_new_game_is_started_by_hand(window: Window, page: Any) -> None:
+    expect = playwright.expect
+    await page.get_by_role("button", name="3D studio").click()
+    await page.get_by_role("button", name="Create something").click()
+    games = page.locator(".studio-side section", has_text="Start a game")
+    await expect(games.locator("button")).to_have_text(["Tycoon"])
+    await expect(games.locator("img")).to_have_js_property("naturalWidth", 560)
+    await shot(page, "starter-choose")
+    await games.get_by_role("button", name="Tycoon").click()
+    await page.get_by_label("Theme").select_option("snow")
+    await page.get_by_label("Title").fill("Ice Factory")
+    await page.locator(".studio-side button.main").click()
+    answer = page.locator(".studio-side .answer")
+    await expect(answer).to_contain_text("Your game is ready", timeout=60_000)
+    await expect(answer.get_by_role("button", name="Show file")).to_have_count(1)
+    title = await answer.get_by_role("button", name="Show file").get_attribute("title")
+    assert title and title.endswith("Ice_Factory.rbxlx") and Path(title).is_file()
+    await at_rest(page)
+    await shot(page, "starter-made")
+
+
 async def test_a_map_for_a_game_is_made_by_hand(window: Window, page: Any) -> None:
     expect = playwright.expect
     await page.get_by_role("button", name="3D studio").click()

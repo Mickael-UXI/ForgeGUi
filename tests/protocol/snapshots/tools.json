@@ -4276,6 +4276,77 @@
     },
     "output_schema_sha256": "efc18f75290789cd6d79d379a9ab53e941e52fc44a04d8a34c32568c10e96690"
   },
+  "forge_create_game_starter": {
+    "annotations": {
+      "destructive_hint": false,
+      "idempotent_hint": false,
+      "open_world_hint": false,
+      "read_only_hint": false,
+      "title": "Start a new game"
+    },
+    "description": "Writes a whole Roblox game to start from, not only its map: progress that is saved, a shop, rebirth, money earned while away, a board of the best, requests that the server checks and screens made for phones. It is a Rojo project (Config and Texts hold every number and word) and a place file that Roblox Studio opens with a double click. The first kind is the tycoon.\nEngine: Procedural generation: deterministic Blender geometry, no AI involved.\nWhen to use: When someone wants a new game, such as 'make me a tycoon'. Change it afterwards through its Config and Texts. For only a map use forge_create_game_map. It never writes over an earlier game.\nReturns: The folder of the project and the place file.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "game": {
+          "const": "tycoon",
+          "description": "tycoon: each player takes a factory, steps on pads to buy droppers, upgraders and vaults in turn, collects the money at the till and is reborn once it is complete.",
+          "title": "Game",
+          "type": "string"
+        },
+        "language": {
+          "default": "pt",
+          "description": "Of every word a player reads, and of the README.",
+          "enum": [
+            "pt",
+            "en"
+          ],
+          "title": "Language",
+          "type": "string"
+        },
+        "seed": {
+          "default": 1,
+          "description": "Another number gives another variation.",
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "theme": {
+          "default": "candy",
+          "description": "Colours, plants, landmarks and light of the map.",
+          "enum": [
+            "dragon",
+            "meadow",
+            "jungle",
+            "candy",
+            "snow",
+            "desert",
+            "haunted",
+            "neon",
+            "blossom",
+            "jade",
+            "canyon"
+          ],
+          "title": "Theme",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "description": "The game's name, on the large sign of the map and on the folder. Empty: the usual one.",
+          "maxLength": 28,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "game"
+      ],
+      "title": "CreateGameStarterInput",
+      "type": "object"
+    },
+    "output_schema_sha256": "6066134f73aa14c575a46576e5880cbb941d2a286f41b830cf45393460812fac"
+  },
   "forge_create_map": {
     "annotations": {
       "destructive_hint": false,

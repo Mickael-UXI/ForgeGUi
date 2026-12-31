@@ -32,6 +32,9 @@ measured: triangle counts, quality findings, file hashes, a re-import check of e
 **Into Roblox.** Maps, scripts, screens and models go into the game that is open in Roblox Studio through a free plugin, and uploads to your
 own account give you the ids ([how](docs/roblox.md)). Playable maps for six kinds of games, "slop" runs with studs among them, come with parts that scripts can find by name.
 
+**Ready games.** **Start a game** in the 3D studio writes a whole Roblox game to build on: the map, progress that is saved, a shop, rebirth,
+money earned while away, a board of the best and screens for phones ([how](docs/starters.md)). The first one is a tycoon.
+
 Apps that are built for a community also have a [marketplace](docs/market.md), where people share what they made, and a panel for
 moderators.
 
@@ -72,6 +75,7 @@ portable version ([how a release is made](docs/release.md)).
 |---|---|
 | Modelling, UV maps, materials, texture baking, 44 quality rules, snapshots and undo | Verified |
 | Characters, clips, props and maps, also after a GLB re-import | Verified; not opened in Unity, Unreal or Roblox Studio |
+| The ready tycoon: claiming, buying, saving, shop, rebirth and time away | Played in a stand-in for Roblox and built by Rojo; **not verified** in Roblox Studio |
 | Sounds, music, sprites, effects, screens, covers and videos | Verified as files; how they look and sound is for you to judge |
 | Export to GLB, glTF, FBX, OBJ, STL and .blend | Verified (STL needs Blender 4.2 or newer) |
 | The app with Claude, ChatGPT and the other providers | Tested against stand-ins; **not verified** with real accounts |

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from forge_studio.context import AppContext
 from forge_studio.models.common import ToolOutput
 from forge_studio.models.creation import (
@@ -17,6 +19,7 @@ from forge_studio.models.creation import (
     TerrainData,
 )
 from forge_studio.models.maps import CreateGameMapInput, GameMapData
+from forge_studio.models.starters import CreateGameStarterInput, GameStarterData
 from forge_studio.tools.registry import ToolCallContext, ToolHints, forge_tool
 
 
@@ -159,6 +162,29 @@ async def create_game_map(
         summary=f"Built the {params.theme} map '{data.collection}' ({params.game}), {wide:g} x {deep:g} studs, with {data.tris} triangles; {data.roblox_parts} parts in Roblox. Its light in forge_render_preview is look '{data.look}'.",
         data=data, artifacts=artifacts, warnings=warnings,
         next_steps=["forge_render_preview", "forge_create_creature", "forge_create_character"],
+    )  # fmt: skip
+
+
+@forge_tool(
+    name="forge_create_game_starter",
+    title="Start a new game",
+    group="world",
+    what="Writes a whole Roblox game to start from, not only its map: progress that is saved, a shop, rebirth, money earned while away, a board of the best, requests that the server checks and screens made for phones. It is a Rojo project (Config and Texts hold every number and word) and a place file that Roblox Studio opens with a double click. The first kind is the tycoon.",
+    when="When someone wants a new game, such as 'make me a tycoon'. Change it afterwards through its Config and Texts. For only a map use forge_create_game_map. It never writes over an earlier game.",
+    returns="The folder of the project and the place file.",
+    input_model=CreateGameStarterInput,
+    data_model=GameStarterData,
+    hints=ToolHints(),
+    engine="procedural",
+    example={"game": "tycoon", "theme": "candy", "title": "Doce Fábrica"},
+)
+async def create_game_starter(
+    app: AppContext, params: CreateGameStarterInput, ctx: ToolCallContext
+) -> ToolOutput[GameStarterData]:
+    data, place = await app.game_starters.create(params)
+    return ToolOutput(
+        summary=f"Wrote the {params.game} '{data.name}' ({data.files} files) to {data.folder}. Open {Path(data.place_file).name} in Roblox Studio and press Play; README.md says what to check.",
+        data=data, artifacts=[place],
     )  # fmt: skip
 
 

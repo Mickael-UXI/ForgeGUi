@@ -24,6 +24,8 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+import anyio
+
 from forge_studio import errors
 from forge_studio.backends.base import (
     BackendInfo,
@@ -243,6 +245,25 @@ class HeadlessBackend(BlenderBackend):
     async def _abort_inflight(
         self, request_id: int, future: asyncio.Future[dict[str, Any]]
     ) -> None:
+        """Stop a command in the worker, however often the caller is cancelled meanwhile.
+
+        A worker left running would hold up every later command. A caller is often cancelled more
+        than once: a server that stops cancels a job that a closed request cancelled already, and
+        anyio repeats its cancellation at every await.
+        """
+        stop = asyncio.ensure_future(self._stop_command(request_id, future))
+        cancelled: asyncio.CancelledError | None = None
+        with anyio.CancelScope(shield=True):
+            while not stop.done():
+                try:
+                    await asyncio.shield(stop)
+                except asyncio.CancelledError as exc:
+                    cancelled = exc
+        if cancelled is not None:
+            raise cancelled
+        stop.result()
+
+    async def _stop_command(self, request_id: int, future: asyncio.Future[dict[str, Any]]) -> None:
         """Ask nicely (cooperative cancel); kill the worker if it does not stop in time."""
         grace = self._settings.worker.cancel_grace_s
         if self._alive() and self._writer is not None:

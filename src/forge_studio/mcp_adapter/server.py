@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any
@@ -74,10 +75,15 @@ def build_server(
             yield app
         finally:
             live.clear()
-            await app.aclose()
-            log.info("server stopped")
-            if on_stopped is not None:
-                on_stopped()
+            # Shielded: a reply that cannot be written cancels the whole server, and that must not
+            # cut the cleanup short, or unsaved work is lost.
+            with anyio.CancelScope(shield=True):
+                try:
+                    await app.aclose()
+                    log.info("server stopped")
+                finally:
+                    if on_stopped is not None:  # it ends the process after a stop signal
+                        on_stopped()
 
     server: MCPServer[AppContext] = MCPServer(
         SERVER_NAME,
@@ -94,9 +100,25 @@ def build_server(
     return server
 
 
-def run_stdio(settings: ForgeSettings, on_stopped: Callable[[], None] | None = None) -> None:
-    """Serve over stdio. stdout carries only protocol messages; logs go to stderr/files."""
-    build_server(settings, on_stopped=on_stopped).run(transport="stdio")
+def run_stdio(
+    settings: ForgeSettings,
+    on_stopped: Callable[[], None] | None = None,
+    on_serving: Callable[[asyncio.Task[None]], None] | None = None,
+) -> None:
+    """Serve over stdio. stdout carries only protocol messages; logs go to stderr/files.
+
+    ``on_serving`` gets the task that runs the server. Cancelling that task, and no other, ends the
+    server with its cleanup: the tasks that talk to Blender stay alive while it runs.
+    """
+    server = build_server(settings, on_stopped=on_stopped)
+
+    async def serve() -> None:
+        task = asyncio.current_task()
+        if on_serving is not None and task is not None:
+            on_serving(task)
+        await server.run_stdio_async()
+
+    anyio.run(serve)
 
 
 def build_gateway_app(

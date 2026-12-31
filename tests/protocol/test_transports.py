@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import signal
@@ -19,6 +20,11 @@ import httpx2
 import pytest
 from mcp.client import Client
 from mcp.client.streamable_http import streamable_http_client
+
+from forge_studio.context import AppContext
+from forge_studio.mcp_adapter import build_server
+from tests.conftest import make_settings
+from tests.helpers import call
 
 TOKEN = "s3cret-token-for-test"
 INIT = {
@@ -50,7 +56,7 @@ def serve_cmd(*args: str) -> list[str]:
     return [sys.executable, "-m", "forge_studio", "serve", *args]
 
 
-def start_stdio_server(home: Path, launcher: str) -> subprocess.Popen[bytes]:
+def start_stdio_server(home: Path, launcher: str, **extra: str) -> subprocess.Popen[bytes]:
     # A test run started in the background ignores Ctrl-C; the server must not inherit that.
     reset = (
         None if sys.platform == "win32" else lambda: signal.signal(signal.SIGINT, signal.SIG_DFL)
@@ -60,7 +66,7 @@ def start_stdio_server(home: Path, launcher: str) -> subprocess.Popen[bytes]:
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        env=server_env(home, launcher),
+        env=server_env(home, launcher, **extra),
         preexec_fn=reset,  # noqa: PLW1509
     )
 
@@ -279,3 +285,106 @@ async def test_signals_shut_down_cleanly_without_orphan_workers(
     for pid in leftover:
         os.kill(pid, signal.SIGKILL)
     assert not leftover, f"orphan Blender workers after {sig.name}: {sorted(leftover)}"
+
+
+def tell(proc: subprocess.Popen[bytes], message: dict[str, Any]) -> None:
+    assert proc.stdin is not None
+    proc.stdin.write((json.dumps(message) + "\n").encode())
+    proc.stdin.flush()
+
+
+def ask(proc: subprocess.Popen[bytes], message: dict[str, Any]) -> dict[str, Any]:
+    """Send one request to a stdio server and read up to its answer."""
+    assert proc.stdout is not None
+    tell(proc, message)
+    while line := proc.stdout.readline():
+        answer: dict[str, Any] = json.loads(line)
+        if answer.get("id") == message["id"]:
+            return answer
+    raise AssertionError("the server closed the connection")
+
+
+async def start_with_unsaved_work(home: Path, launcher: str) -> subprocess.Popen[bytes]:
+    """A stdio server with a project whose second object was not saved anywhere yet."""
+    proc = start_stdio_server(home, launcher, FORGE_WORKER__AUTOSAVE_MIN_INTERVAL_S="3600")
+    calls = [
+        ("forge_create_project", {"name": "A"}),
+        ("forge_create_3d_object", {"primitive": "cube", "name": "One"}),
+        ("forge_create_3d_object", {"primitive": "cube", "name": "Two"}),
+    ]
+    try:
+        await asyncio.wait_for(asyncio.to_thread(ask, proc, INIT), 60)
+        tell(proc, {"jsonrpc": "2.0", "method": "notifications/initialized"})
+        for number, (tool, arguments) in enumerate(calls, start=2):
+            params = {"name": tool, "arguments": arguments}
+            request = {"jsonrpc": "2.0", "id": number, "method": "tools/call", "params": params}
+            answer = await asyncio.wait_for(asyncio.to_thread(ask, proc, request), 60)
+            assert not answer["result"].get("isError"), answer
+    except BaseException:
+        proc.kill()
+        proc.wait()
+        raise
+    return proc
+
+
+async def objects_when_opened_again(home: Path, launcher: str) -> list[str]:
+    app = AppContext(make_settings(home, launcher))
+    try:
+        await call(app, "forge_open_project", project="A")
+        scene = await call(app, "forge_inspect_scene")
+        return sorted(o.name for o in scene.data.objects)
+    finally:
+        await app.aclose()
+
+
+@pytest.mark.blender
+@pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGINT], ids=["SIGTERM", "SIGINT"])
+async def test_a_signal_keeps_unsaved_work_and_finishes_the_cleanup(
+    forge_home: Path, launcher: str, sig: signal.Signals
+) -> None:
+    proc = await start_with_unsaved_work(forge_home, launcher)
+    assert proc.stderr is not None
+    try:
+        proc.send_signal(sig)
+        assert await asyncio.to_thread(proc.wait, 20) == 0, "graceful exit code expected"
+        assert b'"server stopped"' in proc.stderr.read(), "a cleanup step was cut short"
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+    assert await objects_when_opened_again(forge_home, launcher) == ["One", "Two"]
+
+
+@pytest.mark.blender
+async def test_a_client_that_is_gone_does_not_cost_the_unsaved_work(
+    forge_home: Path, launcher: str
+) -> None:
+    proc = await start_with_unsaved_work(forge_home, launcher)
+    assert proc.stdin is not None and proc.stdout is not None
+    try:
+        proc.stdout.close()  # nobody reads any more: the next answer cannot be written
+        tell(proc, {"jsonrpc": "2.0", "id": 9, "method": "tools/list"})
+        proc.stdin.close()
+        await asyncio.to_thread(proc.wait, 20)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+    assert await objects_when_opened_again(forge_home, launcher) == ["One", "Two"]
+
+
+async def test_the_server_says_it_stopped_even_when_a_cleanup_step_fails(
+    forge_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``on_stopped`` is what ends the process after a signal: nothing may skip it."""
+    stopped: list[bool] = []
+
+    async def broken(_app: AppContext) -> None:
+        raise RuntimeError("the database is locked")
+
+    monkeypatch.setattr(AppContext, "aclose", broken)
+    server = build_server(make_settings(forge_home), on_stopped=lambda: stopped.append(True))
+    with contextlib.suppress(Exception):
+        async with Client(server):
+            pass
+    assert stopped == [True]

@@ -7,6 +7,7 @@ import hashlib
 import struct
 from pathlib import Path
 
+import anyio
 import pytest
 
 from forge_studio.context import AppContext
@@ -236,6 +237,36 @@ async def test_cancelling_a_render_stops_it_and_the_server_keeps_working(app: Ap
     assert scene.ok and scene.data.totals.objects == 2
     quick = await call(app, "forge_render_preview", width=64, height=64)
     assert quick.ok and quick.data.image.nonblank
+
+
+SLOW = {"width": 2048, "height": 2048, "samples": 4096, "engine": "cycles_cpu"}
+
+
+async def test_a_job_cancelled_twice_still_frees_the_worker(app: AppContext) -> None:
+    """A server that stops cancels a job again that a closed request cancelled already."""
+    await _two_shapes(app)
+    started = await call(app, "forge_render_preview", wait=False, **SLOW)
+    await asyncio.sleep(2.0)
+    first = asyncio.create_task(app.jobs.cancel(started.job_id))
+    await asyncio.sleep(0.2)
+    await app.jobs.shutdown()
+    await first
+    scene = await asyncio.wait_for(call(app, "forge_inspect_scene"), 30)
+    assert scene.ok and scene.data.totals.objects == 2
+
+
+async def test_a_command_in_a_cancelled_scope_still_frees_the_worker(app: AppContext) -> None:
+    """The SDK cancels a request with an anyio scope, which cancels every later await too."""
+    await _two_shapes(app)
+    project, _ = await app.projects.ensure_active()
+    path = app.projects.manager.render_path(project, "slow")
+    await app.projects.flush_autosave()  # as every long job does before its command
+    payload = {"path": str(path), "view": "iso", "objects": None, "transparent": False, **SLOW}
+    with anyio.move_on_after(2.0) as scope:
+        await app.backend.execute("render.preview", payload, timeout_s=600)
+    assert scope.cancelled_caught
+    scene = await asyncio.wait_for(call(app, "forge_inspect_scene"), 30)
+    assert scene.ok and scene.data.totals.objects == 2
 
 
 async def test_a_slow_render_hands_back_a_running_job_to_poll(app: AppContext) -> None:

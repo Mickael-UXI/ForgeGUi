@@ -95,10 +95,17 @@ def _load(args: argparse.Namespace) -> LoadedConfig:
 
 
 _stop_requested = threading.Event()
+_server_tasks: list[asyncio.Task[None]] = []  # the stdio server, once it is serving
 
 
-def _interrupt() -> None:
-    raise KeyboardInterrupt
+def _stop_serving() -> None:
+    """End the server and nothing else: its cleanup still needs the connection to Blender.
+
+    A second signal cancels the server again, which cuts that cleanup short.
+    """
+    if not _server_tasks:
+        raise KeyboardInterrupt
+    _server_tasks[-1].cancel()
 
 
 def _on_stop_signal(_signum: int, _frame: Any) -> None:
@@ -107,15 +114,12 @@ def _on_stop_signal(_signum: int, _frame: Any) -> None:
     A signal can arrive in the middle of anything. With the interrupt raised right there, a server
     that was starting Blender sometimes never came to its end.
     """
-    again = _stop_requested.is_set()
     _stop_requested.set()
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:  # not serving yet, or not any more
         raise KeyboardInterrupt from None
-    if again:
-        raise KeyboardInterrupt
-    loop.call_soon_threadsafe(_interrupt)
+    loop.call_soon_threadsafe(_stop_serving)
 
 
 def _exit_after_cleanup() -> None:
@@ -123,6 +127,8 @@ def _exit_after_cleanup() -> None:
 
     The SDK's stdio reader thread blocks in ``read()`` and would otherwise keep the process
     alive (until the client closes stdin) even though jobs, worker and database are closed.
+    Cancelling does not free it: anyio waits for a thread to finish. So the process is left from
+    inside the server's cleanup.
     """
     if _stop_requested.is_set():
         logging.shutdown()
@@ -144,8 +150,8 @@ def cmd_serve(args: argparse.Namespace) -> int:
     signal.signal(signal.SIGTERM, _on_stop_signal)
     signal.signal(signal.SIGINT, _on_stop_signal)
     try:
-        run_stdio(settings, on_stopped=_exit_after_cleanup)
-    except KeyboardInterrupt:
+        run_stdio(settings, on_stopped=_exit_after_cleanup, on_serving=_server_tasks.append)
+    except (KeyboardInterrupt, asyncio.CancelledError):
         _exit_after_cleanup()
     return EXIT_OK
 

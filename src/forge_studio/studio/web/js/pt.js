@@ -3085,6 +3085,7 @@ export const PT = {
   "Start a game": "Começar um jogo",
   "Start a new game": "Começar um jogo novo",
   "The whole game, ready to play: saved progress, a shop, rebirth, money while away and a board of the best.": "O jogo inteiro, pronto para jogar: progresso salvo, loja, renascimento, dinheiro enquanto está fora e um placar dos melhores.",
+  "The whole game, ready to play: ten stages with checkpoints, saved progress, coins, trails, skipping and boards of the best times.": "O jogo inteiro, pronto para jogar: dez fases com checkpoints, progresso salvo, moedas, trilhas, pular fase e placares dos melhores tempos.",
   "Your game is ready: {n} files. Open the place file in Roblox Studio and press Play. Prices and texts are in src/shared.": "Seu jogo está pronto: {n} arquivos. Abra o arquivo do lugar no Roblox Studio e aperte Play. Preços e textos ficam em src/shared.",
   "The map is ready: {wide} × {deep} studs and {n} parts in Roblox. The first file is a model, the second one a place to try it in.": "O mapa está pronto: {wide} × {deep} studs e {n} peças no Roblox. O primeiro arquivo é um modelo, o segundo é um lugar para testar o mapa.",
   "Open in Roblox": "Abrir no Roblox",

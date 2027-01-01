@@ -5,9 +5,9 @@
 **Start a new game** · group: world
 
 ```text
-Writes a whole Roblox game to start from, not only its map: progress that is saved, a shop, rebirth, money earned while away, a board of the best, requests that the server checks and screens made for phones. It is a Rojo project (Config and Texts hold every number and word) and a place file that Roblox Studio opens with a double click. The first kind is the tycoon.
+Writes a whole Roblox game to start from, not only its map: progress that is saved, a shop, boards of the best, requests that the server checks and screens made for phones. It is a Rojo project (Config and Texts hold every number and word) and a place file that Roblox Studio opens with a double click. The kinds are the tycoon (factories, rebirth, money while away) and the obby (stages, checkpoints, coins, trails, skipping).
 Engine: Procedural generation: deterministic Blender geometry, no AI involved.
-When to use: When someone wants a new game, such as 'make me a tycoon'. Change it afterwards through its Config and Texts. For only a map use forge_create_game_map. It never writes over an earlier game.
+When to use: When someone wants a new game, such as 'make me a tycoon' or 'make me an obby'. Change it afterwards through its Config and Texts. For only a map use forge_create_game_map. It never writes over an earlier game.
 Returns: The folder of the project and the place file.
 ```
 
@@ -19,7 +19,7 @@ Returns: The folder of the project and the place file.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `game` | string | yes | — | tycoon: each player takes a factory, steps on pads to buy droppers, upgraders and vaults in turn, collects the money at the till and is reborn once it is complete. |
+| `game` | `tycoon` \| `obby` | yes | — | tycoon: each player takes a factory, steps on pads to buy droppers, upgraders and vaults in turn, collects the money at the till and is reborn once it is complete. obby: ten stages of jumps with lava, moving platforms, glass and turning bars, checkpoints, coins, trails to buy, skipping a stage and boards of the best times. |
 | `theme` | `dragon` \| `meadow` \| `jungle` \| `candy` \| `snow` \| `desert` \| `haunted` \| `neon` \| `blossom` \| `jade` \| `canyon` | no | `"candy"` | Colours, plants, landmarks and light of the map. |
 | `title` | string (max length 28) | no | `""` | The game's name, on the large sign of the map and on the folder. Empty: the usual one. |
 | `language` | `pt` \| `en` | no | `"pt"` | Of every word a player reads, and of the README. |

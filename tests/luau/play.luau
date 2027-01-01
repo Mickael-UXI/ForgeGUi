@@ -499,6 +499,9 @@ local function gameOf(session, context)
 		GetService = function(_, name)
 			return services[name] or session.dm:GetService(name)
 		end,
+		IsLoaded = function()
+			return true
+		end,
 		BindToClose = function(_, work)
 			table.insert(session.closing, work)
 		end,

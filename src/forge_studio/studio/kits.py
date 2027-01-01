@@ -78,9 +78,9 @@ KITS: dict[str, Kit] = {
             "landscape* ambiente* environment* bioma* biome* zona* zone* regiao regioes region*",
         ),
         _kit(
-            "starters", "A whole new game to start from: saving, shop, rebirth and screens, ready for Studio.",
+            "starters", "A whole new game to start from: saving, shop and screens, ready for Studio.",
             "create_game_starter",
-            "tycoon* fabrica* factory factories starter* jogo_completo jogo_inteiro jogo_novo novo_jogo "
+            "tycoon* fabrica* factory factories obby* parkour* starter* jogo_completo jogo_inteiro jogo_novo novo_jogo "
             "cria_um_jogo crie_um_jogo criar_um_jogo faz_um_jogo faca_um_jogo full_game whole_game "
             "new_game make_a_game create_a_game",
         ),

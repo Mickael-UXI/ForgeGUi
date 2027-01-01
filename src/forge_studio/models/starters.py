@@ -12,9 +12,11 @@ from forge_studio.models.maps import MapTheme
 
 
 class CreateGameStarterInput(ToolInput):
-    game: Literal["tycoon"] = Field(
+    game: Literal["tycoon", "obby"] = Field(
         description="tycoon: each player takes a factory, steps on pads to buy droppers, upgraders "
-        "and vaults in turn, collects the money at the till and is reborn once it is complete."
+        "and vaults in turn, collects the money at the till and is reborn once it is complete. "
+        "obby: ten stages of jumps with lava, moving platforms, glass and turning bars, "
+        "checkpoints, coins, trails to buy, skipping a stage and boards of the best times."
     )
     theme: MapTheme = Field("candy", description="Colours, plants, landmarks and light of the map.")
     title: str = Field(

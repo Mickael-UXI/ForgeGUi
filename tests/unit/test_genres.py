@@ -66,3 +66,16 @@ def test_the_facts_stay_short() -> None:
     for genre in GENRES:
         assert genre.words == plain(genre.words), "without accents and capitals"
         assert "Ask" in genre.facts
+
+
+@pytest.mark.parametrize(
+    ("wish", "ready"),
+    [
+        ("faz um obby difícil pro meu jogo", True),
+        ("quero um tycoon de fábrica de doces", True),
+        ("um simulador de picaretas no roblox", False),
+        ("um mapa de arena pra dois times no roblox", False),
+    ],
+)
+def test_the_whole_game_is_offered_where_the_app_writes_one(wish: str, ready: bool) -> None:
+    assert ("forge_create_game_starter" in facts_for(wish)) is ready

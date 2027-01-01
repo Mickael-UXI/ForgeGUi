@@ -36,6 +36,7 @@ const GAMES = {
 // What a ready game holds, under its picture.
 const STARTERS = {
   tycoon: "The whole game, ready to play: saved progress, a shop, rebirth, money while away and a board of the best.",
+  obby: "The whole game, ready to play: ten stages with checkpoints, saved progress, coins, trails, skipping and boards of the best times.",
 };
 // Tools whose answer is for one kind of game, so their choices show its picture.
 const PICTURED = new Set(["forge_create_game_map", "forge_create_game_starter"]);

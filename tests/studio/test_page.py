@@ -163,8 +163,9 @@ async def test_a_new_game_is_started_by_hand(window: Window, page: Any) -> None:
     await page.get_by_role("button", name="3D studio").click()
     await page.get_by_role("button", name="Create something").click()
     games = page.locator(".studio-side section", has_text="Start a game")
-    await expect(games.locator("button")).to_have_text(["Tycoon"])
-    await expect(games.locator("img")).to_have_js_property("naturalWidth", 560)
+    await expect(games.locator("button")).to_have_text(["Tycoon", "Obby"])
+    for picture in await games.locator("img").all():
+        await expect(picture).to_have_js_property("naturalWidth", 560)
     await shot(page, "starter-choose")
     await games.get_by_role("button", name="Tycoon").click()
     await page.get_by_label("Theme").select_option("snow")
@@ -177,6 +178,9 @@ async def test_a_new_game_is_started_by_hand(window: Window, page: Any) -> None:
     assert title and title.endswith("Ice_Factory.rbxlx") and Path(title).is_file()
     await at_rest(page)
     await shot(page, "starter-made")
+    await page.get_by_role("button", name="All things").click()
+    await games.get_by_role("button", name="Obby").click()
+    await expect(page.locator(".studio-side")).to_contain_text("ten stages")
 
 
 async def test_a_map_for_a_game_is_made_by_hand(window: Window, page: Any) -> None:

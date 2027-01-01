@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from forge_studio.maps import GAMES, THEMES
+from forge_studio.starters import KINDS as READY
 from forge_studio.studio.kits import pattern, plain
 
 MOST_GENRES = 2
@@ -29,6 +30,12 @@ The builder decides colours and the number of plants, so write none of them for 
 ask for a map of single shapes. Write `studs` true when the user asks for a slop map or one with
 studs; a lane has them anyway. What the user wants besides, such as creatures, a building or a
 landmark, is a list of its own, made after the map and put where it belongs in it.
+"""
+WHOLE = """\
+For {kinds} the app also writes the whole game, not only its map: `forge_create_game_starter`, with
+saving, a shop, screens for phones and checks on the server. When the user wants a game to play and
+not only a map, say so under the technical part, with game, theme and title, and list only what is
+to change in it.
 """
 UNKNOWN = f"""\
 It is open which kind of game it is. The builder makes {", ".join(f"`{kind}`" for kind in GAMES)}.
@@ -162,6 +169,8 @@ def facts_for(wish: str) -> str:
     parts = [INTRO]
     if kinds or not found:
         parts.append(BUILDER.format(kind=kinds or "the kind"))
+    if ready := [g.kind for g in found if g.kind in READY]:
+        parts.append(WHOLE.format(kinds=" or ".join(ready)))
     if not found:
         parts.append(UNKNOWN)
     return "\n".join([*parts, *(genre.facts for genre in found)])

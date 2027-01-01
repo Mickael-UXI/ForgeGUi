@@ -65,8 +65,10 @@ while the version is 0.x the tool contract may still change (breaking changes ar
 
 ### Added
 - **Ready games.** `forge_create_game_starter`, and **Start a game** in the 3D studio, write a whole Roblox game: the map, progress that is
-  saved, a shop, rebirth, money earned while away, a board of the best and screens for phones, as a Rojo project and a place file that opens
-  with a double click. The first one is a tycoon ([how](docs/starters.md)). It was played in a stand-in for Roblox, not yet in Studio.
+  saved, a shop, boards of the best and screens for phones, as a Rojo project and a place file that opens with a double click. There is a
+  tycoon (factories, rebirth, money earned while away) and an obby (ten stages, checkpoints, coins, trails, skipping a stage)
+  ([how](docs/starters.md)). The prompt improver offers it when a tycoon or an obby is asked for. Both were played in a
+  stand-in for Roblox, not yet in Studio.
 - **Requests in line.** Write on while the agents work: what you send waits above the message box and begins when they are done, also for
   another conversation. Take one out with a click. When you stop the agents, when one fails or when the app was closed, the line waits
   for your **Go on**, because the next request often builds on the one before.

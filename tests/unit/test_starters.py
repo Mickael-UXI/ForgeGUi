@@ -65,11 +65,14 @@ def test_a_starter_is_a_rojo_project_and_a_place(kind: str) -> None:
     json.loads(game.files[rojo.PROJECT])
 
 
-def test_the_words_of_the_game_follow_the_language() -> None:
-    portuguese = starters.build("tycoon", theme="snow", language="pt")
-    english = starters.build("tycoon", theme="snow", language="en")
-    assert "Loja" in portuguese.files["src/shared/Texts.luau"]
-    assert "Shop" in english.files["src/shared/Texts.luau"]
+@pytest.mark.parametrize(
+    ("kind", "pt", "en"), [("tycoon", "Loja", "Shop"), ("obby", "Trilhas", "Trails")]
+)
+def test_the_words_of_the_game_follow_the_language(kind: str, pt: str, en: str) -> None:
+    portuguese = starters.build(kind, theme="snow", language="pt")
+    english = starters.build(kind, theme="snow", language="en")
+    assert pt in portuguese.files["src/shared/Texts.luau"]
+    assert en in english.files["src/shared/Texts.luau"]
     assert portuguese.name and english.name
 
 
@@ -80,8 +83,9 @@ def test_unknown_kinds_and_themes_are_refused() -> None:
         starters.build("tycoon", theme="pizza")
 
 
-def test_the_kits_are_the_ones_of_the_skills() -> None:
-    files = starters.build("tycoon", theme="candy").files
+@pytest.mark.parametrize("kind", starters.KINDS)
+def test_the_kits_are_the_ones_of_the_skills(kind: str) -> None:
+    files = starters.build(kind, theme="candy").files
     for written, kit in (
         ("src/server/Saves.luau", "forge-roblox-saves/assets/luau/server/Saves.luau"),
         ("src/server/Guard.luau", "forge-roblox-remotes/assets/luau/server/Guard.luau"),

@@ -37,6 +37,8 @@ def test_a_kit_is_one_kind_of_work() -> None:
         ("cria um jogo tycoon de fábrica de doces", "forge_create_game_starter"),
         ("faz um jogo pra mim", "forge_create_game_starter"),
         ("make me a game where you build a factory", "forge_create_game_starter"),
+        ("faz um obby pra mim", "forge_create_game_starter"),
+        ("quero um parkour com fases", "forge_create_game_starter"),
         ("quero um cenário bonito", "forge_create_map"),
         ("Quero um cenário de floresta com ilhas", "forge_create_terrain"),
         ("a low poly island for my game", "forge_create_terrain"),

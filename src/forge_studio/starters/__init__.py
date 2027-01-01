@@ -22,9 +22,12 @@ from forge_studio.security.paths import atomic_write_bytes, sanitize_filename
 
 HERE = Path(__file__).parent
 KITS = HERE.parent / "skillpack"
-KINDS = ("tycoon",)
+KINDS = ("tycoon", "obby")
 LANGUAGES = ("pt", "en")
-DEFAULT_NAMES = {"tycoon": {"pt": "Minha Fábrica", "en": "My Factory"}}
+DEFAULT_NAMES = {
+    "tycoon": {"pt": "Minha Fábrica", "en": "My Factory"},
+    "obby": {"pt": "Meu Obby", "en": "My Obby"},
+}
 NAME_LENGTH = 28  # as much as a map writes on its title
 SHARED_KITS = {
     "src/server/Saves.luau": "forge-roblox-saves/assets/luau/server/Saves.luau",

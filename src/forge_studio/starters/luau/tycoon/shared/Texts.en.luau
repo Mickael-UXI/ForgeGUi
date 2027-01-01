@@ -1,6 +1,7 @@
 --!strict
 -- Every word that a player reads, in English. Change them here.
 return {
+	loading = "Loading...",
 	money = "$ %s",
 	perSecond = "%s per second",
 	till = "In the till: %s",

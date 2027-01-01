@@ -1,6 +1,7 @@
 --!strict
 -- Every word that a player reads, in Portuguese. Change them here.
 return {
+	loading = "Carregando...",
 	money = "$ %s",
 	perSecond = "%s por segundo",
 	till = "No caixa: %s",

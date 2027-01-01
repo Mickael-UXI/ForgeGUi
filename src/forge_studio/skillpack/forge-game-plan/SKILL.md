@@ -3,7 +3,7 @@ name: forge-game-plan
 description: Turns the idea for a game into a plan that one person can build, with the loop, the first minute, a small first version and a list of every model, sound, picture and script it needs. Use when someone says "I want to make a game", brings a big idea or asks what to do first, or when a project has many pieces and no order. Do not use for a single asset, or when a plan exists already and only the next piece is wanted.
 license: MIT
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
   area: game
 ---
 
@@ -24,8 +24,8 @@ leaves the rest for later, in writing.
    half of it is kept free for what goes wrong.
 6. **List the assets** of the first version only, with sizes, so that they can be made in a row. See the table.
 7. **Order the work**: first a grey version that can be played, then what the player looks at most, then the rest.
-8. **Build the first version**: for a tycoon, `forge_create_game_starter` writes the whole game, with saving, shop and rebirth; change its `Config`
-   and `Texts` instead of writing it again. For another kind that it knows, the map with `forge_create_game_map`, else plain blocks; one figure, one
+8. **Build the first version**: for a tycoon or an obby, `forge_create_game_starter` writes the whole game, with saving and a shop; change its
+   `Config` and `Texts` instead of writing it again. For another kind that it knows, the map with `forge_create_game_map`, else plain blocks; one figure, one
    object. Render it from the player's eye and show it.
 9. **Save the plan** where the user works: a note (`vault_add_note`) or `PLAN.md` in the code folder (`code_add_file`). Then begin with number one.
 
@@ -122,6 +122,7 @@ The order action, reward, progress, the short start and the test with grey block
 
 ## Changes
 
+- 1.3.0: an obby starts from the ready game too.
 - 1.2.0: a tycoon starts from the ready game.
 - 1.1.0: the map comes from the game map builder.
 - 1.0.0: first version.

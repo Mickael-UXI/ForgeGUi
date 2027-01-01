@@ -32,7 +32,7 @@ end
 
 -- Money at the top left, the two buttons at the bottom.
 local top = Ui.frame(screen, UDim2.new(0.6, 0, 0, 96))
-top.Position = UDim2.new(0, 10, 0, 6)
+top.Position = UDim2.new(0, 10, 0, Ui.TOP)
 local narrow = Instance.new("UISizeConstraint")
 narrow.MaxSize = Vector2.new(260, 96)
 narrow.Parent = top
@@ -73,7 +73,11 @@ for order, upgrade in Config.UPGRADES do
 end
 
 local function askRebirth()
-	if attribute("Bought") < attribute("Total") or attribute("Total") == 0 then
+	if attribute("Total") == 0 then
+		Ui.toast(screen, Texts.loading)
+		return
+	end
+	if attribute("Bought") < attribute("Total") then
 		Ui.toast(screen, Texts.notYet)
 		return
 	end
@@ -90,9 +94,10 @@ local rebirthButton = Ui.button(bar, Texts.rebirth, Ui.RED, askRebirth)
 rebirthButton.Size = UDim2.new(0.5, -5, 1, 0)
 
 local function show()
-	cash.Text = money(attribute("Cash"))
-	speed.Text = string.format(Texts.perSecond, money(attribute("PerSecond")))
-	till.Text = string.format(Texts.till, money(attribute("Till")))
+	local loading = attribute("Total") == 0 -- the server has not sent the data yet
+	cash.Text = if loading then Texts.loading else money(attribute("Cash"))
+	speed.Text = if loading then "" else string.format(Texts.perSecond, money(attribute("PerSecond")))
+	till.Text = if loading then "" else string.format(Texts.till, money(attribute("Till")))
 	for _, upgrade in Config.UPGRADES do
 		local level = attribute(upgrade.id)
 		local price = Rules.upgradePrice(upgrade.id, level)
@@ -103,7 +108,7 @@ local function show()
 	end
 end
 
-local watched = { "Cash", "PerSecond", "Till" }
+local watched = { "Total", "Cash", "PerSecond", "Till" }
 for _, upgrade in Config.UPGRADES do
 	table.insert(watched, upgrade.id)
 end

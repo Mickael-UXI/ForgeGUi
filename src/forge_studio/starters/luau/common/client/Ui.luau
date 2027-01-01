@@ -13,10 +13,14 @@ Ui.BLUE = Color3.fromRGB(56, 136, 240)
 Ui.YELLOW = Color3.fromRGB(255, 196, 40)
 Ui.GRAY = Color3.fromRGB(128, 124, 150)
 
+-- Roblox's own buttons are at the top left, above this.
+Ui.TOP = 64
+
 local FONT = Enum.Font.FredokaOne
 local BUTTON_HEIGHT = 52 -- a thumb needs 44 at least
 local CLOSE_SIZE = 48
 local TOAST_SECONDS = 2.8
+local TOAST_TOP = 170 -- below what stands at the top left
 
 export type Panel = {
 	root: Frame,
@@ -214,7 +218,7 @@ function Ui.toast(screen: ScreenGui, words: string)
 		local made = Ui.frame(screen, UDim2.new(0.9, 0, 0.3, 0))
 		made.Name = "Toasts"
 		made.AnchorPoint = Vector2.new(0.5, 0)
-		made.Position = UDim2.new(0.5, 0, 0, 96)
+		made.Position = UDim2.new(0.5, 0, 0, TOAST_TOP)
 		made.ZIndex = 4
 		Ui.list(made, 6)
 		local limit = Instance.new("UISizeConstraint")

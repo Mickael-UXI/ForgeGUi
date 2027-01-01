@@ -329,4 +329,34 @@ function tests.a_board_names_the_best_of_the_server()
 	session.check()
 end
 
+-- Roblox's own buttons are at the top left: what the game puts at the top begins below them.
+function tests.the_screen_leaves_the_top_to_the_buttons_of_roblox()
+	local session = Play.open(place)
+	session.join(1)
+	session.run(2)
+	local checked = 0
+	for _, child in session.gui().Hud:GetChildren() do
+		if child:IsA("GuiObject") and child.Visible and child.AnchorPoint.Y == 0 then
+			assert(child.Position.Y.Offset >= 64, `{child.Name} begins at {child.Position.Y.Offset}`)
+			checked += 1
+		end
+	end
+	assert(checked > 0)
+	session.check()
+end
+
+function tests.the_screen_says_that_it_is_loading_until_the_data_is_there()
+	local session = Play.open(place)
+	session.world.store.latency = 4
+	session.join(1)
+	session.run(2)
+	assert(string.find(session.screen(), "Carregando", 1, true), session.screen())
+	session.press(session.button("Renascer"))
+	assert(not session.button("Sim"), "nothing is asked before the data is there")
+	session.run(4)
+	assert(not string.find(session.screen(), "Carregando", 1, true), session.screen())
+	assert(string.find(session.screen(), "$ 0", 1, true), session.screen())
+	session.check()
+end
+
 Play.suite(tests)
